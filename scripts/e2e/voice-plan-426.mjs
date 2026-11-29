@@ -264,8 +264,8 @@ async function focusLoss(browser, where) {
  * the mic through the stall watchdog instead of leaving the sheet on "Listening…" forever, with a
  * plain message (standalone-aware) and the typing fallback still reachable, same shape as a real
  * denial (#440). */
-async function deadRecognizer(browser, where, { standalone = false } = {}) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+async function deadRecognizer(browser, where, { standalone = false, width = 390, height = 844 } = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
   await page.addInitScript(installDeadRecognition, 'SpeechRecognition');
   if (standalone) {
     await page.addInitScript(() => {
@@ -280,9 +280,11 @@ async function deadRecognizer(browser, where, { standalone = false } = {}) {
   await mic.waitFor({ state: 'hidden' }).catch(() => {});
   check(!(await mic.isVisible().catch(() => false)), `${where}: mic still shown after a dead recognizer`);
   const expected = standalone
-    ? "Voice doesn't work from the Home Screen app — open this in Safari, or type your answer instead."
+    ? 'Voice needs Safari — type instead.'
     : "Voice isn't working right now — type your answer instead.";
   check(await page.getByText(expected).isVisible().catch(() => false), `${where}: no "${expected}" message after a dead recognizer`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  check(!overflow, `${where} ${width}x${height}: sideways scroll with the standalone fallback message shown`);
   await shot(page, `${where}-stalled`);
   await page.locator('.tt-open').click();
   await page.locator('.tt h2:has-text("How long do you have?")').waitFor();
@@ -337,6 +339,11 @@ try {
   await focusLoss(chromiumBrowser, 'chromium-focus-loss');
   await deadRecognizer(chromiumBrowser, 'chromium-stalled');
   await deadRecognizer(chromiumBrowser, 'chromium-stalled-standalone', { standalone: true });
+  // The longest copy (the standalone fallback) at every reviewed size, so a long line never
+  // overflows on a narrow phone.
+  for (const [width, height] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1280, 900]]) {
+    await deadRecognizer(chromiumBrowser, `chromium-stalled-standalone-${width}x${height}`, { standalone: true, width, height });
+  }
   await noSupport(chromiumBrowser, 'chromium-no-support');
   await layoutShots(chromiumBrowser, 'chromium');
   if (webkitBrowser) {

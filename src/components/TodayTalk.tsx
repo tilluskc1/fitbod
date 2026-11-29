@@ -270,7 +270,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
         {micBlocked && (
           <p className="tt-hint">
             {standalone
-              ? "Voice doesn't work from the Home Screen app — open this in Safari, or type your answer instead."
+              ? 'Voice needs Safari — type instead.'
               : micBlockReason === 'denied'
                 ? 'Mic access is off for this site — type your answer instead.'
                 : "Voice isn't working right now — type your answer instead."}
