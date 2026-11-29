@@ -339,7 +339,12 @@ try {
   await deadRecognizer(chromiumBrowser, 'chromium-stalled-standalone', { standalone: true });
   await noSupport(chromiumBrowser, 'chromium-no-support');
   await layoutShots(chromiumBrowser, 'chromium');
-  if (webkitBrowser) await layoutShots(webkitBrowser, 'webkit');
+  if (webkitBrowser) {
+    await layoutShots(webkitBrowser, 'webkit');
+    // The real-world failure (bugs.webkit.org #225298) is WebKit-specific, so the standalone
+    // dead-recognizer case gets its own WebKit pass, not just Chromium's.
+    await deadRecognizer(webkitBrowser, 'webkit-stalled-standalone', { standalone: true });
+  }
 } finally {
   await chromiumBrowser.close();
   if (webkitBrowser) await webkitBrowser.close();
