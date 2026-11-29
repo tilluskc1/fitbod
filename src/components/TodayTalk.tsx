@@ -18,6 +18,7 @@ import VoiceSheet from './VoiceSheet';
 import type { BlockedReason } from './VoiceSheet';
 import { armRecognition, voiceSupported } from '../lib/speech';
 import type { SpeechRecognitionLike } from '../lib/speech';
+import { currentDevice } from '../lib/install';
 import { ASK_TITLE } from './OpenWorkout';
 import BodyMap from './BodyMap';
 import { talkMapMuscles } from '../lib/bodyMap';
@@ -93,12 +94,15 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
   const [pain, setPain] = useState(NO_PAIN_ANSWER);
   const [built, setBuilt] = useState<{ talk: TalkState; day: CustomDayPreview } | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  // (#426) A start error, unsupported API or a permission denial hides the mic for the rest of this
-  // session; chips are never affected. A silent timeout never sets this (see VoiceSheet's onBlocked).
+  // (#426) A start error, unsupported API, a permission denial, or a dead recognizer (#440 stall
+  // watchdog) hides the mic for the rest of this session; chips are never affected.
   const [micBlocked, setMicBlocked] = useState(false);
-  // (#440) Only set for a real denial, so the lifter knows why the mic just vanished instead of
-  // guessing; chips/typing are always right there under it either way.
-  const [micDeniedNote, setMicDeniedNote] = useState(false);
+  // (iOS Home Screen voice fix) The reason, so the hint below never leaves a dead mic button with
+  // no explanation; chips/typing are always right there under it either way.
+  const [micBlockReason, setMicBlockReason] = useState<BlockedReason | null>(null);
+  // Home Strength runs as an iOS Home Screen app; that context can't do speech recognition at all
+  // (a long-standing WebKit restriction), so a failure there gets its own, accurate hint.
+  const standalone = typeof window === 'undefined' ? false : currentDevice().standalone;
   const voiceRecognitionRef = useRef<SpeechRecognitionLike | undefined>(undefined);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const said = composeTalk(base, text, taps);
@@ -243,11 +247,13 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
                   armed = armRecognition();
                 } catch {
                   setMicBlocked(true);
+                  setMicBlockReason('error');
                   onMicBlocked?.('error');
                   return;
                 }
                 if (!armed) {
                   setMicBlocked(true);
+                  setMicBlockReason('unsupported');
                   onMicBlocked?.('unsupported');
                   return;
                 }
@@ -261,7 +267,15 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
           )}
         </div>
         {micAvailable && <p className="tt-hint">Voice uses your browser's speech service.</p>}
-        {micDeniedNote && <p className="tt-hint">Mic access is off for this site — type your answer instead.</p>}
+        {micBlocked && (
+          <p className="tt-hint">
+            {standalone
+              ? 'Voice needs Safari — type instead.'
+              : micBlockReason === 'denied'
+                ? 'Mic access is off for this site — type your answer instead.'
+                : "Voice isn't working right now — type your answer instead."}
+          </p>
+        )}
         {voiceOpen && (
           <VoiceSheet
             base={base}
@@ -276,7 +290,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
             onBlocked={(reason) => {
               setVoiceOpen(false);
               setMicBlocked(true);
-              setMicDeniedNote(reason === 'denied');
+              setMicBlockReason(reason);
               onMicBlocked?.(reason);
             }}
             onClose={() => { setVoiceOpen(false); setVoiceAsked(false); }}

@@ -10,7 +10,7 @@ import Icon from './ui/Icon';
 
 type Stage = 'listening' | 'heard' | 'empty' | 'retry';
 /** Why the mic is being hidden for the rest of the session (`onBlocked`'s reason). */
-export type BlockedReason = 'denied' | 'unsupported' | 'error';
+export type BlockedReason = 'denied' | 'unsupported' | 'error' | 'stalled';
 
 interface Props {
   base: TalkState;
@@ -41,6 +41,14 @@ interface Props {
 
 /** (#426) No new result for this long auto-stops listening, same as the approved mockup. */
 const SILENCE_MS = 2000;
+/**
+ * (iOS Home Screen voice fix) No event at all — not even a single `onresult`, `onerror` or `onend`
+ * — within this long means the recognizer itself never came alive, the known WebKit restriction on
+ * speech recognition in iOS Home Screen apps (bugs.webkit.org #225298). `SILENCE_MS` already covers
+ * a live recognizer hearing nothing; this is the backstop for a dead one, so the sheet never sits on
+ * "Listening…" forever.
+ */
+const STALL_MS = 5000;
 
 /**
  * The mic's own sheet: listens, shows the transcript, then one of three outcomes — the existing
@@ -59,6 +67,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
   // The caller's already-started recognizer, for this mount only; a retry always arms its own.
   const armedRef = useRef<SpeechRecognitionLike | undefined>(recognition);
   const silenceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stallRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // onerror's retry message must survive the onend that follows it in real browsers (the fake
   // recognizer used by the e2e check fires only one or the other, so it can't catch this).
   const erroredRef = useRef(false);
@@ -85,6 +94,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
       silenceRef.current = setTimeout(() => recognition.stop(), SILENCE_MS);
     };
     recognition.onresult = (event) => {
+      if (stallRef.current) clearTimeout(stallRef.current);
       let text = '';
       for (let i = 0; i < event.results.length; i += 1) text += event.results[i][0].transcript;
       liveRef.current = text;
@@ -93,6 +103,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
     };
     recognition.onerror = (event) => {
       if (silenceRef.current) clearTimeout(silenceRef.current);
+      if (stallRef.current) clearTimeout(stallRef.current);
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         onBlocked('denied');
         return;
@@ -107,6 +118,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
     };
     recognition.onend = () => {
       if (silenceRef.current) clearTimeout(silenceRef.current);
+      if (stallRef.current) clearTimeout(stallRef.current);
       if (erroredRef.current) return; // onerror already chose the stage and message for this attempt.
       const text = liveRef.current.trim();
       if (!text) {
@@ -126,6 +138,13 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
       setStage('heard');
     };
     resetSilence();
+    stallRef.current = setTimeout(() => {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      recognition.abort();
+      onBlocked('stalled');
+    }, STALL_MS);
 
     // (#440) The tab losing focus mid-listen (a call, another app, the lock screen) stops the mic
     // cleanly through the same `onend` path a silence timeout already takes, instead of leaving
@@ -136,6 +155,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (silenceRef.current) clearTimeout(silenceRef.current);
+      if (stallRef.current) clearTimeout(stallRef.current);
       recognition.onresult = null;
       recognition.onerror = null;
       recognition.onend = null;

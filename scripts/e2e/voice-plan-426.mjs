@@ -69,6 +69,19 @@ function installFakeRecognition(ctorName) {
   window.__voiceError = (error) => { window.__voiceLive.onerror?.({ error }); };
 }
 
+/** A recognizer that never calls back at all — `start()` succeeds but nothing (`onresult`,
+ * `onerror`, `onend`) ever fires, even after `stop()` — the symptom of the WebKit restriction on
+ * speech recognition in iOS Home Screen apps (bugs.webkit.org #225298): the service never comes
+ * alive, so there is nothing for the normal silence/error/end handling to catch. */
+function installDeadRecognition(ctorName) {
+  class DeadRecognition {
+    start() { window.__voiceLive = this; }
+    stop() {}
+    abort() {}
+  }
+  window[ctorName] = DeadRecognition;
+}
+
 async function shot(page, name) {
   if (!shots) return;
   await page.waitForTimeout(300); // let the sheet's 220ms rise / 160ms fade settle first
@@ -247,6 +260,40 @@ async function focusLoss(browser, where) {
   await page.close();
 }
 
+/** (iOS Home Screen voice fix) A dead recognizer — no event at all, even after `stop()` — hides
+ * the mic through the stall watchdog instead of leaving the sheet on "Listening…" forever, with a
+ * plain message (standalone-aware) and the typing fallback still reachable, same shape as a real
+ * denial (#440). */
+async function deadRecognizer(browser, where, { standalone = false, width = 390, height = 844 } = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  await page.addInitScript(installDeadRecognition, 'SpeechRecognition');
+  if (standalone) {
+    await page.addInitScript(() => {
+      Object.defineProperty(window.navigator, 'standalone', { value: true, configurable: true });
+    });
+  }
+  await onboard(page);
+  const mic = page.locator('.tt-mic');
+
+  await openListening(page, mic);
+  await page.locator('.tt-open').waitFor(); // the stall watchdog closes the sheet back to Today
+  await mic.waitFor({ state: 'hidden' }).catch(() => {});
+  check(!(await mic.isVisible().catch(() => false)), `${where}: mic still shown after a dead recognizer`);
+  const expected = standalone
+    ? 'Voice needs Safari — type instead.'
+    : "Voice isn't working right now — type your answer instead.";
+  check(await page.getByText(expected).isVisible().catch(() => false), `${where}: no "${expected}" message after a dead recognizer`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  check(!overflow, `${where} ${width}x${height}: sideways scroll with the standalone fallback message shown`);
+  await shot(page, `${where}-stalled`);
+  await page.locator('.tt-open').click();
+  await page.locator('.tt h2:has-text("How long do you have?")').waitFor();
+  check(true, `${where}: typing fallback unreachable after a dead recognizer`);
+  await page.locator('.tt-nav .secondary').click();
+  await page.locator('.tt-open').waitFor();
+  await page.close();
+}
+
 async function noSupport(browser, where) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   // Real Chromium ships its own webkitSpeechRecognition; R1 needs the true no-support case, so remove both.
@@ -290,9 +337,21 @@ try {
   await staleTaps(chromiumBrowser, 'chromium-stale-taps');
   await errorThenEnd(chromiumBrowser, 'chromium-error-then-end');
   await focusLoss(chromiumBrowser, 'chromium-focus-loss');
+  await deadRecognizer(chromiumBrowser, 'chromium-stalled');
+  await deadRecognizer(chromiumBrowser, 'chromium-stalled-standalone', { standalone: true });
+  // The longest copy (the standalone fallback) at every reviewed size, so a long line never
+  // overflows on a narrow phone.
+  for (const [width, height] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1280, 900]]) {
+    await deadRecognizer(chromiumBrowser, `chromium-stalled-standalone-${width}x${height}`, { standalone: true, width, height });
+  }
   await noSupport(chromiumBrowser, 'chromium-no-support');
   await layoutShots(chromiumBrowser, 'chromium');
-  if (webkitBrowser) await layoutShots(webkitBrowser, 'webkit');
+  if (webkitBrowser) {
+    await layoutShots(webkitBrowser, 'webkit');
+    // The real-world failure (bugs.webkit.org #225298) is WebKit-specific, so the standalone
+    // dead-recognizer case gets its own WebKit pass, not just Chromium's.
+    await deadRecognizer(webkitBrowser, 'webkit-stalled-standalone', { standalone: true });
+  }
 } finally {
   await chromiumBrowser.close();
   if (webkitBrowser) await webkitBrowser.close();
@@ -303,4 +362,4 @@ if (failures.length) {
   console.error(`voice-plan-426: ${failures.length} failure(s)\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log('voice-plan-426: pass — mic entry, R2 disclosure, listening, heard-you slots, stale taps match the build, a network error surviving onend, pain bypass, silent timeout vs. real failure, a denied-permission message with the typing fallback still reachable, a focus loss stopping cleanly, no-support fallback, and layout at 360/390/430/tablet/desktop in Chromium and WebKit');
+console.log('voice-plan-426: pass — mic entry, R2 disclosure, listening, heard-you slots, stale taps match the build, a network error surviving onend, pain bypass, silent timeout vs. real failure, a denied-permission message with the typing fallback still reachable, a focus loss stopping cleanly, a dead recognizer caught by the stall watchdog (standalone-aware message), no-support fallback, and layout at 360/390/430/tablet/desktop in Chromium and WebKit');
