@@ -28,8 +28,8 @@ const slots = planSlots(buildPlan(gym));
 const START = '2026-11-07T15:00:00.000Z';
 const TODAY = dayKey(new Date(START));
 const TOMORROW = dayKey(new Date(Date.parse(START) + 24 * 3600 * 1000));
-// A Legs day with the back sore: home gym, 45 min. The hamstring slot is whichever knee_flexion move the
-// generator picks (it moved from Leg Curl to Nordic Curl as #472/#490 grew the pool of tied candidates),
+// A Legs day with the back sore: home gym, 45 min. The hamstring slot is whichever move the generator picks
+// with primary muscle Hamstrings (it moved from Leg Curl to Nordic Curl as #472/#490 grew the pool of tied candidates),
 // so the test finds it by pattern instead of by a hard-coded id.
 const talk: TalkState = { equipment: 'home', minutes: 45, train: ['Legs'], skip: ['Back'], sore: ['Back'], pain: false, notices: [] };
 const constraints = talkConstraints(talk, undefined, slots[0].focus);

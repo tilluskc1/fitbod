@@ -155,10 +155,11 @@ exist in `src/data/gymItems.ts`. No type, field or stored-data shape changed.
 
 ## Known red
 
-`tests/todayTalk.test.ts` "#211 sweep" is red because of #478 (the builder can double a muscle while a
+Resolved: the #478 fix landed as #502 and the #211 sweep is green again (see "Merge with main at 063c65c"
+below). Historical note: `tests/todayTalk.test.ts` "#211 sweep" was red because of #478 (the builder can double a muscle while a
 second asked muscle gets nothing). It was green on main only because the held-out entries were the ones
-that triggered it; removing any single entry just moves the failure to another case. Marked
-`KNOWN RED (#478)` with the new repro cases. This is a generator bug, not fixed in a data story.
+that triggered it; removing any single entry just moves the failure to another case. It was
+marked `KNOWN RED (#478)` with the new repro cases; this was a generator bug, fixed separately in #502.
 
 ## Lesson 54 check (equipment overrides)
 
@@ -239,5 +240,15 @@ the exercise-count asserts in `tests/library431.test.ts`, README and PRODUCT.md,
 3600 cases moved: 346 held one of the dropped ids; the other 90 are tie-break shifts (e.g. a Chest+Triceps
 described day takes Triceps Pushdown instead of Overhead Triceps Extension), all valid picks, lesson 54.
 
-Still KNOWN RED: the #211 sweep (#478; repro unchanged: hotel/30min/Chest+Arms+Legs doubles Chest while
-Glutes is left out). The #498 equipment-override finding is unchanged by this data-only edit.
+The #211 sweep was still red at this point (#478); fixed by #502, see "Merge with main at 063c65c". The #498 equipment-override finding is unchanged by this data-only edit.
+
+## Merge with main at 063c65c
+
+Main was merged into this branch at 063c65c. The #478 fix (#502, cover every asked muscle before doubling
+under a time cap) landed, so the #211 sweep is green and no test is marked KNOWN RED for it. The merge
+rebaselined these snapshot tests: `coreCap`, `generator`, `restoreByIdentity250`, `shortSessions229`,
+`supersets88`, `todayTalk`, plus the three `WRITE_FIXTURE=1` fixtures `muscleCap96`, `supersets88` and
+`myGym357`.
+
+Coach note: `decline-dumbbell-triceps-extension` is kept (dumbbells can be set down to the sides, unlike the
+dropped EZ-bar twin).
