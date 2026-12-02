@@ -3,11 +3,12 @@
 164 entries from free-exercise-db (public domain) promoted into `src/data/exercises.ts`, on top of the
 original 62. Final catalog: **226 exercises**.
 
-A 165th candidate, `barbell-deadlift`, was caught before Coach review as an exact functional duplicate
-of the existing built-in `deadlift` (same equipment `'Barbell'`, same pattern `'hinge'`, near-identical
-instructions and overlapping muscles) — it slipped past the `builtInDuplicate` check because the names
-differ. Removed from the catalog and from the hardcoded id list in `tests/supersets88.test.ts`; see
-"Second rebaseline" below for the fingerprint/snapshot fallout.
+A 165th candidate, `barbell-deadlift`, was caught by a scripted duplicate check (not yet by Coach — that
+review is still pending) as an exact functional duplicate of the existing built-in `deadlift` (same
+equipment `'Barbell'`, same pattern `'hinge'`, near-identical instructions and overlapping muscles) — it
+slipped past the `builtInDuplicate` check because the names differ. Removed from the catalog and from
+the hardcoded id list in `tests/supersets88.test.ts`; see "Second rebaseline" below for the
+fingerprint/snapshot fallout.
 
 ## Equipment breakdown
 
@@ -65,8 +66,8 @@ were adjusted to make a failure disappear without checking what the day actually
 
 ## Second rebaseline: dropping `barbell-deadlift` (227 → 226)
 
-Coach review caught `barbell-deadlift` as a duplicate of the built-in `deadlift` before this PR merged
-(see top of doc). Removing one exercise from the candidate pool shifted the same category of
+A scripted duplicate check (not Coach — see top of doc) caught `barbell-deadlift` as a duplicate of the
+built-in `deadlift` before this PR merged. Removing one exercise from the candidate pool shifted the same category of
 fingerprints/snapshots again — same mechanism as the first rebaseline, just one fewer exercise:
 
 - Count references updated: `README.md`, `PRODUCT.md`, `tests/library431.test.ts`,
@@ -122,5 +123,6 @@ Left as-is — reclassifying would affect the generator's per-pattern cap and ne
 
 - #478 and #479 (above) — generator gaps, not data issues. Filed as their own issues rather than
   widening #472's scope, per AGENTS.md's "new scope found mid-task gets its own issue" rule.
-- #482 — 4 Smith Machine bench variants missing the `bench` capability tag (Coach check finding above).
+- #482 — 4 Smith Machine bench variants missing the `bench` capability tag (self-check finding above,
+  still pending real Coach confirmation).
 - Phase 2 import (hasaneyldrm/exercises-dataset) stays parked on the Lex legal check.
