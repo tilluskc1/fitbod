@@ -1,0 +1,34 @@
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+const [url, dir, tag] = process.argv.slice(2);
+mkdirSync(dir, { recursive: true });
+const browser = await chromium.launch();
+for (const [w, h] of [[390, 844], [360, 780]]) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  await page.goto(url, { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByPlaceholder('Your first name').fill('Sam');
+  await page.getByRole('button', { name: /Build muscle/i }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /Intermediate/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /^3\s*days$/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Build my plan' }).click();
+  await page.waitForSelector('.t7-hero');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${dir}/${tag}-today-${w}x${h}.png` });
+  await page.locator('nav.tabbar .tab', { hasText: 'Plan' }).click();
+  await page.waitForSelector('.plan-row--today');
+  await page.locator('.exercise-row').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${dir}/${tag}-plan-${w}x${h}.png` });
+  await page.locator('.exercise-row').first().click();
+  await page.getByPlaceholder('Search exercises…').fill('stiff');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${dir}/${tag}-library-${w}x${h}.png` });
+  const fallbacks = await page.locator('.photo-fallback').count();
+  console.log(tag, w, 'fallback tiles in library view:', fallbacks);
+  await page.close();
+}
+await browser.close();
