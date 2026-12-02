@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { exerciseFrames, exerciseVideo } from '../../lib/media';
 import { watchOnScreen } from '../../lib/onScreen';
+import PhotoFallback from './PhotoFallback';
 
 interface Props {
   exerciseId: string;
@@ -41,11 +42,7 @@ export default function Demo({ exerciseId, name, className = '', eager = false, 
     else clip.pause();
   }, [onScreen, video]);
 
-  const fallback = (
-    <span className="photo-fallback" aria-hidden="true">
-      ◎
-    </span>
-  );
+  const fallback = <PhotoFallback />;
 
   return (
     <span
