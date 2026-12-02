@@ -146,12 +146,20 @@ test('#489: a plyometric move is never a main lift and never interchangeable wit
   }
 });
 
-test('#489: a pullover only ever swaps with a pullover, both ways', () => {
+test('#489: Replace is one way for a pullover: never offered for anything else, but it may swap to a real pull', () => {
+  let pullsOffered = 0;
   for (const profile of [at(...GYM, 3), at(...HOME, 3), at(['Dumbbell', 'Machine', 'Cable'], ['Bench'], 3)]) {
     for (const exercise of EXERCISES) {
       const swaps = rankedReplacements(exercise, profile, [], EXERCISES.length);
-      const mixed = swaps.filter((swap) => (swap.pattern === 'pullover') !== (exercise.pattern === 'pullover'));
-      assert.deepEqual(mixed.map((swap) => swap.id), [], exercise.id);
+      if (exercise.pattern !== 'pullover') {
+        assert.deepEqual(swaps.filter((swap) => swap.pattern === 'pullover').map((swap) => swap.id), [], `${exercise.id} never offers a pullover`);
+      } else {
+        assert.ok(!swaps.some((swap) => swap.pattern === 'plyometric'), `${exercise.id} never offers a jump`);
+        pullsOffered += swaps.filter((swap) => swap.pattern === 'vertical_pull' || swap.pattern === 'horizontal_pull').length;
+      }
     }
   }
+  assert.ok(pullsOffered > 0, 'replacing a pullover still lists real pulls and rows');
+  // Never an empty sheet: the pullover has a swap even with a full gym.
+  assert.ok(rankedReplacements(exerciseById('dumbbell-pullover')!, at(...GYM, 3)).length > 0);
 });
