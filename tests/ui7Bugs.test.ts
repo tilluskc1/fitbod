@@ -30,19 +30,20 @@ test('UI7-02: a day that fills the requested length shows what it takes, honestl
   const program = push({ ...base, equipment: ['Dumbbell'], support: ['Bench'] } as Profile);
   const adapted = adaptWorkout(program, { minutes: 45, equipment: 'home' }, [], undefined);
   // #203: asked (45) equals saved/program minutes here, so nothing trims; the timer's honest
-  // estimate is shown as-is even when it runs past the ask. The day is 4 exercises, 14 sets, a
-  // 40-minute honest estimate (#472 briefly made it 5/17/47 before the #472/#481 hold-out; #490's
-  // pass leaves it at 4 - docs/review/490-content-safety-pass.md).
+  // estimate is shown as-is even when it runs past the ask. The day is 5 exercises, 17 sets, a
+  // 47-minute honest estimate (4/14/40 under the #472/#481 hold-out; #490's re-promotion plus review
+  // round 1's Shoulders-first upright rows bring it back to #472's 5/17/47, verified against the live
+  // generator - docs/review/490-content-safety-pass.md).
   assert.deepEqual(todayGlance(adapted, null, false, 'Build Muscle'), {
-    name: 'Push', exercises: 4, sets: 14, minutes: 40, approx: false, adjusted: false,
+    name: 'Push', exercises: 5, sets: 17, minutes: 47, approx: false, adjusted: false,
   });
 });
 
 test('UI7-03: a short session trims isolation before a later compound', () => {
   // 60 min: an Intermediate day with a later compound and isolation behind it (#132 honest rest).
   // KNOWN RED (#479): red on main before #490 too, and still red after it. The day's picks
-  // (Incline Dumbbell Press, Bent-Arm Dumbbell Pullover, Dumbbell Shoulder Press, Incline Push-Up Close
-  // Grip, Side Laterals to Front Raise, Tricep Dumbbell Kickback) include neither dumbbell-bench-press
+  // (Incline Dumbbell Press, Bent-Arm Dumbbell Pullover, Dumbbell Shoulder Press, Standing Dumbbell
+  // Upright Row, Incline Push-Up Close Grip, Decline Dumbbell Triceps Extension) include neither dumbbell-bench-press
   // nor lateral-raise: a promoted entry outranks each built-in in the same unstable, pool-dependent
   // tie-break #479 tracks (#472's bigger pool first exposed it). See #479 for the fix.
   const program = push({ ...base, equipment: ['Dumbbell'], support: ['Bench'], sessionMinutes: 60 } as Profile);

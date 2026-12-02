@@ -110,23 +110,21 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
     assert.deepEqual([...(planChipOf(curls.plan) ?? [])].slice(1), ['limited', 'Limited · no biceps work'], 'Plan chip');
 
     // #472 added enough Kettlebell press/triceps variety that a Kettlebell-only Push day is Ready
-    // now. #472/#481 held out the catalog's only Machine pull move (Smith Machine Upright Row)
-    // pending a real content/safety pass, so a Machine-only Pull day had zero pulling or biceps
-    // exercises at all - infeasible, not merely limited - though it still offered the same five
-    // capability alternatives. #490 ran that pass, found no safety issue, and restored it
-    // (docs/review/490-content-safety-pass.md): the day is Limited again (one pulling move, still no
-    // biceps), same as before #472's hold-out.
+    // now. The catalog's only Machine pull move is Smith Machine Upright Row, and #490's review
+    // round 1 re-tagged it Shoulders-first like every other upright row (it is a shoulder lift, not
+    // a back pull), so a Machine-only Pull day has no pulling or biceps exercise at all: infeasible
+    // again, as it was under #472's hold-out, though it still offers the same five alternatives
+    // (docs/review/490-content-safety-pass.md, "Review round 1 fixes").
     const thinPush: Profile = { ...base, daysPerWeek: 3, equipment: ['Machine'], loads: {}, sessionMinutes: 60 };
     const push = screens(Today, Plan, thinPush, 'Pull');
-    assert.equal(programFor(thinPush, 'Pull').feasibility?.status, 'limited');
+    assert.equal(programFor(thinPush, 'Pull').feasibility?.status, 'infeasible');
     assert.equal(programFor(thinPush, 'Pull').feasibility?.alternatives.length, 5);
     assert.equal(programFor(barbell, 'Push').feasibility?.status, 'ok');
-    assert.match(plain(push.today), /Limited session · 2 of 6 exercises/);
     // Today shows three alternative chips and More; Plan shows one chip and no alternatives.
     assert.equal((push.today.match(/class="feasibility__alt"/g) ?? []).length, 3);
     assert.match(push.today, /<button[^>]*>More in Equipment<\/button>/);
     assert.equal((push.plan.match(/feasibility__alt|More in Equipment/g) ?? []).length, 0);
-    assert.deepEqual([...(planChipOf(push.plan) ?? [])].slice(1), ['limited', 'Limited · 2 of 6 exercises'], 'Plan chip');
+    assert.equal(planChipOf(push.plan)?.[1], 'none');
 
     const ready = screens(Today, Plan, fullGear, 'Push');
     assert.doesNotMatch(plain(ready.today), /Limited session|Not enough equipment|Add |Allow /);

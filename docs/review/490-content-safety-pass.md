@@ -177,3 +177,40 @@ scripts (no app change): `howto-379` expected the second Today row to have two p
 first row after the lead that does; promoted entries are text-only), and `split-screen-476` typed
 "Chest and back today." and expected one superset card (the day now holds a barbell pullover beside the
 barbell row, so nothing pairs; it types "Chest and arms today." and accepts one or more cards).
+
+## Review round 1 fixes
+
+An independent review failed the PR at 21bdb0c. Fixes in `src/data/exercises.ts`:
+
+- F1 `barbell-rear-delt-row` muscles -> Back, Shoulders, Biceps (a row, back first).
+- F2 `standing-dumbbell-upright-row`, `upright-cable-row`, `smith-machine-upright-row` muscles ->
+  Shoulders, Back (same order as `upright-barbell-row`).
+- F3 `overhead-cable-curl` rewritten as standing between two high pulleys, arms out at shoulder height,
+  curling the handles toward the ears; stations `cable-crossover` only.
+- F4 `push-up-wide` joined the `push-up` / `diamond-push-up` incompatible group.
+- F5 `lying-dumbbell-tricep-extension` muscles -> Triceps.
+- F6 `alternating-cable-shoulder-press` wording: "two cables set at shoulder height".
+
+Rebaselined against the live generator (lesson 52): `tests/generator.test.ts` (kettlebell Push now
+takes Incline Push-Up Wide; beginner dumbbell Push is 5 exercises with one triceps-primary move),
+`tests/sessionLength.test.ts` (45-minute Push holds 5 exercises, `[5,3,3,3,3]`), `tests/ui7Bugs.test.ts`
+UI7-02 (5 exercises, 17 sets, 47 min), `tests/restoreByIdentity250.test.ts` (the #188 test uses Pull,
+the only day gym and hotel share; the swap test's day list), `tests/shortSessions229.test.ts`
+(three fingerprints, same line counts), `tests/feasibilityStates.test.ts`, and the fixtures
+`muscleCap96-main`, `supersets88-main` and `myGym357-main` (regenerated with `WRITE_FIXTURE=1`;
+`tests/myGym357.test.ts` gained that writer, as the other two have).
+
+**Product flag (lesson 54):** with `smith-machine-upright-row` Shoulders-first, a Machine-only Pull day
+has no pull or biceps exercise, so its `feasibility.status` goes `limited` -> `infeasible` ("Not enough
+equipment"), as it was under #472's hold-out. This follows from the reviewer's ordering; if the owner
+wants the Smith row to keep a Machine-only Pull day alive, the ordering or the Machine pull catalog must
+change.
+
+Still KNOWN RED, same causes: UI7-03 (#479; the day's picks now also include Standing Dumbbell Upright
+Row and Decline Dumbbell Triceps Extension, neither of the two asserted ids) and the #211 sweep (#478;
+the repro is unchanged: hotel/30min/Chest+Arms+Legs doubles Chest while Glutes is left out).
+
+E2E after round 1: `end-workout` and `old-workout-406` compared the saved sets to the logged ones with
+plain `JSON.stringify`, which broke once a paired exercise (`pair`, #88) appeared on that day: same sets,
+different key position. Both scripts now compare with a key-order-insensitive `canon` (test change only,
+no app change). Full `npm run e2e` is green.

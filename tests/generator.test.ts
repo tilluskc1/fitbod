@@ -57,12 +57,14 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
   // #472/#481 held out the #472 Kettlebell/bodyweight press variety pending a real content/safety
   // pass (docs/review/472-promoted-exercises.md); #490 re-promoted One-Arm Kettlebell Push Press,
   // Push-Up Wide and Body Tricep Press (docs/review/490-content-safety-pass.md), so a Kettlebell-only
-  // Push day is a full "ok" session of 5 exercises at both the default length and 60 min.
+  // Push day is a full "ok" session of 5 exercises at both the default length and 60 min. Review
+  // round 1 made Push-Up Wide incompatible with Push-Up (same group as Diamond Push-Up), so the
+  // wide-hand slot is Incline Push-Up Wide instead.
   assert.equal(push.feasibility.status, 'ok');
   assert.deepEqual(push.exercises.map((exercise) => exercise.exerciseId), [
     'one-arm-kettlebell-push-press',
     'push-up',
-    'push-up-wide',
+    'incline-push-up-wide',
     'kettlebell-overhead-triceps-extension',
     'body-tricep-press',
   ]);
@@ -257,19 +259,20 @@ test('every exercise declares a pattern and complete needs', () => {
 });
 
 // #67: a Push day must be filled by slots, not left short by the per-muscle caps.
-test('beginner dumbbells + bench: Push is a full Ready day with two triceps-primary and at most two shoulder-primary', () => {
-  // 60 min, at honest rest (#132) with the beginner lead's fourth set (#133). The day fills to its
-  // 6-exercise cap (Incline Dumbbell Press, Bent-Arm Dumbbell Pullover, Dumbbell Shoulder Press,
-  // Incline Push-Up Close Grip, Side Laterals to Front Raise, Lying Dumbbell Tricep Extension) - two
-  // triceps-primary moves, still at most two shoulder-primary. #490 re-promoted the pullover and the
-  // lying extension after #472's hold-out; the shape matches the pre-#490 baseline.
+test('beginner dumbbells + bench: Push is a full Ready day with a triceps-primary move and at most two shoulder-primary', () => {
+  // 60 min, at honest rest (#132) with the beginner lead's fourth set (#133). The day fills to 5
+  // exercises (Incline Dumbbell Press, Bent-Arm Dumbbell Pullover, Dumbbell Shoulder Press, Standing
+  // Dumbbell Upright Row, Decline Dumbbell Triceps Extension). #490 review round 1 re-tagged the
+  // upright rows Shoulders-first, so the row now takes the second shoulder-primary slot and the day
+  // closes at 5 with one triceps-primary move instead of 6 with two (verified against the live
+  // generator; docs/review/490-content-safety-pass.md, "Review round 1 fixes").
   const profile = makeProfile({ experience: 'Beginner', equipment: ['Dumbbell'], support: ['Bench'], sessionMinutes: 60 });
   const push = generateWorkout(profile, buildPlan(profile)[0], 0);
   const primaries = push.exercises.map((exercise) => meta(exercise.exerciseId).muscles[0]);
 
-  assert.equal(push.exercises.length, 6, push.feasibility.reason);
+  assert.equal(push.exercises.length, 5, push.feasibility.reason);
   assert.equal(push.feasibility.status, 'ok');
-  assert.equal(primaries.filter((muscle) => muscle === 'Triceps').length, 2);
+  assert.equal(primaries.filter((muscle) => muscle === 'Triceps').length, 1);
   assert.ok(primaries.filter((muscle) => muscle === 'Shoulders').length <= 2);
 });
 

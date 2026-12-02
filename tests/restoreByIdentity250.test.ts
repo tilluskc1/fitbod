@@ -290,20 +290,20 @@ test('#250 fuzz guard: never worse than main (3d9f3d1) on wrong pending, lost, c
 });
 
 test('#250: #188 setup segments survive a shorten and restore', () => {
-  // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
-  // docs/review/472-promoted-exercises.md) held out Pull's old shared pick (Rear Delt Fly's gym-day
-  // slot now goes to a different exercise per kit); Push now shares Smith Machine Close-Grip Bench Press across
-  // both the gym and hotel kit instead, so this test uses Push.
-  const full = dayAt(push);
-  const hotel = dayAt(push, { equipment: 'hotel' });
+  // The gym and hotel Push days share nothing since #490's review round 1 (Smith Machine Close-Grip
+  // Bench Press is no longer picked on the hotel side), so this test uses Pull, which shares Rear Delt
+  // Fly across both kits (verified against the live generator).
+  const pull = slots.find((slot) => slot.name === 'Pull')!;
+  const full = dayAt(pull);
+  const hotel = dayAt(pull, { equipment: 'hotel' });
   const shared = hotel.exercises.find((exercise) => full.exercises.some((item) => item.exerciseId === exercise.exerciseId))!;
   assert.ok(shared, 'a dumbbell exercise both setups run');
-  let running = log(start(full, push), shared.exerciseId, 20);
+  let running = log(start(full, pull), shared.exerciseId, 20);
   running = restorePendingWorkout(running, hotel, gym, []);
   running = log(running, shared.exerciseId, 15);
   const segments = (session: WorkoutRecord) => session.exercises.filter((exercise) => exercise.exerciseId === shared.exerciseId);
   assert.deepEqual(segments(running).map((segment) => segment.setup), [undefined, 'hotel']);
-  const short = restorePendingWorkout(running, dayAt(push, { equipment: 'hotel', minutes: 20 }), gym, []);
+  const short = restorePendingWorkout(running, dayAt(pull, { equipment: 'hotel', minutes: 20 }), gym, []);
   const restored = restorePendingWorkout(short, full, gym, []);
   assert.deepEqual(segments(restored).map((segment) => [segment.setup, segment.performed.filter((set) => set.done).length]),
     [[undefined, 1], ['hotel', 1]], 'each set keeps the setup it ran on');
@@ -363,8 +363,10 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   // The incline is swapped before it has a set: nothing of it is kept, so nothing splits.
   running = swap(running, 'smith-machine-close-grip-bench-press', full);
   running = log(running, replacement.id);
-  assert.deepEqual(ids(running), ['barbell-bench-press', 'wide-grip-decline-barbell-pullover', 'overhead-press', 'barbell-rear-delt-row',
-    replacement.id, 'tricep-dumbbell-kickback']);
+  assert.deepEqual(ids(running), ['barbell-bench-press', 'wide-grip-decline-barbell-pullover', 'overhead-press', 'upright-barbell-row',
+    replacement.id, 'decline-ez-bar-triceps-extension']);
+  // (#490 review round 1: the upright rows are Shoulders-first now, so the day's fourth and last picks
+  // are Upright Barbell Row and Decline EZ Bar Triceps Extension; verified against the live generator.)
   const restored = restorePendingWorkout(running, full, gym, []);
   assert.deepEqual(done(restored), done(running));
   assert.equal(pendingOf(restored, 'overhead-press'), 3, 'overhead press owes its 4 minus its own 1');

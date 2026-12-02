@@ -45,6 +45,11 @@ async function loadPlaywright() {
   }
 }
 
+// Key-order-insensitive JSON: a paired exercise (#88) is saved with `pair` in a different position
+// than the live record, which says nothing about the logged sets.
+const canon = (value) => JSON.stringify(value, (_key, item) => (item && typeof item === 'object' && !Array.isArray(item)
+  ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item));
+
 const { chromium } = await loadPlaywright();
 const server = await preview({ preview: { port: 4211, strictPort: false }, logLevel: 'silent' });
 const url = server.resolvedUrls.local[0];
@@ -183,7 +188,7 @@ try {
     state = await stored(page);
     check(state.current === null, `${where} B: the workout is still open after 7 h`);
     const saved = state.history.find((workout) => workout.id === before.id);
-    check(saved && JSON.stringify(saved.exercises) === JSON.stringify(before.exercises), `${where} B: the saved sets differ from the logged ones`);
+    check(saved && canon(saved.exercises) === canon(before.exercises), `${where} B: the saved sets differ from the logged ones`);
     check(saved && saved.endedAt === noon.toISOString(), `${where} B: ended at ${saved?.endedAt}, not the last set (${noon.toISOString()})`);
     check(await offered(page) === 'Push',
       `${where} B: expiry moved the plan ("${await heroTitle(page)}")`);
