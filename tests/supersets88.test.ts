@@ -447,3 +447,18 @@ test('review 3: a running session shortened for today never runs over the length
   assert.deepEqual(over, []);
   assert.ok(checked > 400, `${checked}`);
 });
+
+test('a paired open workout keeps its exact key order through save and reload (#483)', () => {
+  const profile = profileOf({ experience: 'Advanced', sessionMinutes: 45 });
+  let checked = 0;
+  for (const slot of planSlots(buildPlan(profile))) {
+    const start = adaptWorkout(todayProgram(profile, slot, [], { minutes: 45 }), { ...defaultConstraints(profile), minutes: 45 }, [], profile.goal, profile);
+    const session = run(createSession({ id: 's', name: start.name, dayIndex: 0, now: '2026-11-12T10:00:00.000Z', durationMin: 45,
+      exercises: startPairs(liveExercises(start, profile, []), profile, 45) }), 2).session;
+    if (!session.exercises.some((entry) => entry.pair !== undefined)) continue;
+    const state = { profile, plan: buildPlan(profile), history: [], current: session };
+    assert.equal(JSON.stringify(valid(state).current), JSON.stringify(state.current), slot.name);
+    checked += 1;
+  }
+  assert.ok(checked > 0);
+});
