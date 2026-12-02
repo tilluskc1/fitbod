@@ -85,6 +85,17 @@ fingerprints/snapshots again — same mechanism as the first rebaseline, just on
 - `npm test`: 1237 pass / 2 fail (exactly the two linked above) / 2 skipped.
 - `npm run lint`: clean — only pre-existing warnings unrelated to this branch.
 - `npm run build`: clean.
+- `npm run e2e`: one known red, linked, same pattern as #478/#479 above —
+  `scripts/e2e/end-workout.mjs` section B fails at both 390×844 and 360×780 ("the saved sets differ
+  from the logged ones"). Root-caused with a throwaway repro script (not committed): the two
+  "before"/"after" exercise records are value-identical; only the `pair` key's position in the
+  serialized JSON differs after a save/reload round-trip, because `src/lib/validate.ts`'s load-time
+  reconstruction places `pair` earlier than the in-memory creation path in `src/lib/supersets.ts`
+  does. Confirmed pre-existing and untouched by this branch (`git log main..HEAD -- src/lib/validate.ts
+  src/lib/supersets.ts src/lib/adapt.ts` is empty) and confirmed passing on `main` directly — #472 only
+  exposes it because the wider pool now gives this e2e script's fixed profile (Intermediate, Build
+  Muscle, 3 days/week, gym) a superset-paired Push day, which it didn't have before. Filed as **#483**
+  rather than fixed here, per "new scope found mid-task gets its own issue."
 
 ## Safety/tag pass (not yet a real Coach review — see note)
 
@@ -123,6 +134,9 @@ Left as-is — reclassifying would affect the generator's per-pattern cap and ne
 
 - #478 and #479 (above) — generator gaps, not data issues. Filed as their own issues rather than
   widening #472's scope, per AGENTS.md's "new scope found mid-task gets its own issue" rule.
+- #483 — a pre-existing (confirmed on `main`) key-order artifact in the storage save/reload round-trip,
+  newly exposed by the wider pool giving one e2e profile a superset pair it didn't have before. Not a
+  data-correctness bug (values match); not fixed here, same "own issue" rule as above.
 - #482 — 4 Smith Machine bench variants missing the `bench` capability tag (self-check finding above,
   still pending real Coach confirmation).
 - Phase 2 import (hasaneyldrm/exercises-dataset) stays parked on the Lex legal check.
