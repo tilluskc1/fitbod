@@ -55,7 +55,14 @@ test('coverage: pattern by kit shows no vertical pull without a bar', () => {
 });
 
 test('flags: media and catalog agree today, a broken frame and a missing entry are caught', () => {
-  assert.deepEqual(catalogFlags({ exists: publicFile }), []);
+  // The first 62 built-ins have photos; the 165 promoted in #472 are text-only (no-media is expected
+  // for those, and only those — no broken-frame, no-exercise or no-swap flags).
+  const today = catalogFlags({ exists: publicFile });
+  assert.ok(today.every((flag) => flag.kind === 'no-media'));
+  assert.deepEqual(
+    today.map((flag) => flag.exerciseId),
+    EXERCISES.slice(62).map((exercise) => exercise.id),
+  );
   const flags = catalogFlags({
     exists: (path) => !path.includes('push-up/1'),
     media: { 'push-up': { frames: ['/exercises/push-up/0.jpg', '/exercises/push-up/1.jpg'] }, 'old-move': { frames: [] } },

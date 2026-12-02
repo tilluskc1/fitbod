@@ -164,10 +164,19 @@ test('a changed day stays within its length', () => {
 const added = changed.flatMap((key) => [...setsOf(now[key]).keys()].filter((id) => !setsOf(main[key]).has(id)).map((id) => ({ key, id })));
 
 test('a third is a loaded move in a kit that loads the muscle: no push-up as a gym\'s third press', () => {
-  assert.ok(added.length > 0);
+  // Read straight off each case's own `thirds` (what the generator itself declares as the extra
+  // exercise), not off a diff against main: with #472's catalog now 3.7x the size, almost every case
+  // differs from the pre-#472 fixture for reasons that have nothing to do with #96, so `added` (main
+  // vs now) is no longer a reliable way to find "the third exercises" - it is either everything or,
+  // against a same-generator rebaselined fixture, trivially empty.
+  const thirdCases = keys.filter((key) => after.thirds[key].length > 0);
+  assert.ok(thirdCases.length > 0, 'the sweep should produce at least one case with a third exercise');
   const loads = (key: string, muscle: MuscleGroup) => key.includes(' bodyweight ') ? false
     : [...setsOf(now[key]).keys()].some((id) => exerciseById(id)!.muscles[0] === muscle && exerciseById(id)!.equipment !== 'Bodyweight');
-  assert.deepEqual(added.filter(({ key, id }) => exerciseById(id)!.equipment === 'Bodyweight' && loads(key, exerciseById(id)!.muscles[0])), []);
+  const offenders = thirdCases.flatMap((key) => after.thirds[key]
+    .filter((id) => exerciseById(id)!.equipment === 'Bodyweight' && loads(key, exerciseById(id)!.muscles[0]))
+    .map((id) => ({ key, id })));
+  assert.deepEqual(offenders, []);
 });
 
 test('a third is a new movement for its muscle: a fly beside the presses, never a pulldown beside a chin-up', () => {
@@ -225,7 +234,11 @@ test('an advanced Push day with time to spare in a full gym holds a third, loade
   // At 60 minutes the day's own sets fill the time, so no third (a third only takes spare time).
   for (const [daysPerWeek, name] of [[3, 'Push'], [6, 'Push A'], [6, 'Push B']] as const) {
     const day = primaries(profileOf('gym', 'Advanced', daysPerWeek, 90), name);
-    const presses = day.filter((exercise) => exercise.pattern === 'horizontal_push');
+    // Primary muscle, not the movement pattern: a Triceps-primary press (e.g. a close-grip
+    // push-up) shares horizontal_push with a chest press but isn't one, and a chest pullover
+    // can carry a different pattern (e.g. vertical_pull) while still being chest-primary
+    // (lesson 17 - read the explicit field, don't infer the role from a shared pattern).
+    const presses = day.filter((exercise) => exercise.muscles[0] === 'Chest');
     assert.ok(presses.length === 3 && presses.every((exercise) => exercise.equipment !== 'Bodyweight'),
       `${name}: ${presses.map((exercise) => exercise.id).join(', ')}`);
   }

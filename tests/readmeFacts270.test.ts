@@ -20,11 +20,15 @@ test('README and PRODUCT.md state the real exercise count', () => {
   }
 });
 
-test('README says every exercise has photographs only while that is true', () => {
-  const missing = EXERCISES.filter((e) => !(media as Record<string, { frames: string[] }>)[e.id]?.frames?.length);
-  assert.equal(missing.length, 0, `README claims every exercise has photos; missing: ${missing.map((e) => e.id)}`);
-  const notTwo = EXERCISES.filter((e) => (media as Record<string, { frames: string[] }>)[e.id]?.frames?.length !== 2);
+test('README says the first 62 exercises have photographs, and the rest are text-only, only while that is true', () => {
+  const photographed = EXERCISES.slice(0, 62);
+  const missing = photographed.filter((e) => !(media as Record<string, { frames: string[] }>)[e.id]?.frames?.length);
+  assert.equal(missing.length, 0, `README claims the first 62 have photos; missing: ${missing.map((e) => e.id)}`);
+  const notTwo = photographed.filter((e) => (media as Record<string, { frames: string[] }>)[e.id]?.frames?.length !== 2);
   assert.equal(notTwo.length, 0, `README says two photographs each; not two: ${notTwo.map((e) => e.id)}`);
+  const promoted = EXERCISES.slice(62);
+  const withPhotos = promoted.filter((e) => (media as Record<string, { frames: string[] }>)[e.id]?.frames?.length);
+  assert.equal(withPhotos.length, 0, `README says the #472 promotions are text-only; has photos: ${withPhotos.map((e) => e.id)}`);
 });
 
 test('the docs name the shipped app and its units, and drop Phase 1 claims', () => {

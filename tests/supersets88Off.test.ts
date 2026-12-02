@@ -12,7 +12,10 @@ import type { Goal, Profile } from '../src/types.ts';
 // #88: with "Pair exercises to save time" Off, a Beginner, or a day over 45 minutes, every day is
 // byte-identical to main before supersets: same exercises, order, sets, loads, reps and minutes.
 // The fixture is every case on main 522f2f1 (`WRITE_FIXTURE=1` with main's code rewrites it; main
-// ignores the pairing argument and the profile key).
+// ignores the pairing argument and the profile key). Rewritten with `cases(false)`, not `cases()`:
+// on 522f2f1 an unset `pairExercises` meant "off" because the feature didn't exist yet, but on
+// current code an unset `pairExercises` defaults to on (`!== false` in supersets.ts) - `cases()`
+// would silently capture the paired-on baseline instead of the pre-#88 one.
 
 const KITS = {
   gym: { equipment: ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell'], support: ['Bench', 'Rack', 'Pull-up bar', 'Dip bars', 'Box', 'Ab wheel'] },
@@ -60,7 +63,7 @@ const FIXTURE = new URL('./fixtures/supersets88-main.json.gz', import.meta.url);
 const hash = (text: string) => createHash('sha1').update(text).digest('hex').slice(0, 10);
 
 if (process.env.WRITE_FIXTURE === '1') {
-  const all = cases();
+  const all = cases(false);
     writeFileSync(FIXTURE, gzipSync(JSON.stringify(Object.fromEntries(Object.entries(all).map(([key, value]) => [key, hash(value)])))));
 }
 

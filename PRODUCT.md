@@ -70,7 +70,9 @@ Confirmed and shipped:
   corrupt-data download and a recovery screen. Writes are verified, and failures are surfaced.
 - Installable (manifest, icons, iOS standalone); production-only service worker that precaches the
   built app, so one online visit is enough to open offline.
-- 62-exercise catalog, every exercise with two photographs from free-exercise-db (public domain).
+- 227-exercise catalog, built for 227 exercises to give the planner real variety; the first 62 each
+  have two photographs from free-exercise-db (public domain), the other 165 promoted for that variety
+  (#472) are text-only via the photo fallback.
 
 Hard constraints:
 
@@ -103,8 +105,9 @@ Explicitly open (do not treat as decided):
 - `README.md` (capabilities, storage, known limitations), `docs/chat-handoff.md` (current product and
   tech handoff), `tests/` (unit tests, `npm test`) and `scripts/e2e/` (browser checks, `npm run e2e`).
   `AUDIT.md` and `HANDOFF.md` are Phase 1 history.
-- `public/exercises/`: 122 photographs for 62 exercises (two frames each; the goblet squat pair is
-  shared by its dumbbell and kettlebell versions), from free-exercise-db.
+- `public/exercises/`: 122 photographs for the original 62 built-ins (two frames each; the goblet squat
+  pair is shared by its dumbbell and kettlebell versions), from free-exercise-db. The 165 promoted in
+  #472 are text-only.
 - No real user base, usage data, testimonials, pricing, or third-party validation exists. Future work
   must not imply any.
 

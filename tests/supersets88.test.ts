@@ -50,12 +50,14 @@ test('Intermediate, 30 min Upper: at least one accessory pair, the lead stays st
     const beginner = profileOf({ kit, experience: 'Beginner' });
     assert.deepEqual(sessionPairs(todayProgram(beginner, upper(beginner), []).exercises, beginner, 30), []);
   }
-  // The gym Pull day pairs a face pull with a curl, the story's own example.
+  // The gym Pull day pairs a rear-delt fly with a curl, an antagonist-region pair sharing no muscle.
+  // #472's added Back/Biceps variety (Alternating Renegade Row) now fills this day's compound slot
+  // instead of a face pull, so the accessory pair that forms is Rear Delt Fly + Overhead Cable Curl.
   const gym = profileOf({ daysPerWeek: 3 });
   const pull = planSlots(buildPlan(gym)).find((slot) => slot.name === 'Pull')!;
   const ids = todayProgram(gym, pull, []).exercises.map((exercise) => exercise.exerciseId);
   const pairs = sessionPairs(ids.map((exerciseId) => ({ exerciseId })), gym, 30).map(([a, b]) => [ids[a], ids[b]].join('+'));
-  assert.ok(pairs.includes('face-pull+hammer-curl'), pairs.join());
+  assert.ok(pairs.includes('rear-delt-fly+overhead-cable-curl'), pairs.join());
 });
 
 test('who pairs: Intermediate and Advanced at 45 min or less with the switch not Off; never Beginner, over 45, or an unknown length', () => {
@@ -373,7 +375,13 @@ test('keepPairs: a half split into two entries (a gear switch) or skipped sends 
 
 test('a barbell squat or hinge never pairs, by catalog tags; dumbbell and machine versions still can', () => {
   const heavy = EXERCISES.filter(heavyBarbell).map((exercise) => exercise.id).sort();
-  assert.deepEqual(heavy, ['back-squat', 'deadlift', 'front-squat', 'good-morning', 'romanian-deadlift']);
+  // heavyBarbell reads equipment+pattern, not an id list, so #472's 7 new Barbell squat/hinge
+  // entries (equipment: 'Barbell', pattern: 'squat'|'hinge') are already correctly caught by it.
+  assert.deepEqual(heavy, [
+    'back-squat', 'barbell-deadlift', 'barbell-full-squat', 'barbell-hack-squat',
+    'barbell-side-split-squat', 'barbell-squat', 'deadlift', 'front-squat', 'good-morning',
+    'romanian-deadlift', 'stiff-leg-barbell-good-morning', 'stiff-legged-barbell-deadlift',
+  ]);
   for (const id of heavy) for (const other of EXERCISES) {
     assert.equal(canPair(exerciseById(id)!, other), false, `${id}+${other.id}`);
     assert.equal(canPair(other, exerciseById(id)!), false, `${other.id}+${id}`);

@@ -131,7 +131,11 @@ test('#377 search and each filter narrow the list; nothing matching gives an emp
   assert.ok(press.length > 1 && press.length < rows.length);
   assert.ok(press.every((row) => row.name.toLowerCase().includes('press')));
   assert.ok(press.some((row) => row.id === 'add-landmine-press'), 'additions are searched too');
-  assert.deepEqual(filterRows(rows, { ...NO_FILTER, query: '  BENCH barbell ' }).map((row) => row.id), ['barbell-bench-press'], 'every word, any case');
+  // Every word, any case: match on both "bench" and "barbell" regardless of case or order, not
+  // one hardcoded id - #472 added other barbell bench presses that legitimately match too.
+  const benchBarbell = filterRows(rows, { ...NO_FILTER, query: '  BENCH barbell ' });
+  assert.ok(benchBarbell.every((row) => row.name.toLowerCase().includes('bench') && row.name.toLowerCase().includes('barbell')), 'every word, any case');
+  assert.ok(benchBarbell.some((row) => row.id === 'barbell-bench-press'));
 
   const chest = filterRows(rows, { ...NO_FILTER, muscle: 'Chest' });
   assert.ok(chest.length > 1 && chest.length < rows.length);

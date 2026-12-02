@@ -65,8 +65,9 @@ before clearing site data, changing phones or moving into the installed app.
 
 ## Catalog
 
-62 exercises across gym, home and bodyweight kits, each with two photographs from
-[free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain / Unlicense).
+227 exercises across gym, home and bodyweight kits. The first 62 each have two photographs from
+[free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain / Unlicense); the other
+165, promoted for planner variety (#472), are text-only and render with the app's photo fallback.
 `tests/readmeFacts270.test.ts` checks this count against `src/data/exercises.ts`.
 
 ## Known limitations

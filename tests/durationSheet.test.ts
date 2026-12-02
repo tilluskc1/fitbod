@@ -28,7 +28,11 @@ test('#148: every length shows its set count and what it costs, against the defa
 });
 
 test('#148: a setup with no possible work says so on every option', () => {
-  const options = lengthOptions(program, { minutes: 45, equipment: 'bodyweight' }, [], 45);
+  // Not the module-level Push program: #472 gave Chest and Triceps real no-gear bodyweight moves
+  // (Incline Push-Up Medium, Body Tricep Press), so Push itself no longer has nothing to show.
+  // Shoulders and Biceps still have no no-gear bodyweight exercise at all.
+  const noWork = slotProgram(profile, planSlots([{ name: 'Push', focus: ['Shoulders', 'Biceps'] }] as never)[0], []);
+  const options = lengthOptions(noWork, { minutes: 45, equipment: 'bodyweight' }, [], 45);
   for (const option of options) {
     assert.equal(option.kind, 'none');
     assert.equal(consequence(option), 'Nothing fits this setup');

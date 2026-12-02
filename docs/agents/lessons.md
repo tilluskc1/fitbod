@@ -399,6 +399,20 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    Check: a comment that names specific fields or behavior gets a one-line `grep`/`git log` check on the
    named file before the issue's remaining scope is trimmed on the strength of that comment alone.
 
+51. **Growing the catalog can expose generator bugs that were never about the data.** #472 (62 → 227
+   exercises) turned up two real day-builder gaps that the smaller catalog just never happened to
+   trigger: no hard rule that every asked muscle gets covered before any muscle doubles (#478), and the
+   seeded shuffle's tie-order between two otherwise-equal exercises depends on the whole candidate
+   pool's size, not just those two exercises (#479). Both were confirmed with scripted, exhaustive
+   searches against the live generator (every equipment/length/goal/experience combo tried) before
+   concluding they were real bugs and not a tagging mistake in the new data.
+   Rule: when a data-only change rebaselines existing tests, don't assume every red test is just a
+   fuller/different pick — verify each one against the live generator output first. A red test that
+   stays red across every variant tried is a generator bug: file it as its own issue, leave the test
+   red with a `KNOWN RED (#issue)` comment naming why, and don't fix it inside the data story. Check:
+   the PR names which tests were rebaselined (verified fuller/different output) vs. left red-and-linked
+   (confirmed unfixable without touching generator logic).
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.

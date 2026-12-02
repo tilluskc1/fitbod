@@ -27,7 +27,8 @@ const slots = planSlots(buildPlan(gym));
 const START = '2026-11-07T15:00:00.000Z';
 const TODAY = dayKey(new Date(START));
 const TOMORROW = dayKey(new Date(Date.parse(START) + 24 * 3600 * 1000));
-// A Legs day with the back sore: home gym, 45 min. Nordic Curl is its only hamstring move.
+// A Legs day with the back sore: home gym, 45 min. #472 added Lunge Pass Through, a Kettlebell
+// hamstring move with no Back in its muscles, so it now wins this slot over the old bodyweight pick.
 const talk: TalkState = { equipment: 'home', minutes: 45, train: ['Legs'], skip: ['Back'], sore: ['Back'], pain: false, notices: [] };
 const constraints = talkConstraints(talk, undefined, slots[0].focus);
 const program = todayProgram(gym, slots[0], [], constraints);
@@ -40,8 +41,8 @@ const legacy = createSession({ id: 'l', name: slots[0].name, dayIndex: slots[0].
   exercises: liveExercises(live, gym, []), now: START, durationMin: live.minutes });
 const override = (date: string): TodayOverride => ({ date, minutes: 45, equipment: ['Dumbbell'], support: [], appliedAt: START,
   choice: 'home', focus: constraints.focus, skip: constraints.skip });
-const nordic = session.exercises.findIndex((exercise) => exercise.exerciseId === 'nordic-curl');
-const swapped = swapPendingExercise(session, nordic, { exerciseId: 'walking-lunge', name: 'Walking Lunge', weight: 20, reps: 10 });
+const hamstring = session.exercises.findIndex((exercise) => exercise.exerciseId === 'lunge-pass-through');
+const swapped = swapPendingExercise(session, hamstring, { exerciseId: 'walking-lunge', name: 'Walking Lunge', weight: 20, reps: 10 });
 
 test('#220: a described session is the one with no slot link, never judged by name', () => {
   assert.equal(isDescribedSession(session), true);
@@ -53,8 +54,8 @@ test('#220: a described session is the one with no slot link, never judged by na
 
 test('#220: a running described session\'s status is its own exercises judged against what was asked', () => {
   assert.equal(live.name, 'Lower', '#296: Legs alone is the Lower preset, named so on every screen');
-  assert.ok(nordic >= 0);
-  assert.equal(session.exercises.filter((exercise) => exercise.exerciseId === 'nordic-curl').length, 1);
+  assert.ok(hamstring >= 0);
+  assert.equal(session.exercises.filter((exercise) => exercise.exerciseId === 'lunge-pass-through').length, 1);
   const before = describedSessionStatus(session, override(TODAY), gym);
   assert.deepEqual(before, describedDayStatus(constraints, program, live, gym), 'unchanged session reads as its preview did');
   assert.equal(before?.status, 'ready');
@@ -82,8 +83,11 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' 
 const noop = () => {};
 const heroOf = (html: string) => /<section class="t7-hero"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
 const chipOf = (html: string) => /<span class="t7-state t7-state--(\w+)"><span [^>]*>\w+<\/span>([^<]+)<\/span>/.exec(html);
-/** A planned day the generator rates "Limited · x of y": what Today falls back to after midnight. */
-const shortDay = todayProgram(gym, slots[0], [], { equipment: 'bodyweight', minutes: 30 });
+/** A planned day the generator rates "Limited · x of y": what Today falls back to after midnight.
+ * #472 added enough bodyweight press/triceps variety that a 60-min gym profile's bodyweight-at-30
+ * override no longer runs its catalog out (it's time-capped, not catalog-capped, so the chip loses
+ * its "x of y"); a 90-min profile cut to 45 still does, so that combination keeps the fraction. */
+const shortDay = todayProgram({ ...gym, sessionMinutes: 90 }, slots[0], [], { equipment: 'bodyweight', minutes: 45 });
 
 // (#430, ruling 4a) Today shows the plan, never the open workout: a running described, planned or legacy
 // session leaves the hero on the planned day with the generator's own status. The described session's own

@@ -82,15 +82,17 @@ test('#219: a planned day has no described status; its feasibility stays the gen
   assert.equal(describedDayStatus(constraints, program, adaptWorkout(program, constraints, [], gym.goal), gym), null);
 });
 
-test('#219: the travel gym Arms day with Chest skipped reads Ready (≈28 min), no gaps', () => {
+test('#219: the travel gym Arms day with Chest skipped reads Ready (35 min), no gaps', () => {
   for (const minutes of [30, 45, 60]) {
     const { preview } = day({ equipment: 'hotel', minutes, train: ['Arms'], skip: ['Chest'], sore: [], pain: false, notices: [] });
     assert.deepEqual(preview.gaps, [], `${minutes}`);
     assert.equal(preview.status, 'ready', `${minutes}`);
   }
+  // #472 added Seated Dumbbell Curl and two more Dumbbell triceps moves, so this Dumbbell-only
+  // Arms day now has 4 exercises (was 2): an exact 35 min, not a rounded ≈28 min estimate.
   const { preview } = day({ equipment: 'hotel', minutes: 60, train: ['Arms'], skip: ['Chest'], sore: [], pain: false, notices: [] });
-  assert.equal(preview.approx, true);
-  assert.equal(preview.minutes, 28);
+  assert.equal(preview.approx, false);
+  assert.equal(preview.minutes, 35);
 });
 
 async function withServer<T>(run: (load: (path: string) => Promise<Record<string, unknown>>) => Promise<T>) {

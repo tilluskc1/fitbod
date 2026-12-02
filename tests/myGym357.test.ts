@@ -187,7 +187,7 @@ test('#357 a machines-only list plans only the listed machines and cables', () =
     buildPlan(profile).forEach((day, index) => {
       for (const entry of generateWorkout(profile, day, index, []).exercises) {
         const exercise = exerciseById(entry.exerciseId)!;
-        if (exercise.equipment === 'Machine') assert.ok(allowed.has(exercise.id), `${exercise.id} ${day.name}`);
+        if (exercise.equipment === 'Machine') assert.ok(exercise.stations!.every((station) => allowed.has(station)), `${exercise.id} ${day.name}`);
         if (exercise.equipment === 'Cable') assert.ok(exercise.stations!.includes('cable-stack'), `${exercise.id} ${day.name}`);
         assert.ok(['Dumbbell', 'Machine', 'Cable', 'Bodyweight'].includes(exercise.equipment), exercise.id);
         assert.ok(exercise.needs.every((need) => ['dumbbell', 'machine', 'cable'].includes(need)), `${exercise.id} needs ${exercise.needs}`);
@@ -197,11 +197,12 @@ test('#357 a machines-only list plans only the listed machines and cables', () =
 });
 
 test('#357 a list with no squat option: Legs is Limited with its reason and the gear fix, never padded', () => {
-  // Bodyweight squats need no kit, so this lifter has also excluded them to reach "no squat at all".
+  // Bodyweight squats need no kit, so this lifter has also excluded every no-gear squat/lunge
+  // move (#472 added freehand-jump-squat alongside the original two) to reach "no squat at all".
   const profile: Profile = {
     ...profileOf(KITS.gym, 'Intermediate', 6, 60),
     ...gymPatch(['leg-extension', 'leg-curl', 'calf-raise-machine', 'cable-stack', 'pull-up-bar']),
-    exclusions: ['bodyweight-squat', 'bodyweight-lunge'],
+    exclusions: ['bodyweight-squat', 'bodyweight-lunge', 'freehand-jump-squat'],
   };
   const plan = buildPlan(profile);
   const index = plan.findIndex((day) => day.name.toLowerCase().startsWith('legs'));

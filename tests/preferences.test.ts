@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EXERCISES } from '../src/data/exercises.ts';
 import { adaptWorkout } from '../src/lib/adapt.ts';
 import { defaultConstraints } from '../src/lib/constraints.ts';
 import { buildPlan, generateWorkout } from '../src/lib/generator.ts';
@@ -62,11 +63,12 @@ test('generator: more sorts ahead, less sorts behind but stays eligible', () => 
   assert.equal(less.exercises.length, baseline.exercises.length);
   assert.equal(less.feasibility.status, baseline.feasibility.status);
 
-  // Only option left for horizontal push: "less" never removes it.
-  const onlyDip = { ...base, preferences: { dip: 'less' as const }, exclusions: [
-    'barbell-bench-press', 'dumbbell-floor-press', 'dumbbell-bench-press', 'incline-dumbbell-press',
-    'machine-chest-press', 'cable-fly', 'push-up', 'close-grip-bench', 'diamond-push-up',
-  ] };
+  // Only option left for horizontal push: "less" never removes it. Derived from the pattern so
+  // #472 (or any future catalog addition) can't silently reopen another horizontal_push option.
+  const everyOtherPush = EXERCISES.filter(
+    (exercise) => exercise.pattern === 'horizontal_push' && exercise.id !== 'dip',
+  ).map((exercise) => exercise.id);
+  const onlyDip = { ...base, preferences: { dip: 'less' as const }, exclusions: everyOtherPush };
   assert.ok(ids(onlyDip).includes('dip'));
 });
 
@@ -147,7 +149,10 @@ test('live Today path: a Library save reorders the current slot through slotProg
   };
   const before = today(start);
   // The day's loaded lead opens the session (#97); the ranked shoulder press follows it (#131).
-  assert.equal(before.ids[1], 'dumbbell-shoulder-press');
+  // #472 added Bent-Arm Dumbbell Pullover, a more-compound Chest move (4 muscles vs. the lead's
+  // press), which now outranks Dumbbell Shoulder Press for this slot under compound-first (see also
+  // #17's investigation into this same ranking shift).
+  assert.equal(before.ids[1], 'bent-arm-dumbbell-pullover');
   assert.ok(!before.ids.includes('dumbbell-floor-press'));
 
   const more = today(updateProfile(start, withPreference(home, 'dumbbell-floor-press', 'more')));

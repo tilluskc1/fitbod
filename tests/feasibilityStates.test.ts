@@ -20,10 +20,11 @@ const kettlebell: Profile = { ...base, daysPerWeek: 3, equipment: ['Kettlebell']
 const bodyweight = { ...base, equipment: [], loads: {} };
 const barbell: Profile = { ...base, equipment: ['Barbell'], loads: {} };
 const fullGear: Profile = { ...base, equipment: ['Dumbbell', 'Barbell', 'Cable', 'Machine'], support: ['Bench', 'Rack', 'Pull-up bar'] };
-// Every curl excluded: Pull loses its biceps exercises (3 of 5), and Allow offers each curl back.
-// It plans Dumbbell Row 4, Rear Delt Fly 4, Plank 3: about 29 min at honest rest (#132), with one core
-// exercise by the split-day cap (#190) and no other back or biceps move for this kit. That is more than
-// half of 45 min, so no count gap shows (#67), only the missing biceps.
+// Every curl excluded: Pull loses its biceps exercises, and Allow offers each curl back.
+// #472 added Bent Over Two-Dumbbell Row, another back move for this kit: it plans Dumbbell Row 4,
+// Bent Over Two-Dumbbell Row 4, Rear Delt Fly 4, Russian Twist 3, about 39 min at honest rest (#132),
+// with one core exercise by the split-day cap (#190) and no biceps move for this kit. That is more
+// than half of 45 min, so no count gap shows (#67), only the missing biceps.
 const noCurls = { ...dumbbells, sessionMinutes: 45, exclusions: EXERCISES.filter((e) => e.pattern === 'elbow_flexion').map((e) => e.id) };
 
 const programFor = (who: Profile, name: string) => {
@@ -83,11 +84,13 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
     const limited = screens(Today, Plan, kettlebell, 'Legs');
     assert.match(plain(limited.today), /Limited session · no calf work/);
     assert.match(limited.today, /<button[^>]*>Add Machine<\/button>/);
-    assert.match(plain(limited.today), /35 min/);
-    assert.match(plain(limited.today), /13 sets/);
+    // #472 added Lunge Pass Through, a Kettlebell hamstring move that now takes one of the day's
+    // slots: 12 sets at 34 min, not 13 at 35.
+    assert.match(plain(limited.today), /34 min/);
+    assert.match(plain(limited.today), /12 sets/);
     assert.deepEqual([...(planChipOf(limited.plan) ?? [])].slice(1), ['limited', 'Limited · no calf work'], 'Plan chip');
     assert.doesNotMatch(limited.plan, /Add Machine|feasibility__alt/, 'Plan shows no alternatives');
-    assert.match(plain(limited.plan), /13 sets? · 35 min/);
+    assert.match(plain(limited.plan), /12 sets? · 34 min/);
 
     const none = screens(Today, Plan, bodyweight, 'Pull');
     assert.match(plain(none.today), /Not enough equipment · no pulling or biceps curls/);
@@ -103,12 +106,14 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
 
     const curls = screens(Today, Plan, noCurls, 'Pull');
     assert.match(curls.today, /<button[^>]*>Allow [^<]+<\/button>/);
-    assert.match(plain(curls.today), /Limited session · no biceps work 3 exercises fit\. No biceps exercise is possible with these constraints\./, 'reason under the line');
+    assert.match(plain(curls.today), /Limited session · no biceps work 4 exercises fit\. No biceps exercise is possible with these constraints\./, 'reason under the line');
     assert.deepEqual([...(planChipOf(curls.plan) ?? [])].slice(1), ['limited', 'Limited · no biceps work'], 'Plan chip');
 
-    const thinPush: Profile = { ...kettlebell, sessionMinutes: 60 };
-    const push = screens(Today, Plan, thinPush, 'Push');
-    assert.equal(programFor(thinPush, 'Push').feasibility?.alternatives.length, 5);
+    // #472 added enough Kettlebell press/triceps variety that a Kettlebell-only Push day is Ready
+    // now; a Machine-only Pull day still has nowhere near enough gear for five alternatives.
+    const thinPush: Profile = { ...base, daysPerWeek: 3, equipment: ['Machine'], loads: {}, sessionMinutes: 60 };
+    const push = screens(Today, Plan, thinPush, 'Pull');
+    assert.equal(programFor(thinPush, 'Pull').feasibility?.alternatives.length, 5);
     assert.equal(programFor(barbell, 'Push').feasibility?.status, 'ok');
     // Today shows three alternative chips and More; Plan shows one chip and no alternatives.
     assert.equal((push.today.match(/class="feasibility__alt"/g) ?? []).length, 3);
@@ -133,8 +138,12 @@ test('each alternative does what it says; Allow only previews, Confirm saves, Ca
   await withServer(async (load) => {
     const { default: FeasibilityNote } = await load('/src/components/ui/FeasibilityNote.tsx');
     const { ConfirmChange } = await load('/src/screens/Sheets.tsx');
-    // A thin day (the gear cannot fill half of 60 min) with an excluded exercise: more than three fixes on offer.
-    const thin: Profile = { ...base, daysPerWeek: 3, equipment: ['Kettlebell'], loads: {}, sessionMinutes: 60, exclusions: ['kettlebell-press'] };
+    // A day with no pressing move left (every Kettlebell and no-gear press excluded, #472 added
+    // enough Kettlebell/bodyweight press variety that excluding just one no longer does it):
+    // more than three fixes on offer, one per excluded exercise that would restore the coverage.
+    const noPress = EXERCISES.filter((e) => ['horizontal_push', 'vertical_push'].includes(e.pattern) &&
+      (e.equipment === 'Kettlebell' || e.equipment === 'Bodyweight')).map((e) => e.id);
+    const thin: Profile = { ...base, daysPerWeek: 3, equipment: ['Kettlebell'], loads: {}, sessionMinutes: 60, exclusions: noPress };
     const feasibility = programFor(thin, 'Push').feasibility!;
     let settings = 0;
     const reviews: { title: string; detail: string; patch: { exclusions?: string[] } }[] = [];

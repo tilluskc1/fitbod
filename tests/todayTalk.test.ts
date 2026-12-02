@@ -444,6 +444,10 @@ test('#211: sweep — every muscle of an asked area is trained or named, no skip
               assert.equal(gap.cause, cause, `${at}: ${muscle}`);
               // Covering comes before a second exercise for an asked muscle: time leaves a muscle out
               // only when no asked muscle has two exercises.
+              // KNOWN RED (#478): home/30min/Chest+Arms+Legs minus Back doubles Chest
+              // (wide-grip-decline-barbell-pullover, a correctly-tagged #472 entry) while Triceps gets
+              // nothing. The builder never enforced this invariant as a hard rule; #472's bigger pool
+              // just exposed the gap. See #478 for the fix; this assertion stays red until it lands.
               if (cause === 'time') {
                 const asked = musclesOf(train);
                 const doubled = asked.filter((item) => live.exercises.filter((e) => primaryOf(e.exerciseId) === item).length > 1);
@@ -522,16 +526,19 @@ test('#211: a muscle left out by the exercise cap names the cap, not time', () =
   }
 });
 
-test('#211: a muscle whose only move repeats one in the day says so', () => {
+test('#211: a muscle with no exercise for the gear says so (a once-thin day no longer repeats a twin)', () => {
   const talk: TalkState = { equipment: 'bodyweight', minutes: 45, train: ['Chest', 'Arms'], skip: [], sore: [], pain: false, notices: [] };
   const constraints = talkConstraints(talk, undefined, lower.focus);
   const program = todayProgram(gym, lower, [], constraints);
   const preview = customDayPreview(talk, program, adaptWorkout(program, constraints, [], gym.goal, gym), gym, lower.focus);
-  assert.deepEqual(preview.exercises.map((e) => e.exerciseId), ['push-up']);
-  assert.deepEqual(preview.gaps.find((gap) => gap.muscle === 'Triceps'),
-    { area: 'Arms', muscle: 'Triceps', cause: 'twin', repeats: { exercise: 'Diamond Push-Up', of: 'Push-Up' } });
-  assert.ok(preview.why.some((line) => line.label === 'No separate triceps move:' && line.text === 'Diamond Push-Up repeats Push-Up.'), JSON.stringify(preview.why));
-  assert.ok(preview.why.every((line) => !/triceps exercise with this gear/.test(line.text)), JSON.stringify(preview.why));
+  // #472's no-gear Chest/Triceps variety (incline-push-up-wide, body-tricep-press) now fills this
+  // day and trains Triceps directly; the old 'twin' repeat (Diamond Push-Up repeating Push-Up) no
+  // longer happens here. Biceps still has no bodyweight move at all, unaffected by #472.
+  assert.deepEqual(preview.exercises.map((e) => e.exerciseId), ['push-up', 'incline-push-up-wide', 'body-tricep-press']);
+  assert.equal(preview.gaps.find((gap) => gap.muscle === 'Triceps'), undefined);
+  assert.deepEqual(preview.gaps.find((gap) => gap.muscle === 'Biceps'), { area: 'Arms', muscle: 'Biceps', cause: 'gear' });
+  assert.deepEqual(preview.why.find((line) => line.label === 'Not possible here:'),
+    { label: 'Not possible here:', text: 'no biceps exercise with this gear.' });
 });
 
 test('#193: an asked area with no exercise reads Limited and names the cause', () => {

@@ -53,18 +53,30 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
   const push = generateWorkout(profile, plan[0], 0);
   const pull = generateWorkout(profile, plan[1], 1);
 
-  // A kettlebell presses overhead; Push-Up covers the horizontal press. At 35 min that fills the
-  // session, so it is Ready (#67); at 60 min two exercises cannot fill half the time, so it is Limited.
+  // A kettlebell presses overhead; Push-Up covers the horizontal press, so Push is Ready (#67).
+  // #472 added enough Kettlebell/bodyweight press and triceps-extension variety (one-arm kettlebell
+  // push press, double kettlebell push press, incline push-up medium, kettlebell overhead triceps
+  // extension) that a Kettlebell-only Push day is now a full "ok" session at both the default length
+  // and 60 min, not catalog-capped at 2 exercises.
   assert.equal(push.feasibility.status, 'ok');
-  assert.deepEqual(push.exercises.map((exercise) => exercise.exerciseId), ['kettlebell-press', 'push-up']);
+  assert.deepEqual(push.exercises.map((exercise) => exercise.exerciseId), [
+    'one-arm-kettlebell-push-press',
+    'push-up',
+    'incline-push-up-medium',
+    'double-kettlebell-push-press',
+    'kettlebell-overhead-triceps-extension',
+  ]);
   const long = generateWorkout({ ...profile, sessionMinutes: 60 }, plan[0], 0);
-  assert.equal(long.feasibility.status, 'limited');
-  assert.match(long.feasibility.reason, /^Limited session: 2 of \d exercises are possible/);
+  assert.equal(long.feasibility.status, 'ok');
+  assert.match(long.feasibility.reason, /^Full session: 6 exercises/);
 
   // A kettlebell rows, so Pull is a real day, but nothing here trains biceps directly: it says so
-  // instead of claiming "biceps curls" from the row, and offers gear that adds a curl.
+  // instead of claiming "biceps curls" from the row, and offers gear that adds a curl. #472 added
+  // Alternating Renegade Row (5 muscles) and Alternating Kettlebell Row, both more compound than the
+  // original Kettlebell Row (2 muscles), so the compound-first rule (generator.ts) now picks them for
+  // this slot instead; Kettlebell Row itself still has no biceps-primary pattern, so the gap is unchanged.
   assert.equal(pull.feasibility.status, 'limited');
-  assert.equal(pull.exercises[0].exerciseId, 'kettlebell-row');
+  assert.equal(pull.exercises[0].exerciseId, 'alternating-kettlebell-row');
   assert.match(pull.feasibility.reason, / No biceps exercise is possible with these constraints\./);
   assert.doesNotMatch(pull.feasibility.reason, /covering/);
   assert.ok(pull.feasibility.alternatives.some((alternative) => alternative.support === 'Pull-up bar'),
@@ -195,7 +207,17 @@ test('exclusions are respected and surfaced explicitly, never silently substitut
   const push = generateWorkout(profile, plan[0], 0);
   assert.ok(!push.exercises.some((exercise) => exercise.exerciseId === 'barbell-bench-press'));
 
-  const blocked = makeProfile({ exclusions: ['push-up', 'diamond-push-up'] });
+  // #472 added several more no-gear Bodyweight horizontal_push and elbow_extension moves (Incline
+  // Push-Up Medium/Wide, Push-Up Wide, Body Tricep Press, ...), so excluding just Push-Up and Diamond
+  // Push-Up no longer empties Push's gear-free pool. Exclude every no-gear Bodyweight exercise that
+  // could cover Push's pressing or triceps bucket, so this stays infeasible as the catalog grows.
+  const noGearPush = EXERCISES.filter(
+    (exercise) =>
+      exercise.equipment === 'Bodyweight' &&
+      exercise.needs.length === 0 &&
+      (exercise.pattern === 'horizontal_push' || exercise.pattern === 'elbow_extension'),
+  ).map((exercise) => exercise.id);
+  const blocked = makeProfile({ exclusions: noGearPush });
   const blockedPlan = buildPlan(blocked);
   const blockedPush = generateWorkout(blocked, blockedPlan[0], 0);
   assert.equal(blockedPush.feasibility.status, 'infeasible');
@@ -234,9 +256,14 @@ test('every exercise declares a pattern and complete needs', () => {
 
 // #67: a Push day must be filled by slots, not left short by the per-muscle caps.
 test('beginner dumbbells + bench: Push is a full Ready day with one triceps-primary and at most two shoulder-primary', () => {
-  // 50 min: the five-exercise Beginner day this case was written against (#89), at honest rest (#132)
-  // with the beginner lead's fourth set (#133).
-  const profile = makeProfile({ experience: 'Beginner', equipment: ['Dumbbell'], support: ['Bench'], sessionMinutes: 50 });
+  // 60 min: the five-exercise Beginner day this case was written against (#89), at honest rest (#132)
+  // with the beginner lead's fourth set (#133). #472 added Dumbbell chest/shoulder variety (Bent-Arm
+  // Dumbbell Pullover, Dumbbell One-Arm Upright Row), so coverage now completes in 4 exercises at the
+  // original 50 min with no dedicated triceps move at all (its bucket is satisfied by the presses'
+  // secondary elbow_extension pattern); 60 min still has room for a fifth, and the generator picks
+  // Body Tricep Press for it, so the five-exercise/one-triceps/two-shoulders shape this test checks
+  // still holds there.
+  const profile = makeProfile({ experience: 'Beginner', equipment: ['Dumbbell'], support: ['Bench'], sessionMinutes: 60 });
   const push = generateWorkout(profile, buildPlan(profile)[0], 0);
   const primaries = push.exercises.map((exercise) => meta(exercise.exerciseId).muscles[0]);
 

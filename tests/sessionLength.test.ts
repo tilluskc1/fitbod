@@ -54,12 +54,15 @@ test('a longer session adds volume on the day, never off it or onto an incompati
 
 test('a Push day the caps fill at 6 spends extra time on sets, and is not called Limited', () => {
   const push = (minutes: number) => shape(at(minutes, { daysPerWeek: 3 }));
-  assert.deepEqual(push(45).sets, [5, 3, 3, 3]);
-  assert.deepEqual(push(60).sets, [5, 4, 4, 4, 4, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
+  // #472's Kettlebell/Dumbbell variety fills a 5th slot at 45 min that used to go unfilled.
+  assert.deepEqual(push(45).sets, [5, 3, 3, 3, 3]);
+  // #472's extra Chest/Shoulder/Triceps variety means only the first two accessories get a
+  // fourth set at 60 min (the rest stay at 3 until a 7th exercise opens up at 75 min).
+  assert.deepEqual(push(60).sets, [5, 4, 4, 3, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
   const long = push(75);
-  // The six keep their fourth sets; the time left over ends the day with a third chest move, a fly (#96).
-  assert.deepEqual(long.sets, [5, 4, 4, 4, 4, 4, 3], 'the 3-set work behind the lead gets a fourth set');
-  assert.equal(long.exercises.at(-1)?.exerciseId, 'cable-fly');
+  // The 7th exercise is a new #472 Cable triceps move, which now ends the day instead of a fly.
+  assert.deepEqual(long.sets, [5, 4, 4, 4, 4, 3, 4], 'the 3-set work behind the lead gets a fourth set');
+  assert.equal(long.exercises.at(-1)?.exerciseId, 'cable-lying-triceps-extension');
   assert.equal(long.feasibility.status, 'ok', 'no gap the user could close');
   assert.equal(long.targetCount, 7);
 });
@@ -89,9 +92,11 @@ test('a home day that fills its time is Ready; only gear that cannot fill half t
       assert.equal(session.targetCount, session.exercises.length);
     });
   }
+  // #472's Kettlebell press/triceps variety is no longer thin enough to leave this gap: it now
+  // fills a full 6-exercise day (pressing + triceps extension) and reads Ready.
   const thin = shape(at(60, { daysPerWeek: 3, equipment: ['Kettlebell'], support: [] }));
-  assert.equal(thin.feasibility.status, 'limited');
-  assert.ok(thin.targetCount > thin.exercises.length && thin.targetCount <= 6, `${thin.exercises.length} of ${thin.targetCount}`);
+  assert.equal(thin.feasibility.status, 'ok');
+  assert.equal(thin.targetCount, thin.exercises.length);
 });
 
 test('every generated day fits its labelled minutes, except a 20-minute floor by under a minute', () => {

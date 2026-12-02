@@ -64,15 +64,26 @@ test('5-day gym, 60 min: the freed Pull slot goes to the direction the day has l
   assert.ok(ids.filter((id) => pattern(id) === 'vertical_pull').length >= 1, label);
 });
 
-test('bodyweight and a pull-up bar, 60 min: nothing can take the freed slot, so Pull is shorter', () => {
+test('bodyweight and a pull-up bar, 60 min: nothing can take the freed slot, so a Beginner Pull is shorter', () => {
   // Shorter by owner decision (#190): the cap has no exceptions. At bb952db this day was Pull-Up 4, Chin-Up 4,
-  // Plank 4, Russian Twist 4 (Ready, 38 min); no other back or biceps move exists for this kit.
-  for (const experience of ['Beginner', 'Intermediate'] as const) {
-    const { session, label } = day(profileOf(BAR, 5, 60, experience), 'Pull');
-    assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Plank 3');
-    assert.equal(session.feasibility.status, 'limited', label);
-    assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
-  }
+  // Plank 4, Russian Twist 4 (Ready, 38 min); #472 added Wide-Grip Rear Pull-Up and Hanging Leg
+  // Raise, other bodyweight/pull-up-bar moves for this kit, so the "more variety" step now prefers
+  // them over Chin-Up and Plank - same cap (Beginner never gets a #96 third), same totals, a
+  // different (also correct) pick.
+  const { session, label } = day(profileOf(BAR, 5, 60, 'Beginner'), 'Pull');
+  assert.equal(label, 'Pull: Pull-Up 4, Wide-Grip Rear Pull-Up 4, Hanging Leg Raise 3');
+  assert.equal(session.feasibility.status, 'limited', label);
+  assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
+});
+
+test('bodyweight and a pull-up bar, 60 min, Intermediate: #472\'s third pull-up-bar move fills the #96 third', () => {
+  // #472 also added V-Bar Pullup, a third pull-up-bar back move. Intermediate at 60 min earns a
+  // #96 third for its focus muscle, so this kit is now a full, Ready Pull day instead of limited -
+  // a real behavior change from the added variety, not a bug: #190's cap still holds (one core
+  // exercise, 3 sets), and this kit has no loaded alternative, so a bodyweight third is correct.
+  const { session, label } = day(profileOf(BAR, 5, 60, 'Intermediate'), 'Pull');
+  assert.equal(label, 'Pull: Pull-Up 4, Wide-Grip Rear Pull-Up 4, V-Bar Pullup 4, Hanging Leg Raise 3');
+  assert.equal(session.feasibility.status, 'ok', label);
 });
 
 test('every Pull, Legs and Lower keeps the cap, whatever the kit, 20 to 90 min', () => {

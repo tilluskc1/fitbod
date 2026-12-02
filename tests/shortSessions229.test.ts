@@ -114,6 +114,10 @@ test('a bodyweight 30-minute day with 0 or 1 movement is never called Ready', ()
 test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 45 for today', () => {
   // Fingerprints of every generated day (exercises x sets, promised minutes, status) on main 460970b,
   // before #229. A change here is a change to 45/60-minute programming: owner decision, not a fix.
+  // #472 (2026-12-01, owner decision): the catalog grew from 62 to 227 exercises (165 promoted from
+  // free-exercise-db). Previously-thin bodyweight/home 45- and 60-minute days now fill properly —
+  // that was the point of #472 — so these fingerprints move, with the same line counts (240/720/240),
+  // i.e. the same set of day/length combinations, just fuller or different exercise picks within them.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -125,7 +129,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 a6714e4d0db6ad85'); // Beginners only (#88), recomputed on 460970b
-  assert.equal(fingerprint(60, 60), '720 9e4652a30bc81703');
-  assert.equal(fingerprint(60, 45), '240 e5820b14fa6deee4'); // Beginners only (#88), recomputed on 460970b
+  assert.equal(fingerprint(45, 45), '240 b91fc2f45c9c59c0'); // Beginners only (#88); recomputed for #472
+  assert.equal(fingerprint(60, 60), '720 fdcdfd35d0273c03'); // recomputed for #472
+  assert.equal(fingerprint(60, 45), '240 c1b732f4a17b37c2'); // Beginners only (#88); recomputed for #472
 });

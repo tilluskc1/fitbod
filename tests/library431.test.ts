@@ -88,12 +88,12 @@ test('#431 import: nothing is dropped for equipment or category; labels and log 
 test('#431 import: a true duplicate of a built-in is linked, not listed; a variation stays its own row', () => {
   const rows = [
     { ...UPSTREAM, id: 'Pushups', name: 'Pushups', equipment: 'body only' },
-    { ...UPSTREAM, id: 'One-Arm_Kettlebell_Swings', name: 'One-Arm Kettlebell Swings', equipment: 'kettlebells' },
+    { ...UPSTREAM, id: 'Kettlebell_Windmill', name: 'Kettlebell Windmill', equipment: 'kettlebells' },
   ];
   const { rows: kept, links, report } = buildLibrary(rows, EXERCISES, media);
   assert.deepEqual(report.linked, [{ id: 'Pushups', builtIn: 'push-up' }]);
   assert.deepEqual(links, { 'push-up': ['Pushups'] });
-  assert.deepEqual(kept.map((row: { id: string }) => row.id), ['lib-f-One-Arm_Kettlebell_Swings']);
+  assert.deepEqual(kept.map((row: { id: string }) => row.id), ['lib-f-Kettlebell_Windmill']);
 });
 
 test('#431 build check: the committed library passes; a row with an image field fails the build', () => {
@@ -119,7 +119,7 @@ test('#431 build check: the committed library passes; a row with an image field 
 
 test('#431 the committed files: lib-f- ids, every row clean, sizes within budget', () => {
   assert.equal(indexFile.rows.length, LIBRARY_ROWS);
-  assert.ok(LIBRARY_ROWS > 800, 'phase 1 ships the whole free-exercise-db list less duplicates');
+  assert.ok(LIBRARY_ROWS > 600, 'phase 2 (#472) still ships most of free-exercise-db as catalog rows, less duplicates of the 236 built-ins');
   for (const row of indexFile.rows) {
     assert.match(row.id, /^lib-f-[A-Za-z0-9_-]+$/);
     assert.equal(guardRow(row), null, row.id);
@@ -142,13 +142,15 @@ const BUILT_IN_IDS = [
   'standing-calf-raise', 'seated-calf-raise', 'plank', 'hanging-leg-raise', 'cable-crunch', 'russian-twist', 'ab-wheel',
 ];
 
-test('#431 ids: the 62 built-in ids are unchanged, and loading the library adds none to EXERCISES', () => {
+test('#472 ids: the original 62 built-in ids stay first and unchanged; loading the library adds none to EXERCISES', () => {
   resetLibrary();
   assert.equal(BUILT_IN_IDS.length, 62);
-  assert.deepEqual(EXERCISES.map((exercise) => exercise.id), BUILT_IN_IDS);
+  assert.deepEqual(EXERCISES.slice(0, 62).map((exercise) => exercise.id), BUILT_IN_IDS);
+  assert.equal(EXERCISES.length, 227, 'phase 2 (#472) promotes 165 more exercises into EXERCISES');
   applyLibraryIndex(indexFile);
   assert.equal(LIBRARY.size, LIBRARY_ROWS);
-  assert.deepEqual(EXERCISES.map((exercise) => exercise.id), BUILT_IN_IDS);
+  assert.equal(EXERCISES.length, 227);
+  assert.deepEqual(EXERCISES.slice(0, 62).map((exercise) => exercise.id), BUILT_IN_IDS);
   const anyRow = indexFile.rows[0].id;
   assert.equal(exerciseById(anyRow), undefined, 'the planner lookup never returns a library row');
   assert.equal(libraryExerciseById(anyRow)?.name, indexFile.rows[0].name);
