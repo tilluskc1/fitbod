@@ -1,23 +1,25 @@
 import { useMemo, useState } from 'react';
-import { EQUIPMENT_OPTIONS, EXERCISES, SUPPORT_OPTIONS } from '../data/exercises';
+import { EQUIPMENT_OPTIONS, EXERCISES, SUPPORT_OPTIONS, exerciseById } from '../data/exercises';
 import { isGymKit, type DayGlance } from '../lib/adapt';
-import type { Program } from '../data/flagship';
+import type { Program, ProgramExercise } from '../data/flagship';
 import { canPerform, capabilitiesFor } from '../lib/capabilities';
 import { catalogRowMeta } from '../lib/liveProgression';
 import { describedChip, feasibilityChip, plainFocus, usualLine } from '../lib/planPage';
+import { daysSinceTrained, exerciseReasonTag } from '../lib/muscleStatus';
 import { idleState, sessionProgress } from '../lib/session';
 import { sessionPairs } from '../lib/supersets';
 import { dayKey } from '../lib/plan';
-import type { MuscleGroup, Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
+import type { DayType, MuscleGroup, Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
 import Demo from '../components/ui/Demo';
 import TodayOnlyBar from '../components/ui/TodayOnlyBar';
-import WeekStrip, { DAY_TYPE_WORD } from '../components/WeekStrip';
+import WeekStrip, { DAY_TYPE_WORD, WEEKDAY_SHORT } from '../components/WeekStrip';
 import type { DayStatus } from '../lib/todayTalk';
 import type { TodayOnly } from '../lib/todayOnly';
 import type { UpcomingDay } from '../lib/switchDay';
 import { ChevronIcon, CloseIcon } from '../components/ui/Icons';
 import { LIBRARY_ROWS } from '../data/libraryFiles';
 import './supersets.css';
+import './split.css';
 
 interface Props {
   profile: Profile;
@@ -108,12 +110,36 @@ export default function PlanScreen({
   const weekTodayIndex = week ? week.days.findIndex((day) => day.date === todayKey) : -1;
   const weekToday = weekTodayIndex >= 0 ? week!.days[weekTodayIndex] : null;
   const weekNext = weekTodayIndex >= 0 && weekTodayIndex + 1 < week!.days.length ? week!.days[weekTodayIndex + 1] : null;
+  const weekAfterNext = weekTodayIndex >= 0 && weekTodayIndex + 2 < week!.days.length ? week!.days[weekTodayIndex + 2] : null;
 
   // (#476) Today's real supersets, reusing the generator's own pairing (lesson: reuse, don't rebuild);
   // this is independent of the week's own `supersets` guess, which only predicts a short day in advance.
-  const todayPairs = sessionPairs(dayIds.map((exerciseId) => ({ exerciseId })), profile, program.minutes)
-    .map(([a, b]) => [program.exercises[a]?.name, program.exercises[b]?.name] as const)
-    .filter(([a, b]) => a && b);
+  const todayPairIndices = sessionPairs(dayIds.map((exerciseId) => ({ exerciseId })), profile, program.minutes);
+  const pairedIndex = new Set(todayPairIndices.flat());
+
+  // (#476 Plan) Today's per-exercise reason tags: the same `daysSinceTrained` map the split screen
+  // reads, folded onto each exercise's primary muscle (lesson 33: reuse, don't recompute). `sore` is
+  // left empty here — an exercise the composer actually scheduled for today was, by construction,
+  // not left off for soreness, so there is nothing stored on `WeekPlan` to read for it.
+  const musclesSince = daysSinceTrained(history, clock);
+  const todayAbsAdded = weekToday?.type === 'Abs';
+  const reasonTag = (exerciseId: string) => {
+    const muscle = exerciseById(exerciseId)?.muscles[0];
+    return muscle ? exerciseReasonTag(muscle, musclesSince, [], todayAbsAdded) : null;
+  };
+  const exerciseMeta = (exercise: ProgramExercise) =>
+    `${exerciseById(exercise.exerciseId)?.muscles[0] ?? ''} · ${exercise.sets} × ${exercise.repRange[0] === exercise.repRange[1] ? exercise.repRange[1] : `${exercise.repRange[0]}–${exercise.repRange[1]}`}`;
+
+  // (#476 Plan) The status pills: a 2-3 word summary of today's muscle state, from the same day
+  // type and idle-core read the "why today" line and the superset card already use (lesson 33).
+  const restingArea: Partial<Record<DayType, string>> = { Upper: 'Legs', Lower: 'Upper' };
+  const statusPills = weekToday
+    ? [
+      `${DAY_TYPE_WORD[weekToday.type]} ready`,
+      restingArea[weekToday.type] ? `${restingArea[weekToday.type]} resting` : null,
+      todayAbsAdded ? 'Core added' : null,
+    ].filter((pill): pill is string => Boolean(pill)).slice(0, 3)
+    : [];
 
   const available = useMemo(() => {
     const caps = capabilitiesFor(profile);
@@ -214,20 +240,84 @@ export default function PlanScreen({
           {week && <WeekStrip week={week} now={clock} mode="compact" />}
           {weekToday && (
             <p className="data-note plan-why-today">
-              {DAY_TYPE_WORD[weekToday.type]} today{weekToday.changedByYou ? ' — you changed it' : ''}.
+              <span>
+                {DAY_TYPE_WORD[weekToday.type]} today{weekToday.changedByYou ? ' — you changed it' : ''}.
+              </span>
+              {onOpenSplit && (
+                <button type="button" className="text-link plan-why-today__change" onClick={onOpenSplit}>
+                  Change ›
+                </button>
+              )}
             </p>
           )}
-          {todayPairs.length > 0 && (
-            <div className="ss-band" role="note" aria-label="Today's supersets">
-              <span className="ss-band__tag">SS</span>
-              <span>{todayPairs.map(([a, b]) => `${a} + ${b}`).join(' · ')}. Rest 90s after both.</span>
+          {statusPills.length > 0 && (
+            <div className="chip-row plan-pills" role="list" aria-label="Today's muscle status">
+              {statusPills.map((pill) => (
+                <span className="chip" role="listitem" key={pill}>{pill}</span>
+              ))}
+            </div>
+          )}
+          {program.exercises.length > 0 && (
+            <div className="plan-exercises" role="list" aria-label="Today's exercises">
+              {program.exercises.map((exercise, index) => {
+                const pair = todayPairIndices.find(([a]) => a === index);
+                // The second half of a pair renders nowhere on its own: the pair's card above covers it.
+                if (!pair && pairedIndex.has(index)) return null;
+                if (pair) {
+                  const [a, b] = pair;
+                  const exerciseA = program.exercises[a];
+                  const exerciseB = program.exercises[b];
+                  return (
+                    <div className="card plan-superset" role="listitem" key={exerciseA.exerciseId}>
+                      <div className="plan-superset__head">
+                        <span className="kicker">Superset</span>
+                        <span className="data-note">Rest 90s after both.</span>
+                      </div>
+                      <div className="plan-superset__row">
+                        <span className="plan-superset__slot">A1</span>
+                        <span className="plan-superset__body">
+                          <strong className="plan-superset__name">{exerciseA.name}</strong>
+                          <span className="plan-superset__meta">{exerciseMeta(exerciseA)}</span>
+                        </span>
+                      </div>
+                      <div className="plan-superset__row">
+                        <span className="plan-superset__slot">A2</span>
+                        <span className="plan-superset__body">
+                          <strong className="plan-superset__name">{exerciseB.name}</strong>
+                          <span className="plan-superset__meta">{exerciseMeta(exerciseB)}</span>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+                const tag = reasonTag(exercise.exerciseId);
+                return (
+                  <div className="card plan-exercise" role="listitem" key={exercise.exerciseId}>
+                    <span className="plan-exercise__body">
+                      <strong className="plan-exercise__name">{exercise.name}</strong>
+                      <span className="plan-exercise__meta">{exerciseMeta(exercise)}</span>
+                    </span>
+                    {tag && (
+                      <span className={`plan-exercise__tag split-map__state split-map__state--${tag.tone}`}>
+                        {tag.label}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
           {weekNext && (
-            <div className="card">
-              <span className="kicker">Up next</span>
-              <p>Tomorrow · {DAY_TYPE_WORD[weekNext.type]}{weekNext.supersets ? ' · supersets' : ''}</p>
-            </div>
+            <button type="button" className="card plan-upnext" onClick={onOpenSplit} disabled={!onOpenSplit}>
+              <span className="plan-upnext__body">
+                <span className="kicker">Up next</span>
+                <span className="plan-upnext__line">Tomorrow · {DAY_TYPE_WORD[weekNext.type]}{weekNext.supersets ? ' · supersets' : ''}</span>
+                {weekAfterNext && (
+                  <span className="plan-upnext__why">Then {WEEKDAY_SHORT[(weekTodayIndex + 2) % 7]} · {DAY_TYPE_WORD[weekAfterNext.type]}.</span>
+                )}
+              </span>
+              {onOpenSplit && <span className="plan-upnext__chev"><ChevronIcon /></span>}
+            </button>
           )}
           {onOpenSplit && (
             <button type="button" className="text-link plan-open-split" onClick={onOpenSplit}>

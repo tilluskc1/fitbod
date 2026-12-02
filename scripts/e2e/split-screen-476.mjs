@@ -141,10 +141,10 @@ try {
     check(await page.locator('.week-strip--compact .week-strip__day--today .week-strip__badge').count() === 1, `${where}: no SS badge on Plan's compact strip`);
     const whyToday = squash(await page.locator('.plan-why-today').innerText());
     check(/you changed it/.test(whyToday), `${where}: "why today" line reads "${whyToday}"`);
-    const band = page.locator('.ss-band');
+    const band = page.locator('.plan-superset');
     check(await band.count() === 1, `${where}: no superset card on Plan after applying`);
     const bandText = squash(await band.innerText());
-    check(/^SS .+ \+ .+\. Rest 90s after both\.$/.test(bandText), `${where}: superset card reads "${bandText}"`);
+    check(/^Superset Rest 90s after both\. A1 .+ A2 .+$/.test(bandText), `${where}: superset card reads "${bandText}"`);
     const planAfter = squash(await page.locator('.screen').innerText());
     check(/Up next Tomorrow ·/.test(planAfter), `${where}: "Up next" card lost after applying`);
     check(!/UP NEXT|AFTER THAT|Your selected equipment/.test(planAfter), `${where}: shouted or stale copy after applying`);

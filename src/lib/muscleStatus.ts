@@ -59,3 +59,42 @@ export function muscleRowState(muscle: MuscleGroup, days: number | null, sore: r
   if (muscle === 'Core' && absAdded && (days === null || days >= 1)) return 'overdue';
   return 'rested';
 }
+
+/**
+ * (#476 Plan) The row `MAP_MUSCLES` tracks for a muscle this module does not carry its own count
+ * for: Biceps and Triceps ride with the press/pull they assist, Calves with the leg work beside
+ * them (same fold the map's own doc comment above names, applied here so an exercise card's tag
+ * still reads a real row instead of going blank).
+ */
+export const EXERCISE_TAG_ROW: Partial<Record<MuscleGroup, MuscleGroup>> = {
+  Biceps: 'Back',
+  Triceps: 'Chest',
+  Calves: 'Hamstrings',
+};
+
+/** One of today's exercise cards' reason tag (#476 Plan): the label Plan shows, and the tone (color) it reuses from `MuscleRowState`. */
+export interface ExerciseReasonTag {
+  label: string;
+  tone: MuscleRowState;
+}
+
+/**
+ * The reason tag for one of today's exercises, from its primary muscle (#476 Plan: "Rested 3d",
+ * "Added · core 9d untrained"). Reuses `muscleRowState` rather than a second read of the same
+ * days-since-trained map (lesson 33) — the only new work here is folding a muscle `daysSinceTrained`
+ * does not track onto the row that stands in for it, and wording the three states for a per-exercise
+ * tag instead of the split screen's per-muscle row.
+ */
+export function exerciseReasonTag(
+  muscle: MuscleGroup,
+  days: ReadonlyMap<MuscleGroup, number | null>,
+  sore: readonly MuscleGroup[],
+  absAdded: boolean,
+): ExerciseReasonTag {
+  const row = EXERCISE_TAG_ROW[muscle] ?? muscle;
+  const daysAgo = days.get(row) ?? null;
+  const tone = muscleRowState(row, daysAgo, sore, absAdded);
+  if (tone === 'sore') return { label: 'Sore · you said', tone };
+  if (tone === 'overdue') return { label: daysAgo === null ? 'Added · core never trained' : `Added · core ${daysAgo}d untrained`, tone };
+  return { label: daysAgo === null ? 'Not trained yet' : `Rested ${daysAgo}d`, tone };
+}

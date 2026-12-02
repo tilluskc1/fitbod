@@ -687,6 +687,142 @@ textarea:focus-visible {
   padding: 4px 4px 0;
 }
 
+/* ---------- Plan: "why today" + Change, status pills, exercise cards, superset and up-next
+   cards (#476 design review) ---------- */
+.plan-why-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plan-why-today__change {
+  flex: none;
+  padding: 0 4px;
+}
+
+.plan-pills {
+  margin: 4px 0 2px;
+  padding: 0 1px;
+}
+
+.plan-exercises {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.plan-exercise {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.plan-exercise__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plan-exercise__name {
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.plan-exercise__meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+.plan-exercise__tag {
+  flex: none;
+  font-size: 12px;
+  text-align: right;
+}
+
+.plan-superset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.plan-superset__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plan-superset__head .kicker { margin-bottom: 0; }
+.plan-superset__head .data-note { margin-top: 0; }
+.plan-superset__row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.plan-superset__row:first-of-type {
+  padding-top: 0;
+  border-top: none;
+}
+.plan-superset__slot {
+  flex: none;
+  min-width: 22px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.plan-superset__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plan-superset__name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.plan-superset__meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.plan-upnext {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  background: var(--sky);
+  color: var(--on-sky);
+  border: none;
+}
+.plan-upnext .kicker {
+  color: var(--on-sky);
+  opacity: 0.75;
+}
+.plan-upnext__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plan-upnext__line {
+  font-size: 16px;
+  font-weight: 600;
+}
+.plan-upnext__why {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.plan-upnext__chev {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.plan-upnext:disabled {
+  cursor: default;
+}
+
 .equipment-card {
   padding: 20px;
   border: 1px solid #e3eedc;

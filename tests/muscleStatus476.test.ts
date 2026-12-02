@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { daysSinceTrained, muscleRowState, MAP_MUSCLES } from '../src/lib/muscleStatus.ts';
+import { daysSinceTrained, muscleRowState, exerciseReasonTag, MAP_MUSCLES } from '../src/lib/muscleStatus.ts';
 import type { WorkoutRecord } from '../src/types.ts';
 
 const NOW = new Date(2026, 11, 1, 12, 0); // Tue 2026-12-01, noon local
@@ -100,4 +100,33 @@ test('muscleRowState: Core overdue only tags once the week composer actually add
 
 test('muscleRowState: a freshly trained muscle is Rested', () => {
   assert.equal(muscleRowState('Chest', 3, [], false), 'rested');
+});
+
+test('exerciseReasonTag: a rested muscle reads "Rested Xd"', () => {
+  const days = new Map([['Chest', 3]]) as ReadonlyMap<string, number | null>;
+  assert.deepEqual(exerciseReasonTag('Chest', days as never, [], false), { label: 'Rested 3d', tone: 'rested' });
+});
+
+test('exerciseReasonTag: never trained reads "Not trained yet", not "Rested nulld"', () => {
+  const days = new Map([['Shoulders', null]]) as ReadonlyMap<string, number | null>;
+  assert.deepEqual(exerciseReasonTag('Shoulders', days as never, [], false), { label: 'Not trained yet', tone: 'rested' });
+});
+
+test('exerciseReasonTag: an explicit sore read beats the days-since-trained count', () => {
+  const days = new Map([['Quads', 1]]) as ReadonlyMap<string, number | null>;
+  assert.deepEqual(exerciseReasonTag('Quads', days as never, ['Quads'], false), { label: 'Sore · you said', tone: 'sore' });
+});
+
+test('exerciseReasonTag: Core overdue once the week composer added an Abs day, numeral and never-trained alike', () => {
+  const nine = new Map([['Core', 9]]) as ReadonlyMap<string, number | null>;
+  const never = new Map([['Core', null]]) as ReadonlyMap<string, number | null>;
+  assert.deepEqual(exerciseReasonTag('Core', nine as never, [], true), { label: 'Added · core 9d untrained', tone: 'overdue' });
+  assert.deepEqual(exerciseReasonTag('Core', never as never, [], true), { label: 'Added · core never trained', tone: 'overdue' });
+});
+
+test('exerciseReasonTag: Biceps/Triceps/Calves fold onto the row they ride with, not a missing count', () => {
+  const days = new Map([['Back', 2], ['Chest', 5], ['Hamstrings', 7]]) as ReadonlyMap<string, number | null>;
+  assert.deepEqual(exerciseReasonTag('Biceps', days as never, [], false), { label: 'Rested 2d', tone: 'rested' }, 'Biceps rides with Back');
+  assert.deepEqual(exerciseReasonTag('Triceps', days as never, [], false), { label: 'Rested 5d', tone: 'rested' }, 'Triceps rides with Chest');
+  assert.deepEqual(exerciseReasonTag('Calves', days as never, [], false), { label: 'Rested 7d', tone: 'rested' }, 'Calves ride with Hamstrings');
 });

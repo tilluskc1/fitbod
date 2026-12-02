@@ -16,7 +16,8 @@ export const DAY_TYPE_WORD: Record<DayType, string> = {
 const DAY_TYPE_LETTER: Record<DayType, string> = { Upper: 'U', Lower: 'L', Full: 'F', Rest: 'R', Abs: 'A' };
 // Always the 3-letter weekday, in both modes: a single weekday letter is ambiguous (Tue/Thu, Sat/Sun)
 // and "compact" only ever means the day-*type* label shrinks to a letter, never the weekday.
-const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// Exported so Plan's "Up next" card (#476) can name the day after next without a second list.
+export const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 interface Props {
   week: WeekPlan;
