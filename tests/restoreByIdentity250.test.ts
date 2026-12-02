@@ -357,6 +357,8 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Incline Push-Up Close Grip; Incline Dumbbell
   // Press fills its role now, 3rd in the day, with Dumbbell Bench Press as its ranked replacement.
+  // #479 (owner-approved one-time reshuffle, 2026-12-02): the per-exercise tie order picks Triceps
+  // Pushdown for the first triceps slot instead of Tricep Dumbbell Kickback.
   const replacement = replacementFor(full, 'incline-dumbbell-press');
   let running = log(start(full), 'barbell-bench-press', 60);
   running = log(running, 'overhead-press', 30);
@@ -364,7 +366,7 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   running = swap(running, 'incline-dumbbell-press', full);
   running = log(running, replacement.id);
   assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', replacement.id,
-    'cable-seated-lateral-raise', 'tricep-dumbbell-kickback', 'kettlebell-overhead-triceps-extension']);
+    'cable-seated-lateral-raise', 'triceps-pushdown', 'kettlebell-overhead-triceps-extension']);
   const restored = restorePendingWorkout(running, full, gym, []);
   assert.deepEqual(done(restored), done(running));
   assert.equal(pendingOf(restored, 'overhead-press'), 3, 'overhead press owes its 4 minus its own 1');

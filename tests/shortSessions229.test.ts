@@ -131,6 +131,9 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // 104 promoted entries touched by any finding, even an already-fixed one, are held out pending a
   // real content/safety pass (see docs/review/472-promoted-exercises.md). Same line counts
   // (240/720/240), thinner pool, new hashes.
+  // Recomputed a fifth time for #479: the tie order is now per exercise (a hash of the seed and its
+  // id), and the owner approved the one-time reshuffle of every generated day, Beginners included
+  // (Krishna, 2026-12-02 8:07 AM PT). Same line counts; no day changed its feasibility status.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -142,7 +145,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 5afed801ab0fc93c'); // Beginners only (#88); recomputed for the owner's 106-exercise merge
-  assert.equal(fingerprint(60, 60), '720 086597e06cdcb21d'); // recomputed for the owner's 106-exercise merge
-  assert.equal(fingerprint(60, 45), '240 8c6c856ea57ec19f'); // Beginners only (#88); recomputed for the owner's 106-exercise merge
+  assert.equal(fingerprint(45, 45), '240 7075fc3b9006cbf8'); // Beginners only (#88); recomputed for #479's owner-approved reshuffle
+  assert.equal(fingerprint(60, 60), '720 d6b752d30b5d6acf'); // recomputed for #479's owner-approved reshuffle
+  assert.equal(fingerprint(60, 45), '240 78844fd3e5e4f929'); // Beginners only (#88); recomputed for #479's owner-approved reshuffle
 });

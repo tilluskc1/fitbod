@@ -73,8 +73,10 @@ test('bodyweight and a pull-up bar, 60 min: nothing can take the freed slot, so 
   // With it gone, this kit is back to just Pull-Up and Chin-Up for Back/Biceps, plus Russian Twist
   // for the core slot - same cap (Beginner never gets a #96 third), same totals, a different
   // (also correct) pick than either the pre-#472 or the #472-with-V-Bar-Pullup output.
+  // #479 (owner-approved one-time reshuffle, 2026-12-02): the per-exercise tie order picks
+  // Hanging Leg Raise for the core slot instead of Russian Twist; same cap, same totals.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Beginner'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Russian Twist 3');
+  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Hanging Leg Raise 3');
   assert.equal(session.feasibility.status, 'limited', label);
   assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
 });
@@ -86,8 +88,9 @@ test('bodyweight and a pull-up bar, 60 min, Intermediate: holding out V-Bar Pull
   // already fixed) - with only Pull-Up and Chin-Up left for Back/Biceps on this kit, there is no
   // third candidate for the focus muscle at all, so Intermediate's output is now identical to
   // Beginner's: #190's cap still holds, and there is simply nothing left to fill a third with.
+  // #479: the core slot is Hanging Leg Raise under the per-exercise tie order, as for Beginner.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Intermediate'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Russian Twist 3');
+  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Hanging Leg Raise 3');
   assert.equal(session.feasibility.status, 'limited', label);
   assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
 });
