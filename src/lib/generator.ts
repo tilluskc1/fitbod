@@ -450,11 +450,18 @@ export function generateWorkout(
     if (day.everyMuscle) {
       const floorSeconds = (items: Exercise[]) => secondsOf(items,
         items.map((exercise) => Math.min(sets[picked.indexOf(exercise)], exercise === lead ? leadFloor : MIN_SETS)));
+      // A requirement's cover that is a second exercise for a muscle the lead or an earlier cover already
+      // trains is not held yet (#478): the muscles below are covered first, and it is held after them
+      // only if it still fits at its floor. With time for everything nothing changes.
+      const doubles = [...held].filter((exercise) => exercise !== lead && [...held]
+        .some((other) => other !== exercise && (other === lead || picked.indexOf(other) < picked.indexOf(exercise)) && other.muscles[0] === exercise.muscles[0]));
+      for (const exercise of doubles) held.delete(exercise);
       for (const muscle of day.focus) {
         if ([...held].some((exercise) => exercise.muscles[0] === muscle)) continue;
         const cover = picked.find((exercise) => exercise.muscles[0] === muscle);
         if (cover && floorSeconds([...held, cover]) <= budget) held.add(cover);
       }
+      for (const exercise of doubles) if (floorSeconds([...held, exercise]) <= budget) held.add(exercise);
     }
     const drop = (index: number) => {
       picked.splice(index, 1);
