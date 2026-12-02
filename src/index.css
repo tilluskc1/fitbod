@@ -1400,6 +1400,75 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
+/* ---------- Week strip (#476): the composed rotation, full on the split screen, compact on Plan. ---------- */
+.week-strip {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 16px;
+}
+
+.week-strip--full {
+  gap: 8px;
+}
+
+.week-strip__day {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e3eedc;
+  color: #3d4847;
+  position: relative;
+}
+
+.week-strip--full .week-strip__day {
+  padding: 10px 4px;
+}
+
+.week-strip__day--today {
+  background: var(--primary);
+  border-color: transparent;
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.week-strip__weekday {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.week-strip__type {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.week-strip__badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: var(--sky);
+  color: var(--on-sky);
+}
+
+.week-strip__changed {
+  position: absolute;
+  top: -6px;
+  left: -4px;
+  font-size: 10px;
+  line-height: 1;
+}
+
 .lib-row {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
