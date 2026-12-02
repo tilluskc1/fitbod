@@ -363,10 +363,11 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   // The incline is swapped before it has a set: nothing of it is kept, so nothing splits.
   running = swap(running, 'smith-machine-close-grip-bench-press', full);
   running = log(running, replacement.id);
-  assert.deepEqual(ids(running), ['barbell-bench-press', 'wide-grip-decline-barbell-pullover', 'overhead-press', 'upright-barbell-row',
-    replacement.id, 'decline-ez-bar-triceps-extension']);
-  // (#490 review round 1: the upright rows are Shoulders-first now, so the day's fourth and last picks
-  // are Upright Barbell Row and Decline EZ Bar Triceps Extension; verified against the live generator.)
+  assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', 'bent-arm-dumbbell-pullover', 'standing-dumbbell-upright-row',
+    replacement.id, 'tricep-dumbbell-kickback']);
+  // (#490 Coach review fixes: with Wide-Grip Decline Barbell Pullover and Decline EZ Bar Triceps
+  // Extension dropped, the day's picks are Bent-Arm Dumbbell Pullover, Standing Dumbbell Upright Row
+  // and Tricep Dumbbell Kickback; verified against the live generator.)
   const restored = restorePendingWorkout(running, full, gym, []);
   assert.deepEqual(done(restored), done(running));
   assert.equal(pendingOf(restored, 'overhead-press'), 3, 'overhead press owes its 4 minus its own 1');

@@ -54,18 +54,19 @@ test('a longer session adds volume on the day, never off it or onto an incompati
 
 test('a Push day the caps fill at 6 spends extra time on sets, and is not called Limited', () => {
   const push = (minutes: number) => shape(at(minutes, { daysPerWeek: 3 }));
-  // 45 min holds 5 exercises, still 'ok', not Limited. (#472/#481 held out 104 promoted entries; #490
+  // 45 min holds 4 exercises, still 'ok', not Limited. (#472/#481 held out 104 promoted entries; #490
   // re-promoted 83 of them - docs/review/490-content-safety-pass.md - and the pool shifts again. Review
-  // round 1 made the upright rows Shoulders-first: the Upright Cable Row now fills a shoulder slot and
-  // the day gains a fifth 3-set exercise; verified against the live generator.)
-  assert.deepEqual(push(45).sets, [5, 3, 3, 3, 3]);
+  // round 1 made the upright rows Shoulders-first; Coach review dropped Wide-Grip Decline Barbell
+  // Pullover and Decline EZ Bar Triceps Extension, so the 45 min day is back to 4 exercises; verified
+  // against the live generator.)
+  assert.deepEqual(push(45).sets, [5, 3, 3, 3]);
   // At 60 min the day fills to 6 exercises (the cap), with the pool order putting the fourth sets on
   // the 2nd and 4th exercises.
-  assert.deepEqual(push(60).sets, [5, 4, 4, 3, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
+  assert.deepEqual(push(60).sets, [5, 4, 3, 4, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
   const long = push(75);
-  // At 75 min the day reaches 7 exercises, ending on an EZ-bar triceps move.
+  // At 75 min the day reaches 7 exercises, ending on a low-cable triceps move.
   assert.deepEqual(long.sets, [5, 4, 4, 4, 4, 3, 4], 'the 3-set work behind the lead gets a fourth set');
-  assert.equal(long.exercises.at(-1)?.exerciseId, 'decline-ez-bar-triceps-extension');
+  assert.equal(long.exercises.at(-1)?.exerciseId, 'low-cable-triceps-extension');
   assert.equal(long.feasibility.status, 'ok', 'no gap the user could close');
   assert.equal(long.targetCount, 7);
 });

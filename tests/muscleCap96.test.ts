@@ -94,7 +94,7 @@ function sweep(): Sweep {
 type Stored = { lists: string[]; cases: number[]; hashes: Record<string, string> };
 
 // The fixture is every case on main at #490's final SHA (content-safety pass on #472's Option A
-// hold-out, 190 exercises: see docs/review/490-content-safety-pass.md); `WRITE_FIXTURE=1` with
+// hold-out, 188 exercises: see docs/review/490-content-safety-pass.md); `WRITE_FIXTURE=1` with
 // main's generator rewrites it.
 if (process.env.WRITE_FIXTURE) {
   const { cases, hashes } = sweep();

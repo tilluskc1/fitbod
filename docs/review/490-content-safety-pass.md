@@ -1,8 +1,8 @@
 # #490: content/safety pass on the 104 held-out exercises
 
 #472 held 104 promoted free-exercise-db entries out of the catalog (owner's Option A). #490 ran the
-content and safety pass on them: **84 kept and re-promoted, 20 dropped**. The catalog goes from 106 to
-**190 exercises** (62 built-ins + 44 promoted in #472 + 84 promoted here). Text and tags only, no media.
+content and safety pass on them: **82 kept and re-promoted, 22 dropped** (after Coach review fixes). The catalog goes from 106 to
+**188 exercises** (62 built-ins + 44 promoted in #472 + 82 promoted here). Text and tags only, no media.
 
 ## Pulley distinction: no new data shape
 
@@ -22,7 +22,7 @@ exist in `src/data/gymItems.ts`. No type, field or stored-data shape changed.
 - Rebaselined tests were each verified against the live generator (lesson 52). Fixtures were regenerated
   from the final catalog.
 
-## DROPS (20)
+## DROPS (22)
 
 | id | reason |
 | --- | --- |
@@ -45,8 +45,10 @@ exist in `src/data/gymItems.ts`. No type, field or stored-data shape changed.
 | `barbell-ab-rollout-on-knees` | Safety drop, same family as the already-dropped `barbell-ab-rollout`/`barbell-rollout-from-bench` (round 4: "unsupervised loaded spinal-flexion-under-load movement with real lower-back injury risk for a home lifter training alone with no coach present"). Kneeling instead of standing does not remove that risk. |
 | `cable-russian-twists` | Safety drop. Loaded trunk rotation under tension is a well-documented disc-injury mechanism (axial twisting loads the spine differently, and worse, than flexion) — this is the risk category this review was explicitly asked to scrutinize, and there is no in-app coaching on bracing technique for an unsupervised lifter. |
 | `rope-crunch` | Duplicate of the live `cable-crunch` — "rope crunch" and "cable crunch" (kneeling, holding the rope/handle by the head, crunching down against resistance) are industry-standard names for the same exercise. |
+| `wide-grip-decline-barbell-pullover` | Safety drop (Coach review). A near-straight-arm loaded pullover on a decline bench: a lost grip sends the bar toward the face, with the head low. `bent-arm-barbell-pullover` covers the stimulus. |
+| `decline-ez-bar-triceps-extension` | Safety drop (Coach review). Decline bench with the bar behind the head while inverted; flattening it duplicates the live `skull-crusher`. |
 | `seated-barbell-twist` | Safety drop, same reasoning as `cable-russian-twists` (loaded lumbar rotation) — and arguably higher risk, since a rigid barbell held across the body during rotation adds momentum and a swinging-load hazard that a cable does not. |
-## KEEPS (84)
+## KEEPS (82)
 
 | id | equipment | needs | stations | pattern |
 | --- | --- | --- | --- | --- |
@@ -65,7 +67,6 @@ exist in `src/data/gymItems.ts`. No type, field or stored-data shape changed.
 | `incline-push-up` | Bodyweight | - | - | horizontal_push |
 | `incline-push-up-wide` | Bodyweight | - | - | horizontal_push |
 | `push-up-wide` | Bodyweight | - | - | horizontal_push |
-| `wide-grip-decline-barbell-pullover` | Barbell | barbell, bench | - | vertical_pull |
 | `alternating-renegade-row` | Kettlebell | kettlebell | - | horizontal_pull |
 | `two-arm-kettlebell-row` | Kettlebell | kettlebell | - | horizontal_pull |
 | `alternating-kettlebell-row` | Kettlebell | kettlebell | - | horizontal_pull |
@@ -108,7 +109,6 @@ exist in `src/data/gymItems.ts`. No type, field or stored-data shape changed.
 | `cable-lying-triceps-extension` | Cable | cable, bench | cable-stack, cable-crossover | elbow_extension |
 | `cable-incline-triceps-extension` | Cable | cable, bench | cable-stack, cable-crossover | elbow_extension |
 | `low-cable-triceps-extension` | Cable | cable | cable-stack, cable-crossover | elbow_extension |
-| `decline-ez-bar-triceps-extension` | Barbell | barbell, bench | - | elbow_extension |
 | `incline-barbell-triceps-extension` | Barbell | barbell, bench | - | elbow_extension |
 | `dumbbell-tricep-extension-pronated-grip` | Dumbbell | dumbbell | - | elbow_extension |
 | `lying-dumbbell-tricep-extension` | Dumbbell | dumbbell, bench | - | elbow_extension |
@@ -147,10 +147,9 @@ exist in `src/data/gymItems.ts`. No type, field or stored-data shape changed.
 4. **Kettlebell push presses.** `double-kettlebell-push-press` and `one-arm-kettlebell-push-press` are kept
    as `vertical_push`. They add leg drive overhead under load; a beginner is still gated by the existing
    experience rules. Coach to confirm.
-5. **Pullovers.** `bent-arm-dumbbell-pullover`, `bent-arm-barbell-pullover` and
-   `wide-grip-decline-barbell-pullover` are kept with Chest, Back and Shoulders listed and a bench in
+5. **Pullovers.** `bent-arm-dumbbell-pullover` and `bent-arm-barbell-pullover` are kept with Chest, Back and Shoulders listed and a bench in
    `needs`. Shoulder-extension range under load; the barbell versions are the most sensitive. Coach to confirm.
-6. **Skullcrushers.** `decline-ez-bar-triceps-extension` and `cable-lying-triceps-extension` are kept
+6. **Skullcrushers.** `cable-lying-triceps-extension` is kept
    (elbow-only, rewritten instructions). `ez-bar-skullcrusher` and `lying-triceps-press` were dropped
    as duplicates of the live `skull-crusher`.
 
@@ -214,3 +213,31 @@ E2E after round 1: `end-workout` and `old-workout-406` compared the saved sets t
 plain `JSON.stringify`, which broke once a paired exercise (`pair`, #88) appeared on that day: same sets,
 different key position. Both scripts now compare with a key-order-insensitive `canon` (test change only,
 no app change). Full `npm run e2e` is green.
+
+## Coach review fixes
+
+Coach's safety review failed two keeps at 99bd419. Applied:
+
+- Dropped `wide-grip-decline-barbell-pullover` (near-straight-arm loaded pullover on a decline bench; a
+  lost grip sends the bar toward the face; `bent-arm-barbell-pullover` covers the stimulus).
+- Dropped `decline-ez-bar-triceps-extension` (decline plus bar behind the head while inverted; flattening
+  it duplicates the live `skull-crusher`).
+- `side-laterals-to-front-raise` muscles -> Shoulders only (was Shoulders, Back).
+- `lying-dumbbell-tricep-extension` confirmed Triceps only.
+
+**Final counts: 82 keeps, 22 drops, catalog 188** (62 + 44 + 82).
+
+Merged `origin/main` (b64d0a9), which rewrote UI7-03 to be pool-independent: UI7-03 now passes, so its
+KNOWN RED note is gone.
+
+Rebaselined against the live generator (lesson 52): `tests/sessionLength.test.ts` (45 min Push is now 4
+exercises `[5,3,3,3]`, 60 min `[5,4,3,4,3,3]`, 75 min ends on Low Cable Triceps Extension),
+`tests/restoreByIdentity250.test.ts` (day picks are Bent-Arm Dumbbell Pullover, Standing Dumbbell Upright
+Row, Tricep Dumbbell Kickback), `tests/shortSessions229.test.ts` (three fingerprints, same line counts),
+the exercise-count asserts in `tests/library431.test.ts`, README and PRODUCT.md, and the fixtures
+`muscleCap96-main`, `myGym357-main` and `supersets88-main` (`WRITE_FIXTURE=1`). In `myGym357` 436 of
+3600 cases moved: 346 held one of the dropped ids; the other 90 are tie-break shifts (e.g. a Chest+Triceps
+described day takes Triceps Pushdown instead of Overhead Triceps Extension), all valid picks, lesson 54.
+
+Still KNOWN RED: the #211 sweep (#478; repro unchanged: hotel/30min/Chest+Arms+Legs doubles Chest while
+Glutes is left out). The #498 equipment-override finding is unchanged by this data-only edit.

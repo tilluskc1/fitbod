@@ -131,10 +131,12 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // 104 promoted entries touched by any finding, even an already-fixed one, are held out pending a
   // real content/safety pass (see docs/review/472-promoted-exercises.md). Same line counts
   // (240/720/240), thinner pool, new hashes.
-  // Recomputed a fifth time for #490's content/safety pass (84 of those 104 re-promoted, 190 exercises
+  // Recomputed a fifth time for #490's content/safety pass (84 of those 104 re-promoted, 188 exercises
   // in total, docs/review/490-content-safety-pass.md); same line counts, fuller pool, new hashes.
   // Recomputed a sixth time for #490's review round 1 fixes (upright rows Shoulders-first, Push-Up Wide
   // joins the push-up incompatible group); same line counts, new hashes.
+  // Recomputed a seventh time for #490's Coach review fixes (two drops, 188 exercises, Side Laterals to Front
+  // Raise is Shoulders only); same line counts, new hashes.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -146,7 +148,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 2a7c763363d4d917'); // Beginners only (#88); recomputed for #490's 190-exercise catalog
-  assert.equal(fingerprint(60, 60), '720 41fe6f7e844bfd3d'); // recomputed for #490's 190-exercise catalog
-  assert.equal(fingerprint(60, 45), '240 a8c5c83c598cf690'); // Beginners only (#88); recomputed for #490's 190-exercise catalog
+  assert.equal(fingerprint(45, 45), '240 ff9b849b8eebf550'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(60, 60), '720 535cabb8e41a5a38'); // recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(60, 45), '240 225ff88768fd251e'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
 });
