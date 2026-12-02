@@ -76,9 +76,10 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
   // docs/review/472-promoted-exercises.md) held out both #472 entries that used to lead this slot
   // (Alternating Renegade Row, Alternating Kettlebell Row); with them gone, One-Arm Kettlebell Row
   // leads instead, ahead of the original Kettlebell Row - neither has a biceps-primary pattern, so
-  // the gap is unchanged.
+  // the gap is unchanged. #479 (owner-approved one-time reshuffle, 2026-12-02): the per-exercise
+  // tie order puts Kettlebell Row first now; the gap is the same.
   assert.equal(pull.feasibility.status, 'limited');
-  assert.equal(pull.exercises[0].exerciseId, 'one-arm-kettlebell-row');
+  assert.equal(pull.exercises[0].exerciseId, 'kettlebell-row');
   assert.match(pull.feasibility.reason, / No biceps exercise is possible with these constraints\./);
   assert.doesNotMatch(pull.feasibility.reason, /covering/);
   assert.ok(pull.feasibility.alternatives.some((alternative) => alternative.support === 'Pull-up bar'),

@@ -112,15 +112,19 @@ export function estimatedSeconds(sets: number[], rests: number[], sessionMinutes
     warmUpSeconds(sessionMinutes));
 }
 
-function seededShuffle<T>(items: T[], seed: number): T[] {
-  const out = [...items];
-  let s = seed;
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    s = (s * 9301 + 49297) % 233280;
-    const j = Math.floor((s / 233280) * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
+/**
+ * (#479) A seeded order that is stable per exercise: each one gets its own key, a hash of the seed and
+ * its id, so whether A comes before B never depends on which other exercises are in the pool.
+ */
+function tieKey(seed: number, id: string): number {
+  let hash = 2166136261 ^ seed;
+  for (let index = 0; index < id.length; index += 1) hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
+  return hash >>> 0;
+}
+
+export function seededOrder<T extends { id: string }>(items: T[], seed: number): T[] {
+  const keys = new Map(items.map((item) => [item.id, tieKey(seed, item.id)]));
+  return [...items].sort((a, b) => keys.get(a.id)! - keys.get(b.id)! || (a.id < b.id ? -1 : 1));
 }
 
 /**
@@ -183,7 +187,7 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
     && eligible.some((item) => item.id === family(exercise)[1]);
   const pool = eligible.filter((exercise) => !replaced(exercise));
   // Preferences first, then the main lifts in rank, then the seeded order for accessories.
-  const shuffled = seededShuffle(pool, 7 + dayIndex * 13).sort((a, b) => rank(a) - rank(b) || main(a) - main(b));
+  const shuffled = seededOrder(pool, 7 + dayIndex * 13).sort((a, b) => rank(a) - rank(b) || main(a) - main(b));
   // Keep that order as the tiebreaker, but prefer compound movements
   // when filling slots so an accessory cannot consume the last slot for a
   // primary muscle and leave the session short.

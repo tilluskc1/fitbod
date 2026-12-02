@@ -16,6 +16,8 @@ import type { Goal, Profile } from '../src/types.ts';
 // on 522f2f1 an unset `pairExercises` meant "off" because the feature didn't exist yet, but on
 // current code an unset `pairExercises` defaults to on (`!== false` in supersets.ts) - `cases()`
 // would silently capture the paired-on baseline instead of the pre-#88 one.
+// Rebaselined for #479 with `WRITE_FIXTURE=1` on the per-exercise tie order: the owner approved a
+// one-time reshuffle of every generated day, Beginners included (Krishna, 2026-12-02 8:07 AM PT).
 
 const KITS = {
   gym: { equipment: ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell'], support: ['Bench', 'Rack', 'Pull-up bar', 'Dip bars', 'Box', 'Ab wheel'] },

@@ -53,14 +53,14 @@ test('Intermediate, 30 min Upper: at least one accessory pair, the lead stays st
   // The gym Pull day pairs an accessory shoulder move with a curl, an antagonist-region pair sharing
   // no muscle. Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) holds out both Alternating Renegade Row and Close-Grip EZ
-  // Bar Curl (each touched by a review finding during #472), so the pool-order tie-break (#479,
-  // known generator bug, not fixed here) now lands this day's accessory slots on Face Pull + Lying
-  // Cable Curl instead.
+  // Bar Curl (each touched by a review finding during #472). #479 made the tie order per exercise
+  // (owner-approved one-time reshuffle, 2026-12-02), which lands this day's accessory slots on
+  // Rear Delt Fly + Lying Cable Curl.
   const gym = profileOf({ daysPerWeek: 3 });
   const pull = planSlots(buildPlan(gym)).find((slot) => slot.name === 'Pull')!;
   const ids = todayProgram(gym, pull, []).exercises.map((exercise) => exercise.exerciseId);
   const pairs = sessionPairs(ids.map((exerciseId) => ({ exerciseId })), gym, 30).map(([a, b]) => [ids[a], ids[b]].join('+'));
-  assert.ok(pairs.includes('face-pull+lying-cable-curl'), pairs.join());
+  assert.ok(pairs.includes('rear-delt-fly+lying-cable-curl'), pairs.join());
 });
 
 test('who pairs: Intermediate and Advanced at 45 min or less with the switch not Off; never Beginner, over 45, or an unknown length', () => {
