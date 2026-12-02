@@ -24,7 +24,9 @@ function week(profile: Profile) {
   return buildPlan(profile).map((day, index) => ({ day, ids: generateWorkout(profile, day, index).exercises.map((e) => e.exerciseId) }));
 }
 function missing(profile: Profile) {
-  const patterns = week(profile).flatMap(({ ids }) => ids.map((id) => exerciseById(id)!.pattern));
+  const patterns = week(profile).flatMap(({ ids }) => ids.map((id) => exerciseById(id)!.pattern))
+    // (#489) A kit with no bar or cable has no real vertical pull; a pullover stands in for it.
+    .map((pattern) => (pattern === 'pullover' && !profile.support.includes('Pull-up bar') && !profile.equipment.includes('Cable') ? 'vertical_pull' : pattern));
   return Object.entries(BASICS).filter(([, has]) => !patterns.some(has)).map(([name]) => name);
 }
 

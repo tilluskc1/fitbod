@@ -21,6 +21,9 @@ import { KITS, LENGTHS, LEVELS, SPLITS, profileOf, sweep } from './myGym357Sweep
 
 // Rebaselined for #479 (owner-approved one-time reshuffle, Krishna 2026-12-02): every key's text from
 // live `sweep()` output on the per-exercise tie order, same 3600 keys in the same order.
+// Rebaselined for #489 under that same approval: 134 `machines` keys change one Replace list only
+// (Dumbbell Pullover, now pattern `pullover`, ranks below the rows as a swap for one). Plans, Limited
+// lines and every other list are unchanged.
 const FIXTURE = new URL('./fixtures/myGym357-main.json.gz', import.meta.url);
 const ALL_BUT = (...drop: GymItemId[]) => GYM_ITEM_IDS.filter((id) => !drop.includes(id));
 

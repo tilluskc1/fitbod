@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import { EXERCISES, INCOMPATIBLE_GROUPS, exerciseById } from '../src/data/exercises.ts';
+import { buildPlan, generateWorkout } from '../src/lib/generator.ts';
+import { requirementsForDay, matchesRequirement } from '../src/lib/feasibility.ts';
+import { canLead, isCompound } from '../src/lib/progression.ts';
+import { rankedReplacements } from '../src/lib/replacements.ts';
+import { EMPTY_STATE, serializeExport } from '../src/lib/storage.ts';
+import { parseState } from '../src/lib/validate.ts';
+import type { AppState, Exercise, Profile, WorkoutRecord } from '../src/types.ts';
+
+// Coach safety rulings, 2026-12-02 (#488, #482, #489).
+
+const at = (equipment: string[], support: string[], daysPerWeek: number, extra: Partial<Profile> = {}) => ({
+  goal: 'Build Muscle', experience: 'Intermediate', daysPerWeek, equipment, support, exclusions: [], loads: {}, sessionMinutes: 60, ...extra,
+}) as unknown as Profile;
+const GYM = [['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell'], ['Bench', 'Rack', 'Pull-up bar', 'Dip bars', 'Box', 'Ab wheel']] as const;
+const HOME = [['Dumbbell'], ['Bench']] as const;
+
+function week(profile: Profile): { name: string; picked: Exercise[] }[] {
+  return buildPlan(profile).map((day, index) => ({
+    name: day.name,
+    picked: generateWorkout(profile, day, index).exercises.map((entry) => exerciseById(entry.exerciseId)!),
+  }));
+}
+
+// ---- #488: seated-barbell-twist is gone, not hidden ----
+
+const TWIST = 'seated-barbell-twist';
+
+test('#488: seated-barbell-twist is in no catalog list and no incompatible group', () => {
+  assert.equal(exerciseById(TWIST), undefined);
+  assert.ok(!EXERCISES.some((exercise) => exercise.id === TWIST));
+  assert.ok(!INCOMPATIBLE_GROUPS.flat().includes(TWIST));
+  // Nor a library row anyone could search or add (its old link key is ignored: no built-in carries it).
+  for (const file of readdirSync(new URL('../public/library/', import.meta.url)).filter((name) => name.startsWith('index.'))) {
+    const index = JSON.parse(readFileSync(new URL(`../public/library/${file}`, import.meta.url), 'utf8')) as { rows: { name: string }[] };
+    assert.ok(!index.rows.some((row) => /seated barbell twist/i.test(row.name)), file);
+  }
+});
+
+test('#488: saved data naming seated-barbell-twist still loads and shows its name', () => {
+  const record: WorkoutRecord = {
+    id: 'w1', date: '2026-11-20T10:00:00.000Z', name: 'Pull', dayIndex: 1, status: 'completed', completedEarly: false,
+    endedAt: '2026-11-20T11:00:00.000Z',
+    exercises: [{
+      exerciseId: TWIST, name: 'Seated Barbell Twist',
+      planned: [{ weight: 20, reps: 12 }], performed: [{ weight: 20, reps: 12, done: true, completedAt: '2026-11-20T10:10:00.000Z' }],
+    }],
+  } as WorkoutRecord;
+  const profile = { ...at(...HOME, 3), exclusions: [TWIST], preferences: { [TWIST]: 'more', 'push-up': 'less' } } as Profile;
+  const parsed = parseState(serializeExport({ ...EMPTY_STATE, profile, history: [record] } as AppState));
+  assert.ok(parsed.ok, parsed.ok ? '' : parsed.error);
+  if (!parsed.ok) return;
+  assert.equal(parsed.state.history[0].exercises[0].name, 'Seated Barbell Twist');
+  assert.equal(parsed.state.history[0].exercises[0].exerciseId, TWIST);
+  assert.deepEqual(parsed.state.profile?.exclusions, [TWIST]);
+  // A preference for a removed built-in drops, as for any removed built-in (lesson 41); the rest stay.
+  assert.deepEqual(parsed.state.profile?.preferences, { 'push-up': 'less' });
+  // Planning with it excluded or preferred never fails.
+  assert.ok(week(parsed.state.profile!).every((day) => day.picked.length > 0));
+});
+
+// ---- #482: a Smith machine press done lying on a bench needs a bench ----
+
+test('#482: every Smith machine bench, incline, decline or close-grip press needs a bench', () => {
+  const lying = EXERCISES.filter((exercise) => /^smith-machine-.*(bench|decline|incline|close-grip).*press/.test(exercise.id));
+  for (const exercise of lying) assert.ok(exercise.needs.includes('bench'), `${exercise.id} needs ['bench']`);
+  // Named ids, whenever they are in the catalog.
+  for (const id of ['smith-machine-bench-press', 'smith-machine-decline-press', 'smith-machine-incline-bench-press', 'smith-machine-close-grip-bench-press']) {
+    const exercise = exerciseById(id);
+    if (exercise) assert.ok(exercise.needs.includes('bench'), id);
+  }
+});
+
+// ---- #489: pullovers are their own pattern ----
+
+const pullovers = () => EXERCISES.filter((exercise) => /pullover/i.test(exercise.id) || /pullover/i.test(exercise.name));
+
+test('#489: every pullover is pattern pullover, never a vertical pull, and never leads', () => {
+  assert.ok(pullovers().length > 0, 'dumbbell-pullover at least');
+  const pull = requirementsForDay({ name: 'Pull', focus: ['Back', 'Biceps', 'Core'] }).find((item) => item.id === 'pull')!;
+  for (const exercise of pullovers()) {
+    assert.equal(exercise.pattern, 'pullover', exercise.id);
+    assert.ok(!(exercise.secondaryPatterns ?? []).includes('vertical_pull'), exercise.id);
+    assert.ok(!matchesRequirement(exercise, pull), `${exercise.id} does not cover Pulling`);
+    assert.ok(!canLead(exercise), `${exercise.id} never leads`);
+    assert.ok(!canLead({ ...exercise, id: undefined }), `${exercise.id} never leads, by its pattern alone`);
+  }
+});
+
+test('#489: with a real vertical pull in the kit, the generator never picks a pullover', () => {
+  for (const days of [2, 3, 4, 5, 6]) {
+    for (const [label, profile] of [
+      ['gym', at(...GYM, days)],
+      ['dumbbells + bench + pull-up bar', at(['Dumbbell'], ['Bench', 'Pull-up bar'], days)],
+      ['machines', at(['Dumbbell', 'Machine', 'Cable'], ['Bench'], days)],
+    ] as const) {
+      for (const { name, picked } of week(profile)) {
+        assert.ok(!picked.some((exercise) => exercise.pattern === 'pullover'), `${label} ${days}d ${name}: ${picked.map((e) => e.id).join(', ')}`);
+      }
+    }
+  }
+});
+
+test('#489: with no real vertical pull (home dumbbells + bench), a pullover is the last-resort stand-in on a pulling day only (#174)', () => {
+  for (const days of [3, 5, 6]) {
+    for (const { name, picked } of week(at(...HOME, days))) {
+      const ids = picked.map((exercise) => exercise.id);
+      if (/^Pull/.test(name)) assert.ok(ids.includes('dumbbell-pullover'), `${days}d ${name}: ${ids.join(', ')}`);
+      if (/^(Push|Legs|Lower)/.test(name)) assert.ok(!ids.includes('dumbbell-pullover'), `${days}d ${name}: ${ids.join(', ')}`);
+    }
+  }
+  // Excluding every real vertical pull opens the stand-in on a gym too.
+  const noVertical = at(...GYM, 3, { exclusions: EXERCISES.filter((exercise) => exercise.pattern === 'vertical_pull').map((exercise) => exercise.id) });
+  assert.ok(week(noVertical).find((day) => day.name === 'Pull')!.picked.some((exercise) => exercise.id === 'dumbbell-pullover'));
+});
+
+// ---- #489: a jump squat is plyometric, never a squat ----
+
+const JUMP: Exercise = {
+  id: 'freehand-jump-squat', name: 'Freehand Jump Squat', muscles: ['Quads', 'Glutes'], equipment: 'Bodyweight', pattern: 'plyometric',
+  secondaryPatterns: [], needs: [], instructions: 'Squat down, then jump up explosively and land softly.',
+};
+
+test('#489: a plyometric move is never a main lift and never interchangeable with a squat', (t) => {
+  // The catalog's jump squat is held out until #490; prove the pattern rules with its shape.
+  const had = EXERCISES.some((exercise) => exercise.id === JUMP.id);
+  if (!had) EXERCISES.push(JUMP);
+  t.after(() => { if (!had) EXERCISES.splice(EXERCISES.findIndex((exercise) => exercise.id === JUMP.id), 1); });
+  const jump = exerciseById(JUMP.id)!;
+  assert.equal(jump.pattern, 'plyometric');
+  assert.ok(!isCompound(jump) && !canLead(jump));
+  const squat = requirementsForDay({ name: 'Legs', focus: ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core'] }).find((item) => item.id === 'squat')!;
+  assert.ok(!matchesRequirement(jump, squat), 'does not cover Squat or lunge');
+  const bodyweight = at([], [], 3);
+  assert.ok(!rankedReplacements(exerciseById('bodyweight-squat')!, bodyweight, [], EXERCISES.length).some((e) => e.id === JUMP.id), 'not a swap for a squat');
+  assert.ok(!rankedReplacements(jump, bodyweight, [], EXERCISES.length).some((e) => e.pattern === 'squat'), 'a squat is not its swap');
+  for (const days of [2, 3, 4, 5, 6]) {
+    for (const { name, picked } of week(at([], [], days))) {
+      const ids = picked.map((exercise) => exercise.id);
+      if (ids.includes(JUMP.id)) assert.ok(picked.some((exercise) => exercise.pattern === 'squat' || exercise.pattern === 'lunge'), `${days}d ${name}: the squat slot is a real squat`);
+    }
+  }
+});

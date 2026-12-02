@@ -99,6 +99,9 @@ type Stored = { lists: string[]; cases: number[]; hashes: Record<string, string>
 // Rebaselined for #479 with `WRITE_FIXTURE=1` on the per-exercise tie order (a hash of the seed and
 // each id): the owner approved a one-time reshuffle of every generated day, Beginners included, and
 // this fixture's rebaseline (Krishna, 2026-12-02 8:07 AM PT). No day changed its feasibility status.
+// Rebaselined for #489 under that same approval: Dumbbell Pullover is pattern `pullover` and no longer
+// listed as covering Pulling, so only the `home` hashes moved; all 46,872 cases (exercises, sets,
+// minutes) are byte-identical to main f08f481.
 if (process.env.WRITE_FIXTURE) {
   const { cases, hashes } = sweep();
   const lists = [...new Set(Object.values(cases))];

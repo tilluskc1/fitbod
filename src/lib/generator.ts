@@ -158,10 +158,16 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   const caps = capabilitiesFor(profile);
   const exclusions = new Set(profile.exclusions);
 
+  // (#489, Coach 2026-12-02) A pullover is a chest/lat stretch, not a pull. It is picked only as the
+  // last-resort stand-in for a vertical pull, on a day that must pull, when the lifter has no real
+  // vertical pull (the #174 home Pull day: dumbbells and a bench, no bar). It never covers Pulling.
+  const available = (exercise: Exercise) => canPerform(profile, exercise, caps) && !exclusions.has(exercise.id);
+  const pulloverStandsIn = requirements.some((requirement) => requirement.anyOf.includes('vertical_pull'))
+    && !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && available(exercise));
   const eligible = EXERCISES.filter(
     (exercise) =>
-      canPerform(profile, exercise, caps) &&
-      !exclusions.has(exercise.id) &&
+      available(exercise) &&
+      (exercise.pattern !== 'pullover' || pulloverStandsIn) &&
       // A 'more' is the user asking for it, so it may go off the day's pattern (#120).
       (isRelevantToDay(exercise, day) ||
         (profile.preferences?.[exercise.id] === 'more' && day.focus.includes(exercise.muscles[0]))),
@@ -192,9 +198,9 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   // when filling slots so an accessory cannot consume the last slot for a
   // primary muscle and leave the session short.
   // A main movement pattern also outranks an accessory one, so a home Pull day takes a pullover
-  // (its only vertical pull) before a rear-delt fly (#174).
+  // (standing in for the vertical pull it has none of) before a rear-delt fly (#174, #489).
   const MAIN_PATTERNS = new Set(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'squat', 'lunge', 'hinge', 'hip_extension']);
-  const mainPattern = (exercise: Exercise) => (MAIN_PATTERNS.has(exercise.pattern) ? 0 : 1);
+  const mainPattern = (exercise: Exercise) => (MAIN_PATTERNS.has(exercise.pattern) || exercise.pattern === 'pullover' ? 0 : 1);
   const compoundFirst = [...shuffled].sort((a, b) => b.muscles.length - a.muscles.length || mainPattern(a) - mainPattern(b));
   const picked: Exercise[] = [];
   const patternCounts = new Map<string, number>();
