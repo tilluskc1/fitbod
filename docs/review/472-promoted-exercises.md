@@ -80,12 +80,16 @@ fingerprints/snapshots again — same mechanism as the first rebaseline, just on
   the same known generator gaps, same lines — the specific exercise picks named in the failure output
   shifted slightly (one fewer candidate in the pool) but the root cause and location did not.
 
-## Checks (final SHA, see PR)
+## Checks (final SHA 4f875e8)
 
 - `npm test`: 1237 pass / 2 fail (exactly the two linked above) / 2 skipped.
 - `npm run lint`: clean — only pre-existing warnings unrelated to this branch.
 - `npm run build`: clean.
-- `npm run e2e`: one known red, linked, same pattern as #478/#479 above —
+- `npm run e2e`: full suite run twice at this SHA. Every script passes except two checks, both linked
+  to #483 (not #472): `end-workout.mjs` section B (2 checks, 390×844/360×780) and
+  `old-workout-406.mjs`'s "sets" case (3 checks, 390×844/360×780/390×650) — same root cause, detailed
+  below. `admin-all-377.mjs` passes after the inline fix below.
+  - One known red, linked, same pattern as #478/#479 above —
   `scripts/e2e/end-workout.mjs` section B fails at both 390×844 and 360×780 ("the saved sets differ
   from the logged ones"). Root-caused with a throwaway repro script (not committed): the two
   "before"/"after" exercise records are value-identical; only the `pair` key's position in the
