@@ -1706,6 +1706,15 @@ textarea:focus-visible {
   background: var(--surface);
 }
 
+/* #477 interim fix: the notice makes the sticky bar on step 3 taller than the other steps', so a full
+   equipment grid at small viewports scrolled to the end sat partly behind it. Reserve matching room
+   below the step's own content (measured at 390x844 and 360x780 with every chip ticked: ~165px) so
+   nothing the lifter needs to see or tap is ever hidden there. The structural fix — moving this notice
+   off step 3 entirely — lands with #474, once the owner picks a direction for the onboarding rebuild. */
+.onboarding-step--equipment {
+  padding-bottom: 190px;
+}
+
 .onboarding-safety {
   flex: 1 0 100%;
   margin: 0;
