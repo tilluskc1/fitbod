@@ -100,6 +100,21 @@ async function reachable(page, locator, label, where) {
   check(ok.inside && ok.hits, `${where}: ${label} not reachable (y ${ok.top}-${ok.bottom} of ${ok.vh}, centre hits ${ok.on})`);
 }
 
+/**
+ * (#402) Wait for the screen to settle before measuring. The icon font is `font-display: block`: until
+ * it loads, every icon's ligature name ("chevron_right", "tune") is laid out as wide invisible text, so
+ * the entry wraps to about 130px and the dock grows for a few frames (a few tens of ms locally, longer on a
+ * slow CI runner). A measurement in that window read the entry 43px too low, under the dock. Lesson 29:
+ * measure after the finite layout work is over, not before. The margin checks themselves are unchanged.
+ */
+async function settled(page) {
+  await page.evaluate(async () => {
+    await document.fonts.load('24px "Material Symbols Outlined"');
+    await document.fonts.ready;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+}
+
 /** (#276) The entry's bottom sits at least 8px above the dock's top, so it never brushes it. */
 async function clearsDock(page, where) {
   const gap = await page.evaluate(() => {
@@ -115,6 +130,7 @@ async function clearsDock(page, where) {
  * one-line-high box. The adjust action, when shown, keeps its whole text and a 44px target.
  */
 async function dockLabels(page, where, want) {
+  await settled(page);
   const got = await page.locator('.flow-dock').evaluate((dock) => {
     const primary = dock.querySelector('.pill-primary');
     const text = [...primary.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
@@ -151,6 +167,7 @@ async function shot(page, name) {
 }
 
 async function walkPlanner(page, where) {
+  await settled(page);
   const entry = page.locator('.tt-open');
   await reachable(page, entry, 'Plan today with me', where);
   await clearsDock(page, where);
@@ -240,6 +257,7 @@ try {
     // With the backup reminder: one finished workout, then the next day.
     // Right after Finish, while the "Workout saved." toast still shows.
     await finishWorkout(page, async () => {
+      await settled(page);
       const where = `${width}x${height}-finish-toast`;
       check(await page.getByText('Workout saved.').isVisible(), `${where}: finish message not showing`);
       await reachable(page, page.locator('.tt-open'), 'Plan today with me', where);
@@ -249,6 +267,7 @@ try {
     await page.clock.setFixedTime(day(1));
     await page.reload();
     await page.waitForSelector('.t7-hero');
+    await settled(page);
     const reminder = await page.getByText(/back up/i).first().isVisible().catch(() => false);
     check(reminder, `${width}x${height}: backup reminder did not show after a finished workout`);
     await dockLabels(page, `${width}x${height}-reminder`, 'Preview workout');
