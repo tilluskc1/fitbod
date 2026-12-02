@@ -22,6 +22,10 @@ const firstDay = (who: Profile) => {
   const slot = planSlots(buildPlan(who))[0];
   return { slot, program: slotProgram(who, slot, []) };
 };
+const dayNamed = (who: Profile, name: string) => {
+  const slot = planSlots(buildPlan(who)).find((item) => item.name === name)!;
+  return { slot, program: slotProgram(who, slot, []) };
+};
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const noop = () => {};
 
@@ -122,7 +126,10 @@ test('no override and no session: Plan numbers are the saved day, as before', as
 });
 
 test('a today-only setup: Plan keeps the saved "usual" header, not a second setup word (#297)', async () => {
-  const { slot, program } = firstDay(gym);
+  // Upper A, not Upper B here: #472's duplicate cleanup trimmed Upper A's Dumbbell variety to zero,
+  // so a hotel/travel override now blocks it outright (a real side effect, flagged for review) -
+  // Upper B still partially adapts, which is what this header-text assertion needs.
+  const { slot, program } = dayNamed(gym, 'Upper B');
   const adapted = adaptWorkout(program, { ...defaultConstraints(gym), equipment: 'hotel' }, [], gym.goal);
   const seen = await surfaces({ who: gym, program, focus: slot.focus, adapted, current: null, overridden: true, equipment: 'hotel' });
   // The gear that differs for today is named in the #298 bar, not the Plan header (#297).

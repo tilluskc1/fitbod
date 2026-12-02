@@ -149,10 +149,10 @@ test('live Today path: a Library save reorders the current slot through slotProg
   };
   const before = today(start);
   // The day's loaded lead opens the session (#97); the ranked shoulder press follows it (#131).
-  // #472 added Bent-Arm Dumbbell Pullover, a more-compound Chest move (4 muscles vs. the lead's
-  // press), which now outranks Dumbbell Shoulder Press for this slot under compound-first (see also
-  // #17's investigation into this same ranking shift).
-  assert.equal(before.ids[1], 'bent-arm-dumbbell-pullover');
+  // A dumbbell pullover, a more-compound Chest move (4 muscles vs. the lead's press), outranks
+  // Dumbbell Shoulder Press for this slot under compound-first; #472's duplicate cleanup elsewhere
+  // in the catalog shifted this slot's index-based tie-break from Bent-Arm to Straight-Arm Pullover.
+  assert.equal(before.ids[1], 'straight-arm-dumbbell-pullover');
   assert.ok(!before.ids.includes('dumbbell-floor-press'));
 
   const more = today(updateProfile(start, withPreference(home, 'dumbbell-floor-press', 'more')));

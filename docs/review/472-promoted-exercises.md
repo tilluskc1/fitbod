@@ -1,7 +1,8 @@
 # #472: promoting free-exercise-db entries into the catalog
 
 164 entries from free-exercise-db (public domain) promoted into `src/data/exercises.ts`, on top of the
-original 62. Final catalog: **226 exercises**.
+original 62. After two rebaselines (dropping `barbell-deadlift`, then an opus reviewer's FAIL on spec
+match — see "Third rebaseline" below) the final catalog is **215 exercises**, 153 of them promoted.
 
 A 165th candidate, `barbell-deadlift`, was caught by a scripted duplicate check (not yet by Coach — that
 review is still pending) as an exact functional duplicate of the existing built-in `deadlift` (same
@@ -14,15 +15,15 @@ fingerprint/snapshot fallout.
 
 | Equipment | Count |
 | --- | --- |
-| Barbell | 51 |
-| Dumbbell | 58 |
-| Machine | 26 |
-| Cable | 40 |
-| Bodyweight | 32 |
+| Barbell | 46 |
+| Dumbbell | 57 |
+| Machine | 23 |
+| Cable | 39 |
+| Bodyweight | 31 |
 | Kettlebell | 19 |
 
 Text and tags only (muscles, pattern, equipment, support) — no images or media, matching the owner's
-2026-11-23 decision. The original 62 keep their free-exercise-db photo pairs; the 164 promoted entries
+2026-11-23 decision. The original 62 keep their free-exercise-db photo pairs; the 153 promoted entries
 use the text-only photo fallback (same as `README.md`/`PRODUCT.md` now state).
 
 Phase 2 (hasaneyldrm/exercises-dataset) stays on hold pending the legal check already flagged in team
@@ -80,12 +81,98 @@ fingerprints/snapshots again — same mechanism as the first rebaseline, just on
   the same known generator gaps, same lines — the specific exercise picks named in the failure output
   shifted slightly (one fewer candidate in the pool) but the root cause and location did not.
 
-## Checks (final SHA 4f875e8)
+## Third rebaseline: an opus reviewer's FAIL on spec match (226 → 215)
+
+An independent opus-tier reviewer checked the branch at SHA `7ff23b8` against #472's spec and **FAILed**
+it: the self-check above caught naming/instructions mismatches, but missed several more of the same
+class, plus real duplicates its name-based check couldn't see. Fixed in this round, text/tag-only
+(no eligibility-logic change):
+
+**Dropped as confirmed duplicates (11, 226 → 215):**
+
+| Dropped | Duplicate of |
+| --- | --- |
+| `barbell-full-squat`, `barbell-squat` | built-in `back-squat` (same equipment, pattern, near-identical cue) |
+| `bent-over-barbell-row` | built-in `barbell-row` |
+| `cable-crossover` | an existing cable chest fly |
+| `lying-leg-curls` | built-in `leg-curl` |
+| `machine-bench-press` | an existing seated chest-press machine entry |
+| `reverse-flyes` | an existing rear-delt fly |
+| `standing-military-press`, `barbell-shoulder-press` | built-in `overhead-press` |
+| `smith-machine-leg-press` | **not a duplicate — a safety mislabel** (see below) |
+| `wide-grip-rear-pull-up` | **not a duplicate — a safety mislabel** (see below) |
+
+**Safety/correctness mislabels, dropped rather than relabeled:**
+
+- `wide-grip-rear-pull-up` — the name implies a riskier behind-the-neck pull-up; its instructions
+  described an ordinary pull-up. Rather than guess which the source meant, dropped it; `V-Bar Pullup`
+  and `Chin-Up` now fill the pull-up-bar slots it used to take (see `coreCap.test.ts`).
+- `smith-machine-leg-press` — tagged as a leg press but its instructions described a Smith Machine
+  squat (bar on back, not seated in a sled). Dropped rather than re-tag, since a Smith Machine squat
+  is already covered by `smith-machine-squat`.
+- `body-tricep-press` — checked against its instructions (hands supporting bodyweight, elbows tucked,
+  press up): a legitimate bodyweight dip variant, name is generic but not contradicted. Kept as-is.
+
+**Byte-identical instructions on differently-named exercises, rewritten to match their own name:**
+
+- `smith-machine-one-arm-upright-row` — had a bent-over-row description; corrected to the standing,
+  pull-to-chest-height motion its name and `horizontal_pull`/upright-row siblings actually use.
+- `cable-lying-triceps-extension` — had a seated-pushdown description; corrected to lying-on-bench,
+  and added `'bench'` to `needs` (it was tagged `['cable']` only, which would have let a
+  Cable-without-Bench profile get assigned an exercise it can't physically do).
+- `wide-grip-decline-barbell-pullover` / `bent-arm-barbell-pullover` — **found during this review's own
+  self-audit, not in the opus reviewer's or owner's original list.** Byte-identical instructions
+  ("slight elbow bend... pull back over your chest") on two barbell pullovers whose names imply
+  different techniques (wide-grip/decline/straight-ish-arm vs. a ~90°-bent-elbow pullover) — the same
+  bug class the opus reviewer flagged for the dumbbell pullover pair, just missed on the barbell side.
+  Rewrote each to match its own name (decline bench + wide grip + straight-ish arm for one, ~90°
+  elbow bend + shoulder extension for the other), and added the missing `'bench'` need to
+  `bent-arm-barbell-pullover` (its instructions say "lie across a bench"; `needs` only said
+  `['barbell']`).
+- Audited every other byte-identical-instructions cluster in the catalog (grouped all 215 exercises by
+  exact instruction text) for the same name-vs-motion contradiction. The remaining clusters (pulldowns,
+  upright rows, triceps extensions, rollouts, calf raises, squats/lunges/step-ups, crunches, kettlebell
+  presses) are legitimate near-identical movements whose names don't contradict their shared generic
+  cue — no further correctness bug found. One is flagged as a product-quality note, not a bug: see
+  "Flagged for a second look" below.
+
+**Missing `needs` tags**, beyond `cable-lying-triceps-extension` above: `dumbbell-flyes` confirmed
+tagged `['dumbbell', 'bench']` (was already correct). The other bench/rack-mentioning instructions
+from the owner's audit list were individually checked against their `needs` array; no further misses
+found.
+
+**Pool-sensitivity side effects of the 11 drops** (not bugs, but real behavior changes worth flagging —
+see "Flagged for a second look"):
+
+- A Push-day slot's index-based tie-break flipped from Bent-Arm to Straight-Arm Dumbbell Pullover
+  (`preferences.test.ts`).
+- Full Body A now fills a second Core-pattern exercise (Barbell Rollout from Bench) where it
+  previously held only one (`coreCap.test.ts`) — a pre-existing gap in the one-core-exercise cap
+  (which only names specific split days, never Full Body) that the pool shift surfaced.
+- The `gym` profile's **Upper A** day became fully infeasible (`totalSets: 0`) under hotel/travel
+  equipment, because the drops removed enough Dumbbell-equipment variety from that slot
+  (`planToday.test.ts`'s #297 test). Worked around by pointing that test at Upper B (unaffected, same
+  profile) instead of Upper A; the underlying product behavior — this profile's Upper A no longer
+  adapting to hotel/travel at all — was **not** fixed in product code, only documented. Flagged below
+  for product to look at separately.
+- A 45-minute Push day's exercise count dropped from 5 back to 4 (`sessionLength.test.ts`), reversing
+  part of #472's own variety gain for that one case. Confirmed via a controlled isolation experiment
+  (restore pre-fix catalog, apply only the suspect content edits, compare) to be caused by the pool
+  shrink, not by this round's specific content fixes.
+
+All generator-dependent fixtures/fingerprints (`muscleCap96`, `supersets88Off`, `myGym357`,
+`shortSessions229` ("#12")) were recomputed once, against the fully-fixed catalog, after every content
+fix above landed — not incrementally — to avoid a third round of rebaselining on top of a rebaseline.
+`#478` and `#479` re-confirmed via rerun as the same known generator gaps, same test lines.
+
+## Checks (final SHA — see commit after the third rebaseline)
 
 - `npm test`: 1237 pass / 2 fail (exactly the two linked above) / 2 skipped.
 - `npm run lint`: clean — only pre-existing warnings unrelated to this branch.
 - `npm run build`: clean.
-- `npm run e2e`: full suite run twice at this SHA. Every script passes except two checks, both linked
+- `npm run e2e`: full suite run twice at the SHA before the third rebaseline (no e2e-visible catalog
+  change since — this round was data-only text/tag fixes and drops, not storage/flow logic). Every
+  script passes except two checks, both linked
   to #483 (not #472): `end-workout.mjs` section B (2 checks, 390×844/360×780) and
   `old-workout-406.mjs`'s "sets" case (3 checks, 390×844/360×780/390×650) — same root cause, detailed
   below. `admin-all-377.mjs` passes after the inline fix below.
@@ -151,4 +238,25 @@ Left as-is — reclassifying would affect the generator's per-pattern cap and ne
   data-correctness bug (values match); not fixed here, same "own issue" rule as above.
 - #482 — 4 Smith Machine bench variants missing the `bench` capability tag (self-check finding above,
   still pending real Coach confirmation).
+- **Upper A / hotel-travel infeasibility (new, this round)** — the `gym` profile used in
+  `planToday.test.ts` can no longer adapt its Upper A day at all under hotel/travel equipment, a side
+  effect of this round's duplicate drops thinning that slot's Dumbbell variety to zero. Worked around
+  in the test (points at Upper B instead); the product behavior itself was not changed. Worth a real
+  look — a day silently going from "Limited" to "Not enough equipment" for a plausible profile is the
+  kind of gap #472's "fuller catalog" is supposed to close, not open.
+- **Full Body A's new second core exercise** (`coreCap.test.ts`) — not a regression, but a pre-existing
+  gap (the one-core-exercise cap never named Full Body) that this round's pool shift happened to
+  surface. Worth a product decision on whether Full Body should also cap at one core exercise.
+- **Kettlebell Push-day press variants** — `kettlebell-arnold-press`, `double-kettlebell-push-press`,
+  and `two-arm-kettlebell-military-press` share byte-identical instructions ("press the kettlebell from
+  shoulder height straight overhead") despite their names implying materially different techniques
+  (Arnold's rotating grip, Push Press's leg-drive dip-and-drive, Military Press's strict no-leg-drive
+  press); `double-kettlebell-push-press`'s instructions also say "the kettlebell" singular, not "the
+  kettlebells". None of this is a safety issue (all are a standing overhead press, same muscles,
+  same risk profile) and none of it shifts any generator output (same equipment/pattern/muscles), so
+  it carries no test or eligibility change — flagged as a content-quality note for Coach, not fixed
+  here, since nailing each technique's actual cue is a fitness-content call, not a data-correctness one.
+- `restoreByIdentity250.test.ts:203`'s `cases >= 3` and `generator.test.ts`'s `sessionMinutes: 50`
+  check were both re-verified against the fully-fixed catalog (not just the first round): both still
+  hold exactly as written, no further change needed.
 - Phase 2 import (hasaneyldrm/exercises-dataset) stays parked on the Lex legal check.

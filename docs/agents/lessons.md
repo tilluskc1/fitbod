@@ -399,7 +399,7 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    Check: a comment that names specific fields or behavior gets a one-line `grep`/`git log` check on the
    named file before the issue's remaining scope is trimmed on the strength of that comment alone.
 
-51. **Growing the catalog can expose generator bugs that were never about the data.** #472 (62 → 226
+51. **Growing the catalog can expose generator bugs that were never about the data.** #472 (62 → 215
    exercises) turned up two real day-builder gaps that the smaller catalog just never happened to
    trigger: no hard rule that every asked muscle gets covered before any muscle doubles (#478), and the
    seeded shuffle's tie-order between two otherwise-equal exercises depends on the whole candidate
@@ -412,6 +412,37 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    red with a `KNOWN RED (#issue)` comment naming why, and don't fix it inside the data story. Check:
    the PR names which tests were rebaselined (verified fuller/different output) vs. left red-and-linked
    (confirmed unfixable without touching generator logic).
+
+52. **A duplicate-import check that only matches names/tokens misses the real duplicates.** An
+   opus-tier review of #472 at `7ff23b8` FAILed the branch's first pass: several promoted entries were
+   byte-identical in substance to a built-in or to each other despite differently-worded, even
+   opposite-implying names (`straight-arm-dumbbell-pullover`/`bent-arm-dumbbell-pullover` had identical
+   instructions despite opposite names; `leg-curl`/`lying-leg-curls`/`standing-leg-curl` were a
+   triplicate); a few more had instructions copy-pasted from an unrelated movement pattern (triceps
+   extensions reading like pushdowns, upright rows reading like bent-over rows) or a name implying an
+   unsafe variant the instructions didn't describe (`wide-grip-rear-pull-up`). None of this was caught
+   by id/name dedup, because the duplication was in the instructions text and tagging, not the slug.
+   Rule: a promotion/import pass checks instructions text for near-duplicates across the whole set
+   (not just ids/names), and spot-reads a sample of instructions against their own name and pattern,
+   not just that every field is non-empty.
+   Check: the PR lists, per dropped or rewritten entry, which built-in or sibling entry it duplicated
+   and how the fix differs it (or why dropping was correct instead).
+53. **Dropping duplicate catalog entries reshuffles the generator's pool-order tie-breaks, and the
+   side effects can be worse than cosmetic.** Fixing #472's review findings (dropping 11 duplicates,
+   rewriting ~24 others) shifted array positions throughout `exercises.ts`, which flipped several
+   generator tie-breaks unrelated to the specific entries touched: a Chest slot's pullover pick flipped
+   direction depending on profile; a Full Body day started filling two Core-pattern exercises instead
+   of the generator's usual one (no hard cap exists outside the named split days); and critically, one
+   gym profile's Upper A day lost enough Dumbbell-equipment variety that a hotel/travel equipment
+   override now blocks the whole day (`0 of N sets`) where it used to adapt partially. The first two are
+   cosmetic rebaselines; the third is a real, user-visible regression in equipment adaptability that a
+   pure "does `npm test` pass" check would not surface as a problem, only as a different fingerprint.
+   Rule: after any catalog dedup/rewrite, besides rebaselining the red tests, specifically re-check
+   every profile/day this story touches under every `EquipmentChoice` (`home`, `hotel`, `bodyweight`,
+   etc.), not just the saved setup — a day that fully blocks under a reduced-equipment override is a
+   product regression even when every unit test still passes once rebaselined.
+   Check: the PR names any day/profile that changed `feasibility.status` (not just its exercise picks)
+   under a non-saved equipment choice, and flags it to product rather than silently rebaselining past it.
 
 ## Recurring edge cases (put the relevant ones in every brief)
 

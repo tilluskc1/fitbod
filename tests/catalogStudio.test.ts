@@ -55,7 +55,7 @@ test('coverage: pattern by kit shows no vertical pull without a bar', () => {
 });
 
 test('flags: media and catalog agree today, a broken frame and a missing entry are caught', () => {
-  // The first 62 built-ins have photos; the 164 promoted in #472 are text-only (no-media is expected
+  // The first 62 built-ins have photos; the 153 promoted in #472 are text-only (no-media is expected
   // for those, and only those — no broken-frame, no-exercise or no-swap flags).
   const today = catalogFlags({ exists: publicFile });
   assert.ok(today.every((flag) => flag.kind === 'no-media'));

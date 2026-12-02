@@ -233,9 +233,9 @@ test('#250 (#247): an ambiguous replacement stands alone and owes nothing; every
 
 test('#250 review 3: neighbours a shorten cut back to their logged sets are never paired', () => {
   // #472 displaced lateral-raise and overhead-triceps-extension from this day; overhead-press and
-  // straight-arm-dumbbell-pullover are the two non-lead exercises that now fill the same role.
+  // bent-arm-dumbbell-pullover are the two non-lead exercises that now fill the same role.
   let running = log(start(dayAt()), 'overhead-press');
-  running = log(running, 'straight-arm-dumbbell-pullover');
+  running = log(running, 'bent-arm-dumbbell-pullover');
   const fifteen = restorePendingWorkout(running, dayAt(push, { minutes: 15 }), gym, []);
   const twenty = dayAt(push, { minutes: 20 });
   const restored = restorePendingWorkout(fifteen, twenty, gym, []);
@@ -349,7 +349,7 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   running = log(running, replacement.id);
   // #472's incline now sits 5th in the day (not 3rd), so the swap lands at index 4, not 2.
   assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', 'barbell-rear-delt-row',
-    'straight-arm-dumbbell-pullover', replacement.id, 'ez-bar-skullcrusher']);
+    'bent-arm-dumbbell-pullover', replacement.id, 'dumbbell-tricep-extension-pronated-grip']);
   const restored = restorePendingWorkout(running, full, gym, []);
   assert.deepEqual(done(restored), done(running));
   assert.equal(pendingOf(restored, 'overhead-press'), 3, 'overhead press owes its 4 minus its own 1');

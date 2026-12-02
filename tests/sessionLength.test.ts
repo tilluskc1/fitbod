@@ -54,15 +54,17 @@ test('a longer session adds volume on the day, never off it or onto an incompati
 
 test('a Push day the caps fill at 6 spends extra time on sets, and is not called Limited', () => {
   const push = (minutes: number) => shape(at(minutes, { daysPerWeek: 3 }));
-  // #472's Kettlebell/Dumbbell variety fills a 5th slot at 45 min that used to go unfilled.
-  assert.deepEqual(push(45).sets, [5, 3, 3, 3, 3]);
-  // #472's extra Chest/Shoulder/Triceps variety means only the first two accessories get a
-  // fourth set at 60 min (the rest stay at 3 until a 7th exercise opens up at 75 min).
-  assert.deepEqual(push(60).sets, [5, 4, 4, 3, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
+  // #472's duplicate cleanup trimmed this slot's pool back to 4 exercises at 45 min (down from 5
+  // when the catalog briefly held its pre-review duplicates); the day still reads 'ok', not Limited.
+  assert.deepEqual(push(45).sets, [5, 3, 3, 3]);
+  // #472's extra Chest/Shoulder/Triceps variety still earns fourth sets at 60 min; the duplicate
+  // cleanup changed which two exercises get them, not how many.
+  assert.deepEqual(push(60).sets, [5, 4, 3, 4, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
   const long = push(75);
-  // The 7th exercise is a new #472 Cable triceps move, which now ends the day instead of a fly.
+  // The 7th exercise is a #472 Dumbbell triceps move, which now ends the day instead of the
+  // Cable one (dupe cleanup elsewhere in the catalog shifted this slot's pick).
   assert.deepEqual(long.sets, [5, 4, 4, 4, 4, 3, 4], 'the 3-set work behind the lead gets a fourth set');
-  assert.equal(long.exercises.at(-1)?.exerciseId, 'cable-lying-triceps-extension');
+  assert.equal(long.exercises.at(-1)?.exerciseId, 'dumbbell-tricep-extension-pronated-grip');
   assert.equal(long.feasibility.status, 'ok', 'no gap the user could close');
   assert.equal(long.targetCount, 7);
 });

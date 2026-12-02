@@ -375,11 +375,13 @@ test('keepPairs: a half split into two entries (a gear switch) or skipped sends 
 
 test('a barbell squat or hinge never pairs, by catalog tags; dumbbell and machine versions still can', () => {
   const heavy = EXERCISES.filter(heavyBarbell).map((exercise) => exercise.id).sort();
-  // heavyBarbell reads equipment+pattern, not an id list, so #472's 7 new Barbell squat/hinge
+  // heavyBarbell reads equipment+pattern, not an id list, so #472's new Barbell squat/hinge
   // entries (equipment: 'Barbell', pattern: 'squat'|'hinge') are already correctly caught by it.
+  // barbell-deadlift, barbell-squat and barbell-full-squat were dropped as duplicates of the
+  // built-in deadlift/back-squat.
   assert.deepEqual(heavy, [
-    'back-squat', 'barbell-full-squat', 'barbell-hack-squat',
-    'barbell-side-split-squat', 'barbell-squat', 'deadlift', 'front-squat', 'good-morning',
+    'back-squat', 'barbell-hack-squat',
+    'barbell-side-split-squat', 'deadlift', 'front-squat', 'good-morning',
     'romanian-deadlift', 'stiff-leg-barbell-good-morning', 'stiff-legged-barbell-deadlift',
   ]);
   for (const id of heavy) for (const other of EXERCISES) {
