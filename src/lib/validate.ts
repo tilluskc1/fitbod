@@ -19,6 +19,9 @@ import type {
   TodayOverride,
   WorkoutFeedback,
   WorkoutRecord,
+  DayType,
+  WeekDayPlan,
+  WeekPlan,
 } from '../types.ts';
 
 export const APP_MARKER = 'fitbod-clone';
@@ -42,6 +45,8 @@ const MUSCLES: MuscleGroup[] = [
   'Calves',
   'Core',
 ];
+/** (#476) The split screen's five day-type chips; matches `DayType` exactly. */
+const DAY_TYPES: DayType[] = ['Upper', 'Lower', 'Full', 'Rest', 'Abs'];
 
 const MAX_HISTORY = 2000;
 const MAX_EXERCISES = 40;
@@ -361,6 +366,33 @@ function validateOverride(value: unknown, path: string): TodayOverride {
   };
 }
 
+/** (#476) One composed week-strip day. */
+function validateWeekDayPlan(value: unknown, path: string): WeekDayPlan {
+  const raw = record(value, path);
+  const type = oneOf(raw.type, `${path}.type`, DAY_TYPES);
+  const supersets = raw.supersets === undefined ? undefined : boolean(raw.supersets, `${path}.supersets`);
+  const changedByYou = raw.changedByYou === undefined ? undefined : boolean(raw.changedByYou, `${path}.changedByYou`);
+  return {
+    date: isoDate(raw.date, `${path}.date`),
+    type,
+    ...(supersets === undefined ? {} : { supersets }),
+    ...(changedByYou === undefined ? {} : { changedByYou }),
+  };
+}
+
+/** (#476) The stored week rotation: exactly seven days, Monday through Sunday, no more, no fewer. */
+function validateWeekPlan(value: unknown, path: string): WeekPlan {
+  const raw = record(value, path);
+  const daysRaw = array(raw.days, `${path}.days`, 7);
+  if (daysRaw.length !== 7) fail(`${path}.days`, 'must have exactly 7 days');
+  const days = daysRaw.map((item, i) => validateWeekDayPlan(item, `${path}.days[${i}]`));
+  return {
+    weekStart: isoDate(raw.weekStart, `${path}.weekStart`),
+    days,
+    builtAt: isoDate(raw.builtAt, `${path}.builtAt`),
+  };
+}
+
 function muscleList(value: unknown, path: string): MuscleGroup[] {
   const items = array(value, path, MUSCLES.length);
   const out: MuscleGroup[] = [];
@@ -535,6 +567,13 @@ function normaliseState(value: unknown): AppState {
       : array(raw.installNoteDismissals, 'state.installNoteDismissals', 2).map((value, index) =>
           isoDate(value, `state.installNoteDismissals[${index}]`),
         );
+  // (#476) Optional and written only when present: absent until the split screen first composes one.
+  const weekPlan =
+    raw.weekPlan === undefined
+      ? undefined
+      : raw.weekPlan === null
+        ? null
+        : validateWeekPlan(raw.weekPlan, 'state.weekPlan');
 
   const ids = new Set<string>();
   for (const workout of [...history, ...(current ? [current] : [])]) {
@@ -553,6 +592,7 @@ function normaliseState(value: unknown): AppState {
     slotSkips,
     ...(lastBackupAt === undefined ? {} : { lastBackupAt }),
     ...(installNoteDismissals === undefined ? {} : { installNoteDismissals }),
+    ...(weekPlan === undefined ? {} : { weekPlan }),
   };
 }
 

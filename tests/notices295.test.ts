@@ -78,6 +78,8 @@ const CALL_SITES: Array<[kind: 'done' | 'headsUp' | 'problem', starts: string]> 
   ['done', '`${option.name} is up.'],
   // #296: Switch's "Or train something else".
   ['done', 'CHANGED_FOR_TODAY'],
+  // #476: the split screen's "Start with this plan".
+  ['done', 'described ? CHANGED_FOR_TODAY'],
   ['done', 'message'],
   ['headsUp', 'text'],
   ['done', 'text'],

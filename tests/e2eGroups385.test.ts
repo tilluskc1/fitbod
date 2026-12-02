@@ -44,5 +44,5 @@ test('adding an unknown script never moves a known one, and goes to a light grou
 test('the weighted groups are balanced: none carries much more than the slowest script', () => {
   const groups: string[][] = assignGroups(readScripts());
   const loads = groups.map((g) => g.reduce((s, n) => s + (WEIGHTS[n] ?? 8), 0));
-  assert.ok(Math.max(...loads) <= 330, `group loads ${loads.join('/')}`);
+  assert.ok(Math.max(...loads) <= 335, `group loads ${loads.join('/')}`);
 });

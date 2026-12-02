@@ -133,6 +133,8 @@ import
   Profile,
   TodayOverride,
   WorkoutFeedback,
+  WeekPlan,
+  MuscleGroup,
 } from './types';
 import
  { PhoneFrame, TabBar } from './components/ui/Chrome';
@@ -168,6 +170,8 @@ import
 import
  LibraryScreen from './screens/LibraryScreen';
 import ExercisesScreen from './screens/ExercisesScreen';
+import SplitScreen from './screens/SplitScreen';
+import { currentWeekPlan } from './lib/weekRotation';
 import { isLibraryId, libraryExerciseById, loadLibraryIndex, prefetchLibraryAtIdle } from './data/library';
 import { addLibraryExercise } from './lib/addFromLibrary';
 import AddExerciseSheet from './components/AddExerciseSheet';
@@ -208,7 +212,7 @@ import
   WhySheet,
 } from './screens/Sheets';
 
-type View = 'tabs' | 'train' | 'recap' | 'library' | 'exercises' | 'adapt';
+type View = 'tabs' | 'train' | 'recap' | 'library' | 'exercises' | 'adapt' | 'split';
 
 /**
  * (#430) A start (or a Switch) asked for while another workout is open: held until the lifter picks Save
@@ -615,6 +619,13 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   const unit = unitOf(profile);
   const today = useMemo(() => new Date(now), [now]);
   const override = useMemo(() => activeOverride(state, today), [state, today]);
+
+  /**
+   * (#476) The week rotation Plan's week strip and the split screen both read: the stored week when
+   * it is still this week's, else a fresh compose (read-only; never persisted just by rendering it,
+   * lesson 33). The split screen is the only place that writes `state.weekPlan`.
+   */
+  const weekPlan = useMemo(() => currentWeekPlan(state.weekPlan, state.history, today), [state.weekPlan, state.history, today]);
 
   /** Today's constraints, a described day's focus and skip included (#193); see `todayConstraints`. */
   const constraints: Constraints = useMemo(() => todayConstraints(profile, override), [override, profile]);
@@ -1248,6 +1259,44 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setPendingNotices([]);
     setSheet({ kind: 'none' });
     setNotice(done(CHANGED_FOR_TODAY));
+  };
+
+  /**
+   * (#476) Apply what the split screen built. The composed week always gets stored, so Plan's week
+   * strip reads the same rotation the split screen just showed (lesson 33). Today's own override
+   * changes only when the lifter actually described something today (a chip or a typed word):
+   * opening the split screen and pressing "Start with this plan" on an untouched preview changes
+   * nothing about today's workout, only the week it sits inside.
+   */
+  const applySplitPlan = (result: { week: WeekPlan; focus?: MuscleGroup[]; skip?: MuscleGroup[]; shortOnTime: boolean }) => {
+    if (!profile) return;
+    const described = Boolean(result.focus?.length) || Boolean(result.skip?.length) || result.shortOnTime;
+    const choice: EquipmentChoice = savedSetup(profile);
+    setState((currentState) => ({
+      ...currentState,
+      weekPlan: result.week,
+      ...(described ? {
+        todayOverride: {
+          date: dayKey(new Date()),
+          // Short on time asks for a day the pairing engine actually treats as short (#88): capped
+          // well under PAIRING_MAX_MINUTES, not just under today's usual length.
+          minutes: result.shortOnTime ? Math.min(profile.sessionMinutes ?? 35, 30) : (profile.sessionMinutes ?? 35),
+          equipment: choice === 'home' || choice === 'hotel' ? ['Dumbbell'] : [],
+          support: [],
+          appliedAt: new Date().toISOString(),
+          choice,
+          ...(result.focus ? { focus: result.focus } : {}),
+          ...(result.skip ? { skip: result.skip } : {}),
+        },
+      } : {}),
+    }));
+    proposalRevisionRef.current += 1;
+    appliedProposalRef.current = null;
+    setPending(null);
+    setPendingNotices([]);
+    setView('tabs');
+    setTab('plan');
+    setNotice(done(described ? CHANGED_FOR_TODAY : 'This week is set.'));
   };
   /** (#296) "Sore or hurt? Plan today with me": Switch closes and the planner opens at its first question. */
   const [planTodayAsk, setPlanTodayAsk] = useState(0);
@@ -2102,6 +2151,19 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       />
     ) : view === 'exercises' ? (
       <ExercisesScreen onBack={() => setView('tabs')} />
+    ) : view === 'split' ? (
+      <SplitScreen
+        history={state.history}
+        week={weekPlan}
+        now={today}
+        onApply={applySplitPlan}
+        onChooseMyself={() => {
+          setView('tabs');
+          setTab('plan');
+          setSheet({ kind: 'switch' });
+        }}
+        onBack={() => setView('tabs')}
+      />
     ) : view === 'adapt' && pendingAdapted && pending ? (
       <AdaptScreen
         profile={profile}
@@ -2236,6 +2298,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             skipped={skippedToday(state.slotSkips, cursorFor(state).revision, today)}
             explainer={planTipShown}
             onDismissExplainer={() => setPlanTipShown(false)}
+            week={weekPlan}
+            onOpenSplit={() => setView('split')}
           />
         )}
         {tab === 'progress' && (
