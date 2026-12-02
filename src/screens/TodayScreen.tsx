@@ -5,6 +5,8 @@ import { INSTALL_NOTE } from '../lib/install';
 import type { ReactNode } from 'react';
 import type { Profile, Unit, WorkoutRecord } from '../types';
 import { lastPerformance, workoutsThisWeek } from '../lib/plan';
+import { rowKind } from '../lib/openWorkout';
+import { sessionProgress } from '../lib/session';
 import type { LastPerformance } from '../lib/plan';
 import { toDisplay, unitLabel, unitOf } from '../lib/units';
 import { exerciseMeta, lastSummary, setText, targetSummary } from '../data/flagship';
@@ -45,6 +47,13 @@ interface Props {
   logged?: number;
   /** (#430) The slight resume row, or the one-time expiry note, under the greeting. */
   openRow?: ReactNode;
+  /**
+   * (#486) The open workout itself, so the hero chip and dock action agree with the resume row above
+   * them (same `rowKind` the row reads) instead of reading "Ready"/"Preview" while a session is open.
+   */
+  current?: WorkoutRecord | null;
+  /** (#486) Resume the open workout: the dock's action while one is open, same handler as the row and Plan. */
+  onResume?: () => void;
   /** Opens today's preview, where Start is the only way to start (#430). */
   onPreview: () => void;
   onAdjust: () => void;
@@ -236,6 +245,8 @@ export default function TodayScreen({
   workoutOpen = false,
   logged = 0,
   openRow,
+  current = null,
+  onResume,
   onPreview,
   onAdjust,
   onWhy,
@@ -285,23 +296,34 @@ export default function TodayScreen({
   const progress = Math.min(logged, total);
   // Every day states its feasibility (story contract). The detail and alternatives stay in FeasibilityNote.
   const feasibility = program.feasibility;
+  // (#486) An open session wins over both the described and the feasibility chip: the row above already
+  // reads this workout's own `rowKind`, so the hero chip reads the same function, never "Ready".
+  const openProgress = current ? sessionProgress(current) : null;
+  const openKind = current ? rowKind(current, now.getTime()) : null;
   // A described day reads as its preview did (#219): Limited only for a gap it names.
-  const status: { tone: 'ready' | 'limited' | 'none'; label: string; icon: string } = described
-    ? described.status === 'none' ? { tone: 'none', label: 'Not enough equipment', icon: 'remove' }
-      : described.status === 'limited' ? { tone: 'limited', label: 'Limited', icon: 'info' }
-      : { tone: 'ready', label: 'Ready', icon: 'check' }
-    : adapted.exercises.length === 0 || feasibility?.status === 'infeasible'
-      ? { tone: 'none', label: 'Not enough equipment', icon: 'remove' }
-      : feasibility?.status === 'limited'
-        ? {
-            tone: 'limited',
-            label:
-              feasibility.selectedCount < feasibility.targetCount
-                ? `Limited · ${feasibility.selectedCount} of ${feasibility.targetCount}`
-                : 'Limited',
-            icon: 'info',
-          }
-        : { tone: 'ready', label: 'Ready', icon: 'check' };
+  const status: { tone: 'ready' | 'limited' | 'none' | 'progress'; label: string; icon: string } =
+    openProgress && openKind
+      ? {
+          tone: 'progress',
+          label: `${openKind === 'paused' ? 'Paused' : openKind === 'in-progress' ? 'In progress' : 'Open'} · ${openProgress.done} of ${openProgress.total}`,
+          icon: 'timer',
+        }
+      : described
+        ? described.status === 'none' ? { tone: 'none', label: 'Not enough equipment', icon: 'remove' }
+          : described.status === 'limited' ? { tone: 'limited', label: 'Limited', icon: 'info' }
+          : { tone: 'ready', label: 'Ready', icon: 'check' }
+        : adapted.exercises.length === 0 || feasibility?.status === 'infeasible'
+          ? { tone: 'none', label: 'Not enough equipment', icon: 'remove' }
+          : feasibility?.status === 'limited'
+            ? {
+                tone: 'limited',
+                label:
+                  feasibility.selectedCount < feasibility.targetCount
+                    ? `Limited · ${feasibility.selectedCount} of ${feasibility.targetCount}`
+                    : 'Limited',
+                icon: 'info',
+              }
+            : { tone: 'ready', label: 'Ready', icon: 'check' };
   const chip = status;
   const heroName = program.name;
   const heroSlot = slotLabel;
@@ -652,8 +674,13 @@ export default function TodayScreen({
           <Icon name="tune" size={16} />
           Short on time or gear?
         </button>
-        <button className="pill-primary" onClick={onPreview} disabled={adapted.exercises.length === 0}>
-          Preview workout
+        {/* (#486) A session is open: resume it, the same action as the row and Plan, not Preview. */}
+        <button
+          className="pill-primary"
+          onClick={current && onResume ? onResume : onPreview}
+          disabled={!current && adapted.exercises.length === 0}
+        >
+          {current ? 'Resume workout' : 'Preview workout'}
           <Icon name="arrow_forward" size={20} />
         </button>
       </div>

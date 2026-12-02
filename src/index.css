@@ -5003,6 +5003,8 @@ button.aw-exercise__name-btn {
 .t7-state--ready { background: var(--primary); color: var(--on-primary); }
 .t7-state--limited { background: #f2c14e; color: #2b1d00; }
 .t7-state--none { background: #ff9a8c; color: #3a0b05; }
+/* (#486) Same open-session color as Plan's own chip (`.plan-chip--progress`), so both screens agree. */
+.t7-state--progress { background: var(--lime); color: var(--lime-ink); }
 
 .t7-card {
   background: var(--card);
