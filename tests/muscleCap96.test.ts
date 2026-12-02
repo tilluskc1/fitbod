@@ -93,12 +93,9 @@ function sweep(): Sweep {
 /** Stored as each case's index into its distinct lists, in sweep order: the cases repeat a lot. */
 type Stored = { lists: string[]; cases: number[]; hashes: Record<string, string> };
 
-// The fixture is every case on main at #472's final SHA (owner's Option A hold-out, 106
-// exercises: see docs/review/472-promoted-exercises.md); `WRITE_FIXTURE=1` with main's generator
-// rewrites it.
-// Rebaselined for #479 with `WRITE_FIXTURE=1` on the per-exercise tie order (a hash of the seed and
-// each id): the owner approved a one-time reshuffle of every generated day, Beginners included, and
-// this fixture's rebaseline (Krishna, 2026-12-02 8:07 AM PT). No day changed its feasibility status.
+// The fixture is every case on main at #490's final SHA (content-safety pass on #472's Option A
+// hold-out, 188 exercises: see docs/review/490-content-safety-pass.md); `WRITE_FIXTURE=1` with
+// main's generator rewrites it.
 if (process.env.WRITE_FIXTURE) {
   const { cases, hashes } = sweep();
   const lists = [...new Set(Object.values(cases))];

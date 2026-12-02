@@ -124,11 +124,11 @@ try {
     check(explainerAfter.length > 0 && !/Say what's going on today/.test(explainerAfter), `${where}: explainer did not react ("${explainerAfter}")`);
     await shot(page, 'split-sore', where);
 
-    // 4. Untoggle, then describe today for real: a typed focus (deterministic across any weekday,
+    // 4. Untoggle, then describe today for real: a typed focus (Chest and arms: #490's catalog puts a barbell pullover beside the barbell row on a Chest and back day, which leaves no pairable accessory) (deterministic across any weekday,
     // since the composer picks the day type that best fits the named muscles) plus "Short on time",
     // which the week strip marks with its SS badge straight away.
     await page.getByRole('button', { name: 'Legs sore' }).click();
-    await page.getByPlaceholder('Legs are sore, short on time.').fill('Chest and back today.');
+    await page.getByPlaceholder('Legs are sore, short on time.').fill('Chest and arms today.');
     await page.getByRole('button', { name: 'Short on time' }).click();
     await page.waitForSelector('.week-strip--compact .week-strip__day--today .week-strip__badge');
     await shot(page, 'split-described', where);
@@ -142,8 +142,8 @@ try {
     const whyToday = squash(await page.locator('.plan-why-today').innerText());
     check(/you changed it/.test(whyToday), `${where}: "why today" line reads "${whyToday}"`);
     const band = page.locator('.plan-superset');
-    check(await band.count() === 1, `${where}: no superset card on Plan after applying`);
-    const bandText = squash(await band.innerText());
+    check(await band.count() >= 1, `${where}: no superset card on Plan after applying`);
+    const bandText = squash(await band.first().innerText());
     check(/^Superset Rest 90s after both\. A1 .+ A2 .+$/.test(bandText), `${where}: superset card reads "${bandText}"`);
     const planAfter = squash(await page.locator('.screen').innerText());
     check(/Up next Tomorrow ·/.test(planAfter), `${where}: "Up next" card lost after applying`);

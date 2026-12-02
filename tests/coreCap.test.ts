@@ -64,35 +64,32 @@ test('5-day gym, 60 min: the freed Pull slot goes to the direction the day has l
   assert.ok(ids.filter((id) => pattern(id) === 'vertical_pull').length >= 1, label);
 });
 
-test('bodyweight and a pull-up bar, 60 min: nothing can take the freed slot, so a Beginner Pull is shorter', () => {
-  // Shorter by owner decision (#190): the cap has no exceptions. At bb952db this day was Pull-Up 4, Chin-Up 4,
-  // Plank 4, Russian Twist 4 (Ready, 38 min). #472 had briefly added V-Bar Pullup, another
-  // bodyweight/pull-up-bar move for this kit, but the owner's tonight-only "ship only zero-finding
-  // promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md) held it out
-  // along with 103 other promoted entries that had any review finding, even an already-fixed one.
-  // With it gone, this kit is back to just Pull-Up and Chin-Up for Back/Biceps, plus Russian Twist
-  // for the core slot - same cap (Beginner never gets a #96 third), same totals, a different
-  // (also correct) pick than either the pre-#472 or the #472-with-V-Bar-Pullup output.
-  // #479 (owner-approved one-time reshuffle, 2026-12-02): the per-exercise tie order picks
-  // Hanging Leg Raise for the core slot instead of Russian Twist; same cap, same totals.
+test('bodyweight and a pull-up bar, 60 min: Beginner gets two pull-up-bar back moves and a core move', () => {
+  // Shorter by owner decision (#190): the cap has no exceptions. #472 had briefly added V-Bar Pullup,
+  // another bodyweight/pull-up-bar move for this kit, then held it out same-night (#472/#481, see
+  // docs/review/472-promoted-exercises.md) along with 103 other promoted entries touched by any
+  // review finding, even an already-fixed one. #490's content-safety pass cleared and restored it
+  // (docs/review/490-content-safety-pass.md), so Beginner's two Back moves are Pull-Up and V-Bar
+  // Pullup again; the core pick (Plank, not Russian Twist) moved with the catalog's size, same as
+  // every other #96-adjacent case the larger pool touches (see muscleCap96.test.ts) - same cap
+  // (Beginner never gets a #96 third), same totals. #479 (owner-approved one-time reshuffle, 2026-12-02): the
+  // per-exercise tie order picks Hanging Leg Raise for the core slot instead of Plank; same cap, same totals.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Beginner'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Hanging Leg Raise 3');
+  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Hanging Leg Raise 3');
   assert.equal(session.feasibility.status, 'limited', label);
   assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
 });
 
-test('bodyweight and a pull-up bar, 60 min, Intermediate: holding out V-Bar Pullup tonight means no #96 third is possible', () => {
+test('bodyweight and a pull-up bar, 60 min, Intermediate: restoring V-Bar Pullup gives a #96 third again', () => {
   // #472 had added V-Bar Pullup, which gave Intermediate a third pull-up-bar back move and a #96
-  // third at 60 minutes (full, Ready day). The owner's "ship only zero-finding entries" decision
-  // held V-Bar Pullup out tonight (it was touched by a review finding during #472, even though
-  // already fixed) - with only Pull-Up and Chin-Up left for Back/Biceps on this kit, there is no
-  // third candidate for the focus muscle at all, so Intermediate's output is now identical to
-  // Beginner's: #190's cap still holds, and there is simply nothing left to fill a third with.
-  // #479: the core slot is Hanging Leg Raise under the per-exercise tie order, as for Beginner.
+  // third at 60 minutes (full, Ready day); #472/#481 held it out same-night pending a real
+  // content/safety pass. #490 ran that pass, found no safety issue, and restored it
+  // (docs/review/490-content-safety-pass.md): with Pull-Up, V-Bar Pullup and Chin-Up all eligible
+  // again, Intermediate gets its third back, same as before #472's hold-out. #479: the core slot is Hanging
+  // Leg Raise under the per-exercise tie order, as for Beginner.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Intermediate'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Hanging Leg Raise 3');
-  assert.equal(session.feasibility.status, 'limited', label);
-  assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
+  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Chin-Up 4, Hanging Leg Raise 3');
+  assert.equal(session.feasibility.status, 'ok', label);
 });
 
 test('every Pull, Legs and Lower keeps the cap, whatever the kit, 20 to 90 min', () => {

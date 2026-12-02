@@ -163,8 +163,14 @@ try {
 
     // E. Today's row photo opens the player, not the row's sheet; the clip-less exercise says so.
     const rows = page.locator('.workout-row:not(.workout-row--skipped)');
-    const secondName = (await rows.nth(1).locator('.workout-row__name').innerText()).trim();
-    await rows.nth(1).locator('.workout-row__photo').click();
+    // The first row after the lead that has two photographs: #472/#490 promoted text-only entries can
+    // land second, and those show the fallback instead of a photo loop.
+    let photoRow = 1;
+    for (let i = 1; i < await rows.count(); i += 1) {
+      if (await rows.nth(i).locator('.workout-row__photo .demo-frame-alt').count() === 1) { photoRow = i; break; }
+    }
+    const secondName = (await rows.nth(photoRow).locator('.workout-row__name').innerText()).trim();
+    await rows.nth(photoRow).locator('.workout-row__photo').click();
     check((await dialog(page).locator('.howto-media').count()) === 1, `${where}: Today's photo did not open the player`);
     check((await dialog(page).getByText('No video yet').count()) === 1, `${where}: ${secondName} (no clip) does not say "No video yet"`);
     check((await dialog(page).locator('.howto-media .demo-frame-alt').count()) === 1, `${where}: no-clip player shows no photo loop`);
