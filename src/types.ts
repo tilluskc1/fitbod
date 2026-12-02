@@ -191,6 +191,12 @@ export interface PerformedSet {
 /** Where a session ran: the saved setup ('home') or a today-only one (#188). */
 export type SetupChoice = 'home' | 'hotel' | 'bodyweight' | 'bands';
 
+/** (#247) A replacement's link to the entry a mid-session swap took it over from. */
+export interface SwapLink {
+  exerciseId: string;
+  owedSets: number;
+}
+
 export interface WorkoutExercise {
   exerciseId: string;
   name: string;
@@ -202,6 +208,16 @@ export interface WorkoutExercise {
    * identity — `shortcut: segments stay anonymous, one field per segment`.
    */
   originalPlannedSets?: number;
+  /**
+   * (#247, owner-approved 2026-12-02) Written on a replacement when a mid-session swap creates it: the
+   * exercise it took over (`exerciseId`, the entry swapped away) and the sets the slot still owed at that
+   * moment (`owedSets`). A replacement of a replacement names the exercise the first one took over, so
+   * the link always names the slot's own exercise. The replacement is judged on `owedSets`, so logging them finishes it; the
+   * swapped-away exercise keeps the slot's `originalPlannedSets` and still repeats its target. Absent on
+   * every entry that is not a swap's replacement and on every record written before #247, which read as
+   * before. A later split of the same replacement keeps it on the logged half.
+   */
+  swappedFrom?: SwapLink;
   /**
    * Pending work the user set aside for this session only. The prescription and
    * every completed set stay untouched; unskipping restores exactly the sets

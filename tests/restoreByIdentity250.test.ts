@@ -206,13 +206,13 @@ test('#250: a replacement swapped in before a set counts against the one same-pa
   assert.ok(cases >= 3, `${cases} cases across profiles`);
 });
 
-test('#250 (#247): an ambiguous replacement stands alone and owes nothing; every exercise owes only its own', () => {
+test('#250 (#247): a linked replacement counts against the exercise it took over, even where pattern is ambiguous', () => {
   const full = dayAt();
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Incline Push-Up Close Grip; Incline Dumbbell
   // Press fills its role now, and its own ranked replacement is Dumbbell Bench Press - same
   // horizontal_push pattern as both the bench press already logged and the incline itself, so the
-  // replacement's credit is still ambiguous between two exercises, not one.
+  // replacement's credit would be ambiguous by pattern. #247's stored swap link settles it: the incline.
   const replacement = replacementFor(full, 'incline-dumbbell-press');
   // Kept half and replacement of the incline while bench is also logged: both presses are in the session.
   let halves = log(start(full), 'barbell-bench-press', 60);
@@ -224,18 +224,17 @@ test('#250 (#247): an ambiguous replacement stands alone and owes nothing; every
   early = swap(early, 'incline-dumbbell-press', full);
   early = log(early, replacement.id);
   early = restorePendingWorkout(early, dayAt(push, { minutes: 20 }), gym, []);
-  // Both cases restore with the replacement literally last (index 6); "stands alone" means it owes
-  // nothing and never shares credit with the incline. The incline's own pending differs by case: one
-  // set was logged against it directly before the swap in "kept half", none in "swapped early".
-  for (const [label, running, inclinePending] of [['kept half', halves, 3], ['swapped early, restored twice', early, 4]] as const) {
+  // The replacement's logged set counts against the incline's slot and sits beside it, owing nothing itself.
+  // "Kept half" logged one incline set and one replacement set; "swapped early" logged one replacement set.
+  for (const [label, running, inclinePending] of [['kept half', halves, 2], ['swapped early, restored twice', early, 3]] as const) {
     const restored = restorePendingWorkout(running, full, gym, []);
     const list = ids(restored);
     assert.deepEqual(done(restored), done(running), label);
     assert.equal(new Set(list).size, list.length, `${label}: ${list.join(', ')}`);
-    assert.equal(list.indexOf(replacement.id), 6, `${label}: the replacement stands alone: ${list.join(', ')}`);
+    assert.equal(Math.abs(list.indexOf(replacement.id) - list.indexOf('incline-dumbbell-press')), 1, `${label}: the replacement sits in the incline's slot: ${list.join(', ')}`);
     assert.equal(pendingOf(restored, replacement.id), 0, label);
     assert.equal(pendingOf(restored, 'barbell-bench-press'), 4, `${label}: bench owes only its own`);
-    assert.equal(pendingOf(restored, 'incline-dumbbell-press'), inclinePending, `${label}: the incline owes its own`);
+    assert.equal(pendingOf(restored, 'incline-dumbbell-press'), inclinePending, `${label}: the incline owes its sets minus its own and its replacement's`);
   }
 });
 
@@ -326,6 +325,7 @@ test('#250: a legacy swap with no stored split still restores by pattern, once',
   const legacy: WorkoutRecord = { ...active, exercises: active.exercises.map((exercise) => {
     const copy = { ...exercise };
     delete copy.originalPlannedSets;
+    delete copy.swappedFrom;
     return copy;
   }) };
   const restored = restorePendingWorkout(legacy, original);
