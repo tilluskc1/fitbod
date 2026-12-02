@@ -1068,11 +1068,14 @@ export function InstallSheet({
 
 export function BackupSheet({
   workouts,
+  lastBackupAt,
   onBackup,
   onClose,
 }: {
   /** Completed workouts the file will hold. */
   workouts: number;
+  /** (#477) Shown next to the count, so this sheet answers "when did I last back up" on its own. */
+  lastBackupAt?: string;
   onBackup: () => Promise<{ ok: boolean; message: string | null }>;
   onClose: () => void;
 }) {
@@ -1097,6 +1100,9 @@ export function BackupSheet({
           <p className="sheet-copy">
             Saves a file with your {workouts} {workouts === 1 ? 'workout' : 'workouts'} and settings. Keep it somewhere
             safe: Files, iCloud, Drive or email. You'll need it to restore on another phone.
+          </p>
+          <p className="settings-row__note" style={{ marginTop: 6 }}>
+            {lastBackupLine(lastBackupAt)}
           </p>
           {error && <p className="error-text" role="alert">{error}</p>}
           <div className="sheet-actions">
