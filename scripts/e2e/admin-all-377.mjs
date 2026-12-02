@@ -150,8 +150,12 @@ try {
       check((await tagOf(name)) === tag, `${where}: ${name} tag ${await tagOf(name)}, expected ${tag}`);
     }
     check(!listed.includes('Belt squat'), `${where}: equipment listed as an exercise`);
+    // #472: most built-ins are now promoted, text-only entries with no photo (exercisePhoto -> null),
+    // so "nearly every built-in has a photo" no longer holds. Compare against rows that actually carry
+    // one in the pure data instead of the id-prefix heuristic BUILT_INS now overcounts.
+    const WITH_PHOTO = ROWS.filter((row) => row.photo).length;
     const thumbs = await page.locator('.adm-all__row img').count();
-    check(thumbs >= BUILT_INS - 2, `${where}: only ${thumbs} rows have a photo`);
+    check(thumbs >= WITH_PHOTO - 2, `${where}: only ${thumbs} rows have a photo, expected close to ${WITH_PHOTO}`);
     check(await fitsWidth(page), `${where}: list scrolls sideways`);
     await shot(page, 'list', where);
 

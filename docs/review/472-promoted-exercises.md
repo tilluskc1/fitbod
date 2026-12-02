@@ -95,7 +95,15 @@ fingerprints/snapshots again — same mechanism as the first rebaseline, just on
   src/lib/supersets.ts src/lib/adapt.ts` is empty) and confirmed passing on `main` directly — #472 only
   exposes it because the wider pool now gives this e2e script's fixed profile (Intermediate, Build
   Muscle, 3 days/week, gym) a superset-paired Push day, which it didn't have before. Filed as **#483**
-  rather than fixed here, per "new scope found mid-task gets its own issue."
+  rather than fixed here, per "new scope found mid-task gets its own issue." Same signature and same
+  root cause (confirmed by matching code path: log sets, reload, `JSON.stringify` compare) also hits
+  `scripts/e2e/old-workout-406.mjs`'s "sets" case at all three of its viewports (390×844, 360×780,
+  390×650) — one root cause, two e2e scripts, both linked to #483, not two separate bugs. Also fixed
+  inline, in scope: `scripts/e2e/admin-all-377.mjs` asserted "almost every built-in has a photo"
+  (`thumbs >= BUILT_INS - 2`, where `BUILT_INS` is every non-`add-` id) — true when `BUILT_INS` meant
+  the original 62, false now that it means all 226 (164 of which are deliberately text-only). Changed
+  the comparison to the rows that actually carry a photo in the pure data (`ROWS.filter(row =>
+  row.photo)`), which is the check this script actually meant to make; re-ran and confirmed green.
 
 ## Safety/tag pass (not yet a real Coach review — see note)
 
