@@ -613,13 +613,16 @@ export function restorePendingWorkout(
   const inSession = new Set(session.exercises.map((exercise) => exercise.exerciseId));
   // Which prescribed exercise a logged entry counts against (#250), by identity, never by position:
   // 1. the same exercise, every setup segment of it (#188);
-  // 2. an exercise the day does not prescribe (a replacement) only when its pattern leaves one choice:
+  // 2. a replacement with a stored swap link (#247): the exercise it took over, or none when the day
+  //    no longer prescribes that one;
+  // 3. an unlinked (older) replacement only when its pattern leaves one choice:
   //    the day's only exercise of that pattern, or the only one with no entry in the session (the one
   //    swapped away). Replacements of one pattern share that choice.
-  // 3. anything else is ambiguous and stays its own entry, owing nothing (#247 owns swap identity).
+  // 4. anything else is ambiguous and stays its own entry, owing nothing.
   const slotOf = (entry: WorkoutExercise): number => {
     const own = prescription.findIndex((prescribed) => prescribed.exerciseId === entry.exerciseId);
     if (own >= 0) return own;
+    if (entry.swappedFrom) return prescription.findIndex((prescribed) => prescribed.exerciseId === entry.swappedFrom?.exerciseId);
     const same = prescription.flatMap((prescribed, slot) => pattern(prescribed.exerciseId) === pattern(entry.exerciseId) ? [slot] : []);
     const missing = same.filter((slot) => !inSession.has(prescription[slot].exerciseId));
     return same.length === 1 ? same[0] : missing.length === 1 ? missing[0] : -1;

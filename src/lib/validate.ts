@@ -13,6 +13,7 @@ import type {
   PerformedSet,
   PlanDay,
   PlannedSet,
+  SwapLink,
   Profile,
   SupportEquipment,
   WorkoutExercise,
@@ -249,6 +250,14 @@ function validatePerformedSet(value: unknown, path: string): PerformedSet {
   };
 }
 
+function validateSwapLink(value: unknown, path: string): SwapLink {
+  const raw = record(value, path);
+  return {
+    exerciseId: nonEmptyString(raw.exerciseId, `${path}.exerciseId`),
+    owedSets: integer(raw.owedSets, `${path}.owedSets`, 1, MAX_SETS),
+  };
+}
+
 function validateExercise(value: unknown, path: string): WorkoutExercise {
   const raw = record(value, path);
   const plannedRaw = array(raw.planned, `${path}.planned`, MAX_SETS);
@@ -265,6 +274,8 @@ function validateExercise(value: unknown, path: string): WorkoutExercise {
       raw.originalPlannedSets === undefined
         ? undefined
         : integer(raw.originalPlannedSets, `${path}.originalPlannedSets`, 1, MAX_SETS),
+    // Optional (#247): absent on every entry that is not a linked swap replacement, and on older records.
+    ...(raw.swappedFrom === undefined ? {} : { swappedFrom: validateSwapLink(raw.swappedFrom, `${path}.swappedFrom`) }),
     // Optional. Records and backups written before skipping existed stay valid,
     // and no migration is implied by its absence.
     skipped: raw.skipped === undefined ? undefined : boolean(raw.skipped, `${path}.skipped`),

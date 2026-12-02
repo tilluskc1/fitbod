@@ -214,7 +214,8 @@ test('a swap for the lead takes over the lead range, in place or after logged se
   assert.deepEqual(split.exercises.map((exercise) => exercise.exerciseId), ['barbell-bench-press', target.id, 'overhead-press']);
   assert.deepEqual(leadSlotIds(split.exercises), ['barbell-bench-press', target.id]);
 
-  // Its sets logged at 7 reps: the recap holds it inside the lead's 4–6, not 6–10.
+  // Its owed sets logged at 7 reps: it finished the slot (#247), so it steps up and its reps restart
+  // at the lead's 4 (of 4–6), not 6 (of 6–10).
   const done = {
     ...split,
     exercises: split.exercises.map((exercise) =>
@@ -224,7 +225,8 @@ test('a swap for the lead takes over the lead range, in place or after logged se
     ),
   };
   const line = progressionLines(done, profile, [done], 'kg').find((item) => item.exerciseId === target.id);
-  assert.match(line?.next ?? '', /^6 reps @ 26 kg/);
+  assert.match(line?.next ?? '', /^4 reps @ /);
+  assert.doesNotMatch(line?.reason ?? '', /cut short/);
 });
 
 test('when today\'s setup drops the lead, the next compound takes its five sets', () => {
