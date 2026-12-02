@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { exercisePhoto } from '../../lib/media';
+import PhotoFallback from './PhotoFallback';
 
 interface Props {
   exerciseId: string;
@@ -26,9 +27,7 @@ export default function Photo({ exerciseId, name, className = '', eager = false 
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="photo-fallback" aria-hidden="true">
-          ◎
-        </span>
+        <PhotoFallback />
       )}
     </span>
   );
