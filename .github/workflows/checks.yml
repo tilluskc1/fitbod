@@ -4,7 +4,8 @@ name: checks
 # four parallel `e2e` groups (phone screenshots included). The groups come from scripts/e2e/groups.mjs,
 # which reads package.json's "e2e" script, so a new e2e script needs no edit here.
 # Playwright is not a repo dependency (issue #317, option A): the e2e scripts load a global
-# install, so CI installs a pinned copy globally. Bump PLAYWRIGHT_VERSION here, nowhere else.
+# install, so CI installs a pinned copy globally. Bump PLAYWRIGHT_VERSION and the e2e container
+# image tag (mcr.microsoft.com/playwright:v<version>-noble) together.
 
 on:
   pull_request:
@@ -51,6 +52,13 @@ jobs:
     name: e2e (group ${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # #385: the browsers and their system libraries come from the official Playwright image, so the job
+    # runs no apt at all. (On the bare runner, `playwright install-deps webkit` pulled about 200
+    # gstreamer/ffmpeg packages and stalled on slow mirrors, which killed groups 0-3 at random.)
+    # Keep the image tag equal to PLAYWRIGHT_VERSION; the env context is not allowed here.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -68,40 +76,6 @@ jobs:
 
       - name: Install Playwright (global, pinned)
         run: npm install --global "playwright@${PLAYWRIGHT_VERSION}"
-
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          # Name every cached browser in the key (#435): on a cache hit the next step only runs
-          # install-deps, which skips the browser download, so a key that still matched an
-          # old chromium-only cache would leave webkit's binary missing.
-          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-chromium-webkit
-
-      - name: Install Chromium and WebKit
-        # #385: on main f3ee321 and f41b0b5 one apt mirror stalled to a few files a minute and this step
-        # ate the whole 15 min job timeout. Fail an attempt after 150 s (downloaded .debs stay cached, so
-        # a retry resumes) and give apt its own short network timeouts. Normal run: about 40 s.
-        timeout-minutes: 10
-        run: |
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' \
-            | sudo tee /etc/apt/apt.conf.d/99-ci-network >/dev/null
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            cmd="playwright install-deps chromium webkit"
-          else
-            cmd="playwright install --with-deps chromium webkit"
-          fi
-          for attempt in 1 2 3; do
-            if timeout 150 $cmd; then exit 0; fi
-            echo "::warning::browser install attempt ${attempt} failed or stalled"
-            # timeout kills playwright, but its apt-get child lives on and holds the dpkg lock.
-            sudo pkill -x apt-get || true
-            sudo pkill -x apt || true
-            sleep 3
-            sudo dpkg --configure -a || true
-          done
-          exit 1
 
       - name: Build
         run: npm run build
