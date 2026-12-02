@@ -6,14 +6,18 @@ import { canPerform, capabilitiesFor } from '../lib/capabilities';
 import { catalogRowMeta } from '../lib/liveProgression';
 import { describedChip, feasibilityChip, plainFocus, usualLine } from '../lib/planPage';
 import { idleState, sessionProgress } from '../lib/session';
-import type { MuscleGroup, Profile, Unit, WorkoutRecord } from '../types';
+import { sessionPairs } from '../lib/supersets';
+import { dayKey } from '../lib/plan';
+import type { MuscleGroup, Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
 import Demo from '../components/ui/Demo';
 import TodayOnlyBar from '../components/ui/TodayOnlyBar';
+import WeekStrip, { DAY_TYPE_WORD } from '../components/WeekStrip';
 import type { DayStatus } from '../lib/todayTalk';
 import type { TodayOnly } from '../lib/todayOnly';
 import type { UpcomingDay } from '../lib/switchDay';
 import { ChevronIcon, CloseIcon } from '../components/ui/Icons';
 import { LIBRARY_ROWS } from '../data/libraryFiles';
+import './supersets.css';
 
 interface Props {
   profile: Profile;
@@ -50,6 +54,14 @@ interface Props {
   /** (#297) Why days differ in exercises: shown until tapped away, for this app session only. */
   explainer?: boolean;
   onDismissExplainer?: () => void;
+  /**
+   * (#476) The composed week rotation the split screen built (or a fresh one no one has edited
+   * yet). Absent on an older state before the split screen ever ran: the week strip, "why today"
+   * line, up-next card and the superset card below all stay hidden rather than guess a week.
+   */
+  week?: WeekPlan | null;
+  /** (#476) "Change my rotation": opens the split screen. */
+  onOpenSplit?: () => void;
 }
 
 const stats = (day: { exercises: number; sets: number; minutes: number; approx: boolean }) =>
@@ -82,10 +94,26 @@ export default function PlanScreen({
   skipped,
   explainer,
   onDismissExplainer,
+  week,
+  onOpenSplit,
 }: Props) {
   const [tab, setTab] = useState<'week' | 'equipment'>('week');
   const dayIds = program.exercises.map((exercise) => exercise.exerciseId);
   const daySets = Object.fromEntries(program.exercises.map((exercise) => [exercise.exerciseId, exercise.sets]));
+
+  // (#476) Today and tomorrow's entries in the composed week, read by date, never by array position
+  // (a stale week from a different Monday just finds nothing and the three cards below stay hidden).
+  const clock = now ?? new Date();
+  const todayKey = dayKey(clock);
+  const weekTodayIndex = week ? week.days.findIndex((day) => day.date === todayKey) : -1;
+  const weekToday = weekTodayIndex >= 0 ? week!.days[weekTodayIndex] : null;
+  const weekNext = weekTodayIndex >= 0 && weekTodayIndex + 1 < week!.days.length ? week!.days[weekTodayIndex + 1] : null;
+
+  // (#476) Today's real supersets, reusing the generator's own pairing (lesson: reuse, don't rebuild);
+  // this is independent of the week's own `supersets` guess, which only predicts a short day in advance.
+  const todayPairs = sessionPairs(dayIds.map((exerciseId) => ({ exerciseId })), profile, program.minutes)
+    .map(([a, b]) => [program.exercises[a]?.name, program.exercises[b]?.name] as const)
+    .filter(([a, b]) => a && b);
 
   const available = useMemo(() => {
     const caps = capabilitiesFor(profile);
@@ -177,6 +205,35 @@ export default function PlanScreen({
               <p className="data-note plan-loop">Then the plan starts again from {program.name}. Days move only when you finish or skip one.</p>
             )}
           </div>
+          {/*
+           * (#476) The week strip and "why today" line sit below Today/Next/Then rather than above
+           * them: the three rows must stay fully clear of the Start button at 390x844 and 360x780
+           * (plan-page.mjs's shape check), and putting the strip first would push "Then" under the
+           * fold on exactly those sizes.
+           */}
+          {week && <WeekStrip week={week} now={clock} mode="compact" />}
+          {weekToday && (
+            <p className="data-note plan-why-today">
+              {DAY_TYPE_WORD[weekToday.type]} today{weekToday.changedByYou ? ' — you changed it' : ''}.
+            </p>
+          )}
+          {todayPairs.length > 0 && (
+            <div className="ss-band" role="note" aria-label="Today's supersets">
+              <span className="ss-band__tag">SS</span>
+              <span>{todayPairs.map(([a, b]) => `${a} + ${b}`).join(' · ')}. Rest 90s after both.</span>
+            </div>
+          )}
+          {weekNext && (
+            <div className="card">
+              <span className="kicker">Up next</span>
+              <p>Tomorrow · {DAY_TYPE_WORD[weekNext.type]}{weekNext.supersets ? ' · supersets' : ''}</p>
+            </div>
+          )}
+          {onOpenSplit && (
+            <button type="button" className="text-link plan-open-split" onClick={onOpenSplit}>
+              Change my rotation
+            </button>
+          )}
         </>
       ) : (
         <>
