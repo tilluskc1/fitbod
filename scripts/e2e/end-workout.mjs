@@ -362,6 +362,9 @@ try {
     const localId = (await stored(page)).current.id;
     await page.getByRole('button', { name: 'Open profile and settings' }).click();
     await page.locator('.settings-row input[type=file]').setInputFiles(backup);
+    // (#477) A parsed file stages a confirm card over Settings; nothing merges until it is tapped,
+    // then Settings itself reappears (unchanged) and still needs its own Close.
+    await page.getByRole('button', { name: 'Confirm restore' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     const restored = page.getByText(/^Restored \d+ workouts?/).first();
     await restored.waitFor({ timeout: 5000 }).catch(() => {});

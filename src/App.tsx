@@ -365,6 +365,9 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   // A stored profile means onboarding already happened: a reload must never
   // drop a resumed or just-finished session behind the splash again.
   const [showSplash, setShowSplash] = useState(() => opensOnSplash(initial.state));
+  // (#477) A restore file that parsed cleanly, held here until the lifter confirms; cancel discards it
+  // untouched. `fromSplash` tells confirmRestore whether to drop the splash once a profile lands.
+  const [pendingRestore, setPendingRestore] = useState<{ filename: string; state: AppState; fromSplash: boolean } | null>(null);
   const [recovery, setRecovery] = useState<{ message: string; raw: string } | null>(
     initial.status === 'corrupt'
       ? { message: initial.error ?? 'Saved data could not be read.', raw: initial.raw ?? '' }
@@ -1796,21 +1799,31 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     return result;
   };
 
-  const restoreFile = async (file: File | undefined) => {
-    if (!file) return false;
+  /** (#477) Parses the chosen file and stages it; nothing merges until confirmRestore. */
+  const chooseRestoreFile = async (file: File | undefined, fromSplash: boolean) => {
+    if (!file) return;
     let text: string;
     try {
       text = await file.text();
     } catch {
       setNotice(problem('The file could not be read. Nothing changed.'));
-      return false;
+      return;
     }
     const parsed = parseState(text);
     if (!parsed.ok) {
       setNotice(problem(`Restore rejected: ${parsed.error}`));
-      return false;
+      return;
     }
-    const merged = mergeImport(state, parsed.state);
+    setPendingRestore({ filename: file.name, state: parsed.state, fromSplash });
+  };
+
+  /** (#477) Cancel discards the staged file; current state is untouched. */
+  const cancelRestore = () => setPendingRestore(null);
+
+  /** (#477) The merge restore always ran, now only once the lifter taps Confirm restore. */
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
+    const merged = mergeImport(state, pendingRestore.state);
     setState({ ...merged.state, todayOverride: state.todayOverride ?? null });
     setNotice(done(
       `Restored ${merged.summary.newWorkouts} workout${merged.summary.newWorkouts === 1 ? '' : 's'}; ${merged.summary.duplicateWorkouts} already present.` +
@@ -1829,7 +1842,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             } the backup lacked.`
           : ''),
     ));
-    return Boolean(merged.state.profile);
+    if (pendingRestore.fromSplash && merged.state.profile) setShowSplash(false);
+    setPendingRestore(null);
   };
 
   const swapExercise = (exerciseIndex: number, nextExerciseId: string) => {
@@ -1972,8 +1986,20 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         <SplashScreen
           onStart={() => setShowSplash(false)}
           installed={typeof window !== 'undefined' && currentDevice().standalone}
-          onRestore={(file) => void restoreFile(file).then((restored) => { if (restored) setShowSplash(false); })}
+          onRestore={(file) => void chooseRestoreFile(file, true)}
         />
+        {pendingRestore && (
+          <ConfirmSheet
+            title={`Restore "${pendingRestore.filename}"?`}
+            confirmLabel="Confirm restore"
+            cancelLabel="Cancel"
+            onConfirm={confirmRestore}
+            onCancel={cancelRestore}
+          >
+            This replaces your current profile and plan with the backup's, and merges its workout history
+            into yours. Nothing happens until you confirm.
+          </ConfirmSheet>
+        )}
       </PhoneFrame>
     );
   }
@@ -2386,13 +2412,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         </ConfirmSheet>
       )}
 
-      {sheet.kind === 'settings' && state.profile && (
+      {/* (#477) Hidden while a restore is staged: the confirm card below replaces it so only one
+          Sheet is ever mounted at once (two open Sheets fight over which siblings are inert). */}
+      {sheet.kind === 'settings' && state.profile && !pendingRestore && (
         <SettingsSheet
           profile={state.profile}
           onChange={patchProfile}
           onExport={exportData}
           onBackup={backupNow}
-          onRestore={restoreFile}
+          onRestore={(file) => void chooseRestoreFile(file, false)}
           onStartOver={() => setSheet({ kind: 'startOver' })}
           onInstall={() => setSheet({ kind: 'install', from: 'settings' })}
           onFeedback={() => openFeedback('settings')}
@@ -2457,7 +2485,27 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       )}
 
       {sheet.kind === 'backup' && (
-        <BackupSheet workouts={backupCount(state.history)} onBackup={backupNow} onClose={closeSheet} />
+        <BackupSheet
+          workouts={backupCount(state.history)}
+          lastBackupAt={state.lastBackupAt}
+          onBackup={backupNow}
+          onClose={closeSheet}
+        />
+      )}
+
+      {/* (#477) Staged by chooseRestoreFile from either Settings or the splash restore link; nothing
+          merges until Confirm restore. Independent of sheet.kind so it can sit over Settings too. */}
+      {pendingRestore && (
+        <ConfirmSheet
+          title={`Restore "${pendingRestore.filename}"?`}
+          confirmLabel="Confirm restore"
+          cancelLabel="Cancel"
+          onConfirm={confirmRestore}
+          onCancel={cancelRestore}
+        >
+          This replaces your current profile and plan with the backup's, and merges its workout history
+          into yours. Nothing happens until you confirm.
+        </ConfirmSheet>
       )}
 
       {sheet.kind === 'startOver' && (

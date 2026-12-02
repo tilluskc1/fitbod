@@ -399,6 +399,20 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    Check: a comment that names specific fields or behavior gets a one-line `grep`/`git log` check on the
    named file before the issue's remaining scope is trimmed on the strength of that comment alone.
 
+51. **Two `Sheet`s open at once fight over `inert`, and a `getByRole('dialog', ...).click()` just hangs.**
+   #477 added a restore-confirm `ConfirmSheet` that could be mounted alongside an already-open `SettingsSheet`
+   (both are `Sheet`s). `Sheet`'s own effect marks every DOM sibling outside itself `inert` while open; with
+   two `Sheet`s as siblings, each one's effect fights the other's, and whichever loses stays `inert`
+   forever — a button inside it resolves in the accessibility tree but Playwright's click retries "element
+   is inert" until the 30s timeout, with no assertion failure to point at the cause. `end-workout.mjs` and
+   `usage-events.mjs` (restoring a backup from Settings) both hit this. Rule: this codebase renders exactly
+   one `Sheet` at a time — a new one `setSheet`s over the old one (e.g. `startOver` replacing `settings`)
+   rather than stacking; an independent piece of state (like `pendingRestore`) that can show a `Sheet` while
+   another `Sheet`'s `sheet.kind` condition is still true must add `!thatState &&` to the older one's render
+   guard. Check: grep the diff for every new `<Sheet`/`<ConfirmSheet` render condition and confirm no other
+   `Sheet`-rendering condition can be true at the same time; if two must coexist logically, one guards the
+   other out rather than both mounting.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.
