@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { buildPlan } from '../src/lib/generator.ts';
-import { planSlots, slotProgram, slotProgramAt } from '../src/lib/sequence.ts';
+import { planSlots, slotProgram, slotProgramAt, todayProgram } from '../src/lib/sequence.ts';
 import { adaptWorkout, swapCandidateFor, todayGlance, workMinutes, type AdaptedWorkout, type EquipmentChoice } from '../src/lib/adapt.ts';
 import { defaultConstraints } from '../src/lib/constraints.ts';
 import { liveAdapted, liveExercises } from '../src/lib/liveProgression.ts';
@@ -126,13 +126,12 @@ test('no override and no session: Plan numbers are the saved day, as before', as
 });
 
 test('a today-only setup: Plan keeps the saved "usual" header, not a second setup word (#297)', async () => {
-  // Upper A, not Upper B here: KNOWN RED (#487). #472's pool-order shift flipped Upper A's seeded-shuffle
-  // tie-break to an all-Cable accessory pick, and adaptWorkout never substitutes, only drops - so a
-  // hotel/travel override zeroes the whole day. Pre-existing gap (adaptWorkout drops for every day;
-  // #472 only surfaced it here), same shape as #478/#479. Permanent until #487 lands.
-  // Upper B still partially adapts, which is what this header-text assertion needs.
-  const { slot, program } = dayNamed(gym, 'Upper B');
-  const adapted = adaptWorkout(program, { ...defaultConstraints(gym), equipment: 'hotel' }, [], gym.goal);
+  // Upper A, built the app's way (#487): a today-only setup rebuilds the day from that setup's kit
+  // (todayProgram, #188), so a travel gym gets dumbbell work instead of the saved day's dropped picks.
+  const { slot } = dayNamed(gym, 'Upper A');
+  const program = todayProgram(gym, slot, [], { equipment: 'hotel' });
+  const adapted = adaptWorkout(program, { ...defaultConstraints(gym), equipment: 'hotel' }, [], gym.goal, gym);
+  assert.ok(adapted.totalSets > 0, 'a travel-gym Upper A has work');
   const seen = await surfaces({ who: gym, program, focus: slot.focus, adapted, current: null, overridden: true, equipment: 'hotel' });
   // The gear that differs for today is named in the #298 bar, not the Plan header (#297).
   assert.match(seen.plan, /Your usual: Gym · 60 min · 4 days a week/);
