@@ -95,6 +95,11 @@ jobs:
           for attempt in 1 2 3; do
             if timeout 150 $cmd; then exit 0; fi
             echo "::warning::browser install attempt ${attempt} failed or stalled"
+            # timeout kills playwright, but its apt-get child lives on and holds the dpkg lock.
+            sudo pkill -x apt-get || true
+            sudo pkill -x apt || true
+            sleep 3
+            sudo dpkg --configure -a || true
           done
           exit 1
 
