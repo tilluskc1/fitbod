@@ -126,8 +126,10 @@ test('no override and no session: Plan numbers are the saved day, as before', as
 });
 
 test('a today-only setup: Plan keeps the saved "usual" header, not a second setup word (#297)', async () => {
-  // Upper A, not Upper B here: #472's duplicate cleanup trimmed Upper A's Dumbbell variety to zero,
-  // so a hotel/travel override now blocks it outright (a real side effect, flagged for review) -
+  // Upper A, not Upper B here: KNOWN RED (#487). #472's pool-order shift flipped Upper A's seeded-shuffle
+  // tie-break to an all-Cable accessory pick, and adaptWorkout never substitutes, only drops - so a
+  // hotel/travel override zeroes the whole day. Pre-existing gap (adaptWorkout drops for every day;
+  // #472 only surfaced it here), same shape as #478/#479. Permanent until #487 lands.
   // Upper B still partially adapts, which is what this header-text assertion needs.
   const { slot, program } = dayNamed(gym, 'Upper B');
   const adapted = adaptWorkout(program, { ...defaultConstraints(gym), equipment: 'hotel' }, [], gym.goal);

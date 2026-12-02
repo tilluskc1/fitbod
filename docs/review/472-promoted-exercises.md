@@ -150,11 +150,13 @@ see "Flagged for a second look"):
   previously held only one (`coreCap.test.ts`) — a pre-existing gap in the one-core-exercise cap
   (which only names specific split days, never Full Body) that the pool shift surfaced.
 - The `gym` profile's **Upper A** day became fully infeasible (`totalSets: 0`) under hotel/travel
-  equipment, because the drops removed enough Dumbbell-equipment variety from that slot
-  (`planToday.test.ts`'s #297 test). Worked around by pointing that test at Upper B (unaffected, same
-  profile) instead of Upper A; the underlying product behavior — this profile's Upper A no longer
-  adapting to hotel/travel at all — was **not** fixed in product code, only documented. Flagged below
-  for product to look at separately.
+  equipment (`planToday.test.ts`'s #297 test). Investigated past the surface: the drops shifted the
+  seeded-shuffle tie-break to an all-Cable accessory pick, and `adaptWorkout` never substitutes, only
+  drops — a pre-existing gap present for every day, not just Upper A (Upper B drops 3 of 7 exercises
+  under the same override and just has enough left over not to hit zero). Filed as **#487**, same
+  shape as #478/#479 (a pool-shift exposing a pre-existing generator/adapt gap, not a #472-caused
+  regression). `planToday.test.ts` points at Upper B instead, permanently until #487 lands — not a
+  temporary stand-in.
 - A 45-minute Push day's exercise count dropped from 5 back to 4 (`sessionLength.test.ts`), reversing
   part of #472's own variety gain for that one case. Confirmed via a controlled isolation experiment
   (restore pre-fix catalog, apply only the suspect content edits, compare) to be caused by the pool
@@ -231,19 +233,13 @@ Left as-is — reclassifying would affect the generator's per-pattern cap and ne
 
 ## Flagged for a second look
 
-- #478 and #479 (above) — generator gaps, not data issues. Filed as their own issues rather than
+- #478, #479 and #487 (above) — generator gaps, not data issues. Filed as their own issues rather than
   widening #472's scope, per AGENTS.md's "new scope found mid-task gets its own issue" rule.
 - #483 — a pre-existing (confirmed on `main`) key-order artifact in the storage save/reload round-trip,
   newly exposed by the wider pool giving one e2e profile a superset pair it didn't have before. Not a
   data-correctness bug (values match); not fixed here, same "own issue" rule as above.
 - #482 — 4 Smith Machine bench variants missing the `bench` capability tag (self-check finding above,
   still pending real Coach confirmation).
-- **Upper A / hotel-travel infeasibility (new, this round)** — the `gym` profile used in
-  `planToday.test.ts` can no longer adapt its Upper A day at all under hotel/travel equipment, a side
-  effect of this round's duplicate drops thinning that slot's Dumbbell variety to zero. Worked around
-  in the test (points at Upper B instead); the product behavior itself was not changed. Worth a real
-  look — a day silently going from "Limited" to "Not enough equipment" for a plausible profile is the
-  kind of gap #472's "fuller catalog" is supposed to close, not open.
 - **Full Body A's new second core exercise** (`coreCap.test.ts`) — not a regression, but a pre-existing
   gap (the one-core-exercise cap never named Full Body) that this round's pool shift happened to
   surface. Worth a product decision on whether Full Body should also cap at one core exercise.
