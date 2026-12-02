@@ -137,6 +137,8 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // joins the push-up incompatible group); same line counts, new hashes.
   // Recomputed a seventh time for #490's Coach review fixes (two drops, 188 exercises, Side Laterals to Front
   // Raise is Shoulders only); same line counts, new hashes.
+  // Recomputed an eighth time after merging #479 (per-exercise tie order, owner-approved one-time reshuffle of
+  // every generated day, 2026-12-02) with #490's catalog; same line counts, new hashes.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -148,7 +150,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 ff9b849b8eebf550'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
-  assert.equal(fingerprint(60, 60), '720 535cabb8e41a5a38'); // recomputed for #490's 188-exercise catalog
-  assert.equal(fingerprint(60, 45), '240 225ff88768fd251e'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(45, 45), '240 d8960f700103536a'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(60, 60), '720 44335d150cca3fcc'); // recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(60, 45), '240 9e353d990036b92e'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
 });

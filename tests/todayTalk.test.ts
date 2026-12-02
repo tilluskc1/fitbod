@@ -444,13 +444,7 @@ test('#211: sweep — every muscle of an asked area is trained or named, no skip
               assert.equal(gap.cause, cause, `${at}: ${muscle}`);
               // Covering comes before a second exercise for an asked muscle: time leaves a muscle out
               // only when no asked muscle has two exercises.
-              // KNOWN RED (#478): red again after #490 re-promoted the dumbbell/barbell pullovers and
-              // Barbell Rear Delt Row. First repro: home/30min/Shoulders+Arms+Legs minus Back doubles
-              // Shoulders (Overhead Press + Barbell Rear Delt Row) while Triceps gets nothing; with that
-              // entry removed, hotel/30min/Chest+Arms+Legs doubles Chest (Incline Dumbbell Press +
-              // Bent-Arm Dumbbell Pullover) while Glutes gets nothing. The builder never enforced this
-              // invariant as a hard rule; green on main only because the held-out entries were the
-              // ones that triggered it. See #478 for the fix; this assertion stays red until it lands.
+              // Held as a hard rule by the generator's trim (#478); the catalog-free regression is below.
               if (cause === 'time') {
                 const asked = musclesOf(train);
                 const doubled = asked.filter((item) => live.exercises.filter((e) => primaryOf(e.exerciseId) === item).length > 1);
@@ -465,6 +459,39 @@ test('#211: sweep — every muscle of an asked area is trained or named, no skip
     }
   }
   assert.equal(checked, 2232);
+});
+
+test('#478: under a time cap every asked muscle is covered before a muscle takes a second exercise', () => {
+  // A chest-primary vertical pull stands in for a catalog entry that outranks the lone Triceps and Glutes moves:
+  // as the day's pull cover it used to be held beside the incline press, so the trim kept both and dropped Glutes.
+  const extra = {
+    id: 'synthetic-478-chest-pullover', name: 'Synthetic Chest Pullover', muscles: ['Chest', 'Shoulders', 'Triceps'],
+    equipment: 'Dumbbell', pattern: 'vertical_pull', secondaryPatterns: [], needs: ['dumbbell', 'bench'], instructions: 'Test only.',
+  } as unknown as (typeof EXERCISES)[number];
+  EXERCISES.push(extra);
+  try {
+    const trains: Area[][] = [['Chest', 'Arms', 'Legs'], ['Shoulders', 'Arms', 'Legs'], ['Chest', 'Arms', 'Legs', 'Core'], ['Chest', 'Shoulders', 'Arms']];
+    for (const setup of SETUPS) {
+      for (const minutes of [30, 45, 60]) {
+        for (const train of trains) {
+          for (const skip of [[], ['Back']] as Area[][]) {
+            const talk: TalkState = { equipment: setup, minutes, train, skip, sore: skip, pain: false, notices: [] };
+            const constraints = talkConstraints(talk, undefined, lower.focus);
+            const program = todayProgram(gym, lower, [], constraints);
+            const live = liveAdapted(adaptWorkout(program, constraints, [], gym.goal, gym), gym, []);
+            const preview = customDayPreview(talk, program, live, gym, lower.focus);
+            const at = `${setup} ${minutes} ${train}/${skip}: ${live.exercises.map((e) => e.exerciseId)}`;
+            const doubled = musclesOf(train).filter((m) => live.exercises.filter((e) => primaryOf(e.exerciseId) === m).length > 1);
+            for (const gap of preview.gaps.filter((item) => item.cause === 'time')) {
+              assert.deepEqual(doubled, [], `${at}: ${gap.muscle} left out for time beside a second ${doubled}`);
+            }
+          }
+        }
+      }
+    }
+  } finally {
+    EXERCISES.splice(EXERCISES.indexOf(extra), 1);
+  }
 });
 
 test('#216: an Arms day with Chest skipped at the travel gym builds curls and extensions that spare the chest', () => {

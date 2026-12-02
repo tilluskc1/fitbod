@@ -457,6 +457,8 @@ export function unskipExercise(session: WorkoutRecord, exerciseIndex: number): W
  * Both split segments carry the slot's original prescribed set count, so
  * progression judges the original requirement instead of the shrunken
  * remainder: swapping away unfinished sets must not earn a load increase.
+ * The replacement also carries `swappedFrom` (#247): it is judged on the sets
+ * the slot still owed, so logging them all finishes it.
  */
 export function swapPendingExercise(
   session: WorkoutRecord,
@@ -483,6 +485,8 @@ export function swapPendingExercise(
           exerciseId: original.exerciseId,
           name: original.name,
           originalPlannedSets: slotRequirement,
+          // (#247) A replacement split again keeps the link it was swapped in with.
+          ...(original.swappedFrom ? { swappedFrom: { ...original.swappedFrom } } : {}),
           ...(original.setup ? { setup: original.setup } : {}),
           // (#372) The note stays with the exercise it was written on; the replacement starts without one.
           ...(original.note ? { note: original.note } : {}),
@@ -499,6 +503,9 @@ export function swapPendingExercise(
     exerciseId: candidate.exerciseId,
     name: candidate.name,
     originalPlannedSets: slotRequirement,
+    // (#247) The explicit link: which entry this took over, and the sets the slot still owed.
+    // A replacement swapped again links to the exercise its own link names, so the link always names the slot's.
+    swappedFrom: { exerciseId: original.swappedFrom?.exerciseId ?? original.exerciseId, owedSets: pending.length },
     // A swap runs on the same setup as the sets it replaces (#188).
     ...(original.setup ? { setup: original.setup } : {}),
     planned: plannedSets,

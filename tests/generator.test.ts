@@ -59,14 +59,15 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
   // Push-Up Wide and Body Tricep Press (docs/review/490-content-safety-pass.md), so a Kettlebell-only
   // Push day is a full "ok" session of 5 exercises at both the default length and 60 min. Review
   // round 1 made Push-Up Wide incompatible with Push-Up (same group as Diamond Push-Up), so the
-  // wide-hand slot is Incline Push-Up Wide instead.
+  // wide-hand slot is Incline Push-Up Wide instead. #479 (owner-approved one-time reshuffle, 2026-12-02): the
+  // per-exercise tie order leads with Kettlebell Press instead of One-Arm Kettlebell Push Press.
   assert.equal(push.feasibility.status, 'ok');
   assert.deepEqual(push.exercises.map((exercise) => exercise.exerciseId), [
-    'one-arm-kettlebell-push-press',
+    'kettlebell-press',
     'push-up',
     'incline-push-up-wide',
-    'kettlebell-overhead-triceps-extension',
     'body-tricep-press',
+    'kettlebell-overhead-triceps-extension',
   ]);
   const long = generateWorkout({ ...profile, sessionMinutes: 60 }, plan[0], 0);
   assert.equal(long.feasibility.status, 'ok');
@@ -76,11 +77,12 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
   // instead of claiming "biceps curls" from the row, and offers gear that adds a curl. #472/#481 held
   // out the #472 entries that used to lead this slot (Alternating Renegade Row, Alternating
   // Kettlebell Row, Two-Arm Kettlebell Row) pending that same safety pass; #490 restored them, and
-  // Two-Arm Kettlebell Row now leads - like every kettlebell row here, it has a biceps-primary
+  // Two-Arm Kettlebell Row led - like every kettlebell row here, it has a biceps-primary
   // pattern nowhere but `elbow_flexion` as a secondary, which coverage does not count, so the gap is
-  // unchanged.
+  // unchanged. #479 (owner-approved one-time reshuffle, 2026-12-02): the per-exercise tie order puts
+  // Kettlebell Row first now; the gap is the same.
   assert.equal(pull.feasibility.status, 'limited');
-  assert.equal(pull.exercises[0].exerciseId, 'two-arm-kettlebell-row');
+  assert.equal(pull.exercises[0].exerciseId, 'kettlebell-row');
   assert.match(pull.feasibility.reason, / No biceps exercise is possible with these constraints\./);
   assert.doesNotMatch(pull.feasibility.reason, /covering/);
   assert.ok(pull.feasibility.alternatives.some((alternative) => alternative.support === 'Pull-up bar'),

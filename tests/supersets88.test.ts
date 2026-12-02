@@ -53,13 +53,14 @@ test('Intermediate, 30 min Upper: at least one accessory pair, the lead stays st
   // The gym Pull day pairs an accessory shoulder move with a curl, an antagonist-region pair sharing
   // no muscle. #490 restores Alternating Renegade Row (held out by #472, cleared of its review
   // finding), so it now correctly fills this day's third pulling slot ahead of Face Pull; the
-  // remaining accessory slots pair Rear-Delt Fly with Cable Curl.
+  // remaining accessory slots pair Rear-Delt Fly with Close-Grip EZ Bar Curl (#490 restores that curl too;
+  // #479's per-exercise tie order, an owner-approved one-time reshuffle, 2026-12-02, picks it over Cable Curl).
   const gym = profileOf({ daysPerWeek: 3 });
   const pull = planSlots(buildPlan(gym)).find((slot) => slot.name === 'Pull')!;
   const ids = todayProgram(gym, pull, []).exercises.map((exercise) => exercise.exerciseId);
   assert.ok(ids.includes('alternating-renegade-row'), ids.join());
   const pairs = sessionPairs(ids.map((exerciseId) => ({ exerciseId })), gym, 30).map(([a, b]) => [ids[a], ids[b]].join('+'));
-  assert.ok(pairs.includes('rear-delt-fly+cable-curl'), pairs.join());
+  assert.ok(pairs.includes('rear-delt-fly+close-grip-ez-bar-curl'), pairs.join());
 });
 
 test('who pairs: Intermediate and Advanced at 45 min or less with the switch not Off; never Beginner, over 45, or an unknown length', () => {
@@ -445,4 +446,19 @@ test('review 3: a running session shortened for today never runs over the length
   }
   assert.deepEqual(over, []);
   assert.ok(checked > 400, `${checked}`);
+});
+
+test('a paired open workout keeps its exact key order through save and reload (#483)', () => {
+  const profile = profileOf({ experience: 'Advanced', sessionMinutes: 45 });
+  let checked = 0;
+  for (const slot of planSlots(buildPlan(profile))) {
+    const start = adaptWorkout(todayProgram(profile, slot, [], { minutes: 45 }), { ...defaultConstraints(profile), minutes: 45 }, [], profile.goal, profile);
+    const session = run(createSession({ id: 's', name: start.name, dayIndex: 0, now: '2026-11-12T10:00:00.000Z', durationMin: 45,
+      exercises: startPairs(liveExercises(start, profile, []), profile, 45) }), 2).session;
+    if (!session.exercises.some((entry) => entry.pair !== undefined)) continue;
+    const state = { profile, plan: buildPlan(profile), history: [], current: session };
+    assert.equal(JSON.stringify(valid(state).current), JSON.stringify(state.current), slot.name);
+    checked += 1;
+  }
+  assert.ok(checked > 0);
 });

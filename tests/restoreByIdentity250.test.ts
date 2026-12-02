@@ -206,13 +206,13 @@ test('#250: a replacement swapped in before a set counts against the one same-pa
   assert.ok(cases >= 3, `${cases} cases across profiles`);
 });
 
-test('#250 (#247): an ambiguous replacement stands alone and owes nothing; every exercise owes only its own', () => {
+test('#250 (#247): a linked replacement counts against the exercise it took over, even where pattern is ambiguous', () => {
   const full = dayAt();
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Incline Push-Up Close Grip; Incline Dumbbell
   // Press fills its role now, and its own ranked replacement is Dumbbell Bench Press - same
   // horizontal_push pattern as both the bench press already logged and the incline itself, so the
-  // replacement's credit is still ambiguous between two exercises, not one.
+  // replacement's credit would be ambiguous by pattern. #247's stored swap link settles it: the press it took over.
   const replacement = replacementFor(full, 'smith-machine-close-grip-bench-press');
   // Kept half and replacement of the incline while bench is also logged: both presses are in the session.
   let halves = log(start(full), 'barbell-bench-press', 60);
@@ -224,21 +224,17 @@ test('#250 (#247): an ambiguous replacement stands alone and owes nothing; every
   early = swap(early, 'smith-machine-close-grip-bench-press', full);
   early = log(early, replacement.id);
   early = restorePendingWorkout(early, dayAt(push, { minutes: 20 }), gym, []);
-  // "Kept half" restores with the replacement literally last (index 6); "swapped early" keeps it in the
-  // press's own slot (index 4, the press reinserted right after it). Either way the replacement owes
-  // nothing. Both presses owe their 3 sets minus 1: in "kept half" a set was logged against the press
-  // before the swap; in "swapped early" the 20-minute shorten drops the press from the day, so the
-  // restore credits its replacement's set against it (the same credit as the "owes its sets minus its
-  // replacement's 1" check above).
-  for (const [label, running, inclinePending, replacementAt] of [['kept half', halves, 2, 6], ['swapped early, restored twice', early, 2, 4]] as const) {
+  // The replacement's logged set counts against the press's slot and sits beside it, owing nothing itself.
+  // "Kept half" logged one press set and one replacement set; "swapped early" logged one replacement set.
+  for (const [label, running, inclinePending] of [['kept half', halves, 1], ['swapped early, restored twice', early, 2]] as const) {
     const restored = restorePendingWorkout(running, full, gym, []);
     const list = ids(restored);
     assert.deepEqual(done(restored), done(running), label);
     assert.equal(new Set(list).size, list.length, `${label}: ${list.join(', ')}`);
-    assert.equal(list.indexOf(replacement.id), replacementAt, `${label}: the replacement stands alone: ${list.join(', ')}`);
+    assert.equal(Math.abs(list.indexOf(replacement.id) - list.indexOf('smith-machine-close-grip-bench-press')), 1, `${label}: the replacement sits in the press's slot: ${list.join(', ')}`);
     assert.equal(pendingOf(restored, replacement.id), 0, label);
     assert.equal(pendingOf(restored, 'barbell-bench-press'), 4, `${label}: bench owes only its own`);
-    assert.equal(pendingOf(restored, 'smith-machine-close-grip-bench-press'), inclinePending, `${label}: the incline owes its own`);
+    assert.equal(pendingOf(restored, 'smith-machine-close-grip-bench-press'), inclinePending, `${label}: the press owes its sets minus its own and its replacement's`);
   }
 });
 
@@ -326,6 +322,7 @@ test('#250: a legacy swap with no stored split still restores by pattern, once',
   const legacy: WorkoutRecord = { ...active, exercises: active.exercises.map((exercise) => {
     const copy = { ...exercise };
     delete copy.originalPlannedSets;
+    delete copy.swappedFrom;
     return copy;
   }) };
   const restored = restorePendingWorkout(legacy, original);
@@ -363,11 +360,10 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   // The incline is swapped before it has a set: nothing of it is kept, so nothing splits.
   running = swap(running, 'smith-machine-close-grip-bench-press', full);
   running = log(running, replacement.id);
-  assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', 'bent-arm-dumbbell-pullover', 'standing-dumbbell-upright-row',
-    replacement.id, 'tricep-dumbbell-kickback']);
-  // (#490 Coach review fixes: with Wide-Grip Decline Barbell Pullover and Decline EZ Bar Triceps
-  // Extension dropped, the day's picks are Bent-Arm Dumbbell Pullover, Standing Dumbbell Upright Row
-  // and Tricep Dumbbell Kickback; verified against the live generator.)
+  assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', 'upright-barbell-row', 'bent-arm-dumbbell-pullover',
+    replacement.id, 'triceps-pushdown']);
+  // (#490 Coach review fixes plus #479's per-exercise tie order: the day's picks are Upright Barbell Row,
+  // Bent-Arm Dumbbell Pullover and Triceps Pushdown; verified against the live generator.)
   const restored = restorePendingWorkout(running, full, gym, []);
   assert.deepEqual(done(restored), done(running));
   assert.equal(pendingOf(restored, 'overhead-press'), 3, 'overhead press owes its 4 minus its own 1');

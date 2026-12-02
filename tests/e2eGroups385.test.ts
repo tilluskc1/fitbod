@@ -4,7 +4,7 @@ import test from 'node:test';
 // @ts-expect-error plain .mjs, no types
 import { assignGroups, GROUP_COUNT, parseScripts, readScripts, WEIGHTS } from '../scripts/e2e/groups.mjs';
 
-// #385: CI runs the e2e scripts as 3 parallel jobs. package.json's "e2e" script stays the only list.
+// #385: CI runs the e2e scripts as 4 parallel jobs. package.json's "e2e" script stays the only list.
 
 test('every e2e script in package.json lands in exactly one group, and the file exists', () => {
   const names: string[] = readScripts();

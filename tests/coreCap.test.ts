@@ -72,9 +72,10 @@ test('bodyweight and a pull-up bar, 60 min: Beginner gets two pull-up-bar back m
   // (docs/review/490-content-safety-pass.md), so Beginner's two Back moves are Pull-Up and V-Bar
   // Pullup again; the core pick (Plank, not Russian Twist) moved with the catalog's size, same as
   // every other #96-adjacent case the larger pool touches (see muscleCap96.test.ts) - same cap
-  // (Beginner never gets a #96 third), same totals.
+  // (Beginner never gets a #96 third), same totals. #479 (owner-approved one-time reshuffle, 2026-12-02): the
+  // per-exercise tie order picks Hanging Leg Raise for the core slot instead of Plank; same cap, same totals.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Beginner'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Plank 3');
+  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Hanging Leg Raise 3');
   assert.equal(session.feasibility.status, 'limited', label);
   assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
 });
@@ -84,9 +85,10 @@ test('bodyweight and a pull-up bar, 60 min, Intermediate: restoring V-Bar Pullup
   // third at 60 minutes (full, Ready day); #472/#481 held it out same-night pending a real
   // content/safety pass. #490 ran that pass, found no safety issue, and restored it
   // (docs/review/490-content-safety-pass.md): with Pull-Up, V-Bar Pullup and Chin-Up all eligible
-  // again, Intermediate gets its third back, same as before #472's hold-out.
+  // again, Intermediate gets its third back, same as before #472's hold-out. #479: the core slot is Hanging
+  // Leg Raise under the per-exercise tie order, as for Beginner.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Intermediate'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Chin-Up 4, Plank 3');
+  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Chin-Up 4, Hanging Leg Raise 3');
   assert.equal(session.feasibility.status, 'ok', label);
 });
 

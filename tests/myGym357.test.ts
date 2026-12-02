@@ -19,6 +19,8 @@ import { KITS, LENGTHS, LEVELS, SPLITS, profileOf, sweep } from './myGym357Sweep
 
 /* #357: "My gym": say or tick which machines the gym has, and plan only with those. */
 
+// Rebaselined for #479 (owner-approved one-time reshuffle, Krishna 2026-12-02): every key's text from
+// live `sweep()` output on the per-exercise tie order, same 3600 keys in the same order.
 const FIXTURE = new URL('./fixtures/myGym357-main.json.gz', import.meta.url);
 const ALL_BUT = (...drop: GymItemId[]) => GYM_ITEM_IDS.filter((id) => !drop.includes(id));
 

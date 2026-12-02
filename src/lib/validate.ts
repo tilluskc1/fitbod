@@ -13,6 +13,7 @@ import type {
   PerformedSet,
   PlanDay,
   PlannedSet,
+  SwapLink,
   Profile,
   SupportEquipment,
   WorkoutExercise,
@@ -249,6 +250,14 @@ function validatePerformedSet(value: unknown, path: string): PerformedSet {
   };
 }
 
+function validateSwapLink(value: unknown, path: string): SwapLink {
+  const raw = record(value, path);
+  return {
+    exerciseId: nonEmptyString(raw.exerciseId, `${path}.exerciseId`),
+    owedSets: integer(raw.owedSets, `${path}.owedSets`, 1, MAX_SETS),
+  };
+}
+
 function validateExercise(value: unknown, path: string): WorkoutExercise {
   const raw = record(value, path);
   const plannedRaw = array(raw.planned, `${path}.planned`, MAX_SETS);
@@ -265,17 +274,20 @@ function validateExercise(value: unknown, path: string): WorkoutExercise {
       raw.originalPlannedSets === undefined
         ? undefined
         : integer(raw.originalPlannedSets, `${path}.originalPlannedSets`, 1, MAX_SETS),
+    // Optional (#247): absent on every entry that is not a linked swap replacement, and on older records.
+    ...(raw.swappedFrom === undefined ? {} : { swappedFrom: validateSwapLink(raw.swappedFrom, `${path}.swappedFrom`) }),
     // Optional. Records and backups written before skipping existed stay valid,
     // and no migration is implied by its absence.
     skipped: raw.skipped === undefined ? undefined : boolean(raw.skipped, `${path}.skipped`),
     // Optional (#188): absent on every record written before today-only setups were recorded.
     ...(raw.setup === undefined ? {} : { setup: oneOf(raw.setup, `${path}.setup`, SETUPS) }),
-    // Optional (#88): absent on every record written before supersets, which read as straight sets.
-    ...(raw.pair === undefined ? {} : { pair: integer(raw.pair, `${path}.pair`, 1, MAX_EXERCISES) }),
     // Optional (#372): a note that is not text of 1 to 120 characters is dropped; the record still loads.
     ...(readNote(raw.note) === undefined ? {} : { note: readNote(raw.note) }),
     planned: plannedRaw.map((item, i) => validatePlannedSet(item, `${path}.planned[${i}]`)),
     performed: performedRaw.map((item, i) => validatePerformedSet(item, `${path}.performed[${i}]`)),
+    // Optional (#88): absent on every record written before supersets, which read as straight sets.
+    // Last, where `withPairs` puts it in memory, so a reload keeps the stored key order (#483).
+    ...(raw.pair === undefined ? {} : { pair: integer(raw.pair, `${path}.pair`, 1, MAX_EXERCISES) }),
   };
 }
 

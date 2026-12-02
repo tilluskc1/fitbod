@@ -43,7 +43,7 @@ const legacy = createSession({ id: 'l', name: slots[0].name, dayIndex: slots[0].
   exercises: liveExercises(live, gym, []), now: START, durationMin: live.minutes });
 const override = (date: string): TodayOverride => ({ date, minutes: 45, equipment: ['Dumbbell'], support: [], appliedAt: START,
   choice: 'home', focus: constraints.focus, skip: constraints.skip });
-const HAMSTRING_ID = session.exercises.find((exercise) => exerciseById(exercise.exerciseId)?.pattern === 'knee_flexion')?.exerciseId;
+const HAMSTRING_ID = session.exercises.find((exercise) => exerciseById(exercise.exerciseId)?.muscles[0] === 'Hamstrings')?.exerciseId;
 const hamstring = session.exercises.findIndex((exercise) => exercise.exerciseId === HAMSTRING_ID);
 const swapped = swapPendingExercise(session, hamstring, { exerciseId: 'goblet-squat', name: 'Goblet Squat', weight: 20, reps: 10 });
 

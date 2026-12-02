@@ -97,7 +97,8 @@ export function exerciseInWorkout(
   let marked = 0;
   for (const segment of segments) {
     plannedTotal += segment.planned.length;
-    marked = Math.max(marked, segment.originalPlannedSets ?? 0);
+    // (#247) A linked replacement owes only what the slot still owed when it was swapped in.
+    marked = Math.max(marked, segment.swappedFrom?.owedSets ?? segment.originalPlannedSets ?? 0);
     for (const set of segment.performed) {
       if (set.done) done.push(set);
     }
