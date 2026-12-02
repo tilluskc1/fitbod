@@ -1,7 +1,7 @@
 name: checks
 
 # One required status, `checks`, that needs every job below (#385): `verify` (unit tests, lint, build) and
-# three parallel `e2e` groups (phone screenshots included). The groups come from scripts/e2e/groups.mjs,
+# four parallel `e2e` groups (phone screenshots included). The groups come from scripts/e2e/groups.mjs,
 # which reads package.json's "e2e" script, so a new e2e script needs no edit here.
 # Playwright is not a repo dependency (issue #317, option A): the e2e scripts load a global
 # install, so CI installs a pinned copy globally. Bump PLAYWRIGHT_VERSION here, nowhere else.
@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [0, 1, 2]
+        group: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -80,12 +80,23 @@ jobs:
           key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-chromium-webkit
 
       - name: Install Chromium and WebKit
+        # #385: on main f3ee321 and f41b0b5 one apt mirror stalled to a few files a minute and this step
+        # ate the whole 15 min job timeout. Fail an attempt after 150 s (downloaded .debs stay cached, so
+        # a retry resumes) and give apt its own short network timeouts. Normal run: about 40 s.
+        timeout-minutes: 10
         run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-ci-network >/dev/null
           if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            playwright install-deps chromium webkit
+            cmd="playwright install-deps chromium webkit"
           else
-            playwright install --with-deps chromium webkit
+            cmd="playwright install --with-deps chromium webkit"
           fi
+          for attempt in 1 2 3; do
+            if timeout 150 $cmd; then exit 0; fi
+            echo "::warning::browser install attempt ${attempt} failed or stalled"
+          done
+          exit 1
 
       - name: Build
         run: npm run build
@@ -102,7 +113,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           # run_attempt keeps "Re-run jobs" from colliding with the first attempt's artifact (#319);
-          # the group suffix keeps the three jobs from colliding with each other (#385).
+          # the group suffix keeps the four jobs from colliding with each other (#385).
           name: screenshots-${{ github.sha }}-${{ github.run_attempt }}-g${{ matrix.group }}
           path: ${{ runner.temp }}/shots
           if-no-files-found: warn
