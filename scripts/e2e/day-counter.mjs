@@ -86,7 +86,10 @@ async function heroMatchesPlan(page, where) {
   const plan = await page.locator('body').innerText();
   check(counterOf(hero), `${where}: hero lacks a day counter ("${hero.replace(/\n/g, ' | ')}")`);
   check(planToday && hero.includes(planToday), `${where}: hero "${hero.replace(/\n/g, ' | ')}" does not name Plan Today "${planToday}"`);
-  check(!/\bDay \d+ of \d+ this week/i.test(hero + plan) && !/UP NEXT/i.test(plan), `${where}: the counter claims "this week" or UP NEXT lingers`);
+  // #476's own "Up next" card is sentence case ("Up next" on the week's tomorrow entry), never the
+  // old shouted "UP NEXT" counter leftover (#297) this check guards against, so matching stays
+  // case-sensitive here.
+  check(!/\bDay \d+ of \d+ this week/i.test(hero + plan) && !/UP NEXT/.test(plan), `${where}: the counter claims "this week" or UP NEXT lingers`);
   await page.getByRole('button', { name: 'Today', exact: true }).click();
 }
 
@@ -107,8 +110,9 @@ try {
     await page.getByRole('button', { name: 'Plan', exact: true }).click();
     await page.waitForSelector('.plan-row--today');
     const plan = await page.locator('body').innerText();
-    // (#297) Plan reads Today / Next / Then with plain-word focus, no "DAY n OF m" counter and no "slot".
-    check(/Today[\s\S]*Next[\s\S]*Then/.test(plan) && !/UP NEXT|DAY \d+ OF/i.test(plan), `${where}: Plan still shows the old day-counter rows`);
+    // (#297) Plan reads Today / Next / Then with plain-word focus, no "DAY n OF m" counter and no
+    // shouted "UP NEXT" (case-sensitive: #476's own sentence-case "Up next" card is not this).
+    check(/Today[\s\S]*Next[\s\S]*Then/.test(plan) && !/DAY \d+ OF/i.test(plan) && !/UP NEXT/.test(plan), `${where}: Plan still shows the old day-counter rows`);
     noSlot(plan, `${where} Plan`);
     if (shots) await page.screenshot({ path: join(shots, `271-plan-${where}.png`) });
 
