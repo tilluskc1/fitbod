@@ -85,10 +85,11 @@ const chipOf = (html: string) => /<span class="t7-state t7-state--(\w+)"><span [
 /** A planned day the generator rates "Limited · x of y": what Today falls back to after midnight. */
 const shortDay = todayProgram(gym, slots[0], [], { equipment: 'bodyweight', minutes: 30 });
 
-// (#430, ruling 4a) Today shows the plan, never the open workout: a running described, planned or legacy
-// session leaves the hero on the planned day with the generator's own status. The described session's own
-// status (above) stays in the lib for its callers; Today no longer reads it.
-test('#220 (#430): a running session of any kind leaves Today on the planned day and its own status', async () => {
+// (#430, ruling 4a) first had Today show the plan, never the open workout, for any running session; #486
+// found that left the hero chip and dock disagreeing with the resume row above them, so the hero chip now
+// reads the same open-session status the row does (`rowKind`), for a described, planned or legacy session
+// alike. The described session's own status (above) stays in the lib for its other callers.
+test('#486: a running session of any kind leaves Today\'s hero on the planned day\'s name, but its own open status', async () => {
   await withServer(async (load) => {
     const { default: Today } = await load('/src/screens/TodayScreen.tsx');
     for (const current of [session, planned, legacy]) {
@@ -97,9 +98,9 @@ test('#220 (#430): a running session of any kind leaves Today on the planned day
         onPreview: noop, onAdjust: noop, onWhy: noop, onRestore: noop, onOpenSettings: noop, onOpenExercise: noop, onReviewChange: noop }));
       const hero = plain(heroOf(html));
       assert.match(hero, /Day 1 of 4/);
-      assert.doesNotMatch(hero, /in progress|Today only/i);
-      assert.equal(chipOf(html)?.[1], 'limited', 'the generator\'s tone for the planned day');
-      assert.match(chipOf(html)?.[2] ?? '', /^Limited · \d+ of \d+$/);
+      assert.doesNotMatch(hero, /Today only/i);
+      assert.equal(chipOf(html)?.[1], 'progress', 'the open session\'s own tone, agreeing with the resume row');
+      assert.match(chipOf(html)?.[2] ?? '', /^Open · \d+ of \d+$/);
     }
   });
 });
