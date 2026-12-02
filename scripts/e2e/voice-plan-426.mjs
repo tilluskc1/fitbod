@@ -294,6 +294,28 @@ async function deadRecognizer(browser, where, { standalone = false, width = 390,
   await page.close();
 }
 
+/** (#471) The amber hint and the Try again / Use the chips instead bar must never overlap, at any
+ * reviewed size — a sticky-bottom bar inside the voice sheet's short, bounded height pins over the
+ * text instead of reserving room for it once the text needs more room than the sheet gives it. */
+async function retryOverlap(browser, where) {
+  for (const [width, height] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1280, 900]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.addInitScript(installFakeRecognition, 'SpeechRecognition');
+    await onboard(page);
+    const mic = page.locator('.tt-mic');
+    await openListening(page, mic);
+    await page.evaluate(() => window.__voiceError('network')); // the longest hint text
+    await page.getByRole('heading', { name: "Didn't catch that" }).waitFor();
+    await page.waitForTimeout(300); // let the sheet's 220ms rise settle first, same as shot()
+    const warnBox = await page.locator('.tt-voice-notheard').boundingBox();
+    const barBox = await page.locator('.tt-bar').boundingBox();
+    check(warnBox.y + warnBox.height <= barBox.y + 1,
+      `${where} ${width}x${height}: the bar overlaps the hint text (hint bottom ${warnBox.y + warnBox.height}, bar top ${barBox.y})`);
+    await shot(page, `${where}-${width}x${height}-retry-overlap`);
+    await page.close();
+  }
+}
+
 async function noSupport(browser, where) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   // Real Chromium ships its own webkitSpeechRecognition; R1 needs the true no-support case, so remove both.
@@ -345,12 +367,14 @@ try {
     await deadRecognizer(chromiumBrowser, `chromium-stalled-standalone-${width}x${height}`, { standalone: true, width, height });
   }
   await noSupport(chromiumBrowser, 'chromium-no-support');
+  await retryOverlap(chromiumBrowser, 'chromium-retry-overlap');
   await layoutShots(chromiumBrowser, 'chromium');
   if (webkitBrowser) {
     await layoutShots(webkitBrowser, 'webkit');
     // The real-world failure (bugs.webkit.org #225298) is WebKit-specific, so the standalone
     // dead-recognizer case gets its own WebKit pass, not just Chromium's.
     await deadRecognizer(webkitBrowser, 'webkit-stalled-standalone', { standalone: true });
+    await retryOverlap(webkitBrowser, 'webkit-retry-overlap');
   }
 } finally {
   await chromiumBrowser.close();
@@ -362,4 +386,4 @@ if (failures.length) {
   console.error(`voice-plan-426: ${failures.length} failure(s)\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log('voice-plan-426: pass — mic entry, R2 disclosure, listening, heard-you slots, stale taps match the build, a network error surviving onend, pain bypass, silent timeout vs. real failure, a denied-permission message with the typing fallback still reachable, a focus loss stopping cleanly, a dead recognizer caught by the stall watchdog (standalone-aware message), no-support fallback, and layout at 360/390/430/tablet/desktop in Chromium and WebKit');
+console.log('voice-plan-426: pass — mic entry, R2 disclosure, listening, heard-you slots, stale taps match the build, a network error surviving onend, pain bypass, silent timeout vs. real failure, a denied-permission message with the typing fallback still reachable, a focus loss stopping cleanly, a dead recognizer caught by the stall watchdog (standalone-aware message), no-support fallback, the "didn\'t catch that" bar never overlapping the hint text at 360/390/430/tablet/desktop, and layout at 360/390/430/tablet/desktop in Chromium and WebKit');

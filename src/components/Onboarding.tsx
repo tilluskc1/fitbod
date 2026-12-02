@@ -217,7 +217,7 @@ export default function Onboarding({ onComplete }: Props) {
       )}
 
       {step === 3 && (
-        <section className="onboarding-step">
+        <section className="onboarding-step onboarding-step--equipment">
           <h1>Where do you train?</h1>
           <div className="chip-wrap" role="group" aria-label="Where do you train?">
             <button className={`chip ${place === 'gym' ? 'on' : ''}`} aria-pressed={place === 'gym'} onClick={() => choosePlace('gym')}>

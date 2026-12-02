@@ -308,6 +308,38 @@ export interface TodayOverride {
   skip?: MuscleGroup[];
 }
 
+/**
+ * (#476) The five day types the split screen's week rotation assigns. Matches the mockups'
+ * chip labels exactly; nothing in the app derives a sixth.
+ */
+export type DayType = 'Upper' | 'Lower' | 'Full' | 'Rest' | 'Abs';
+
+/**
+ * (#476) One calendar day's assignment inside a composed `WeekPlan`. `date` is a `dayKey`
+ * (`YYYY-MM-DD`), always local, never an index, so a week survives a mid-week reload or a
+ * skipped day without drifting. `supersets` is decided once, at compose time (the short-on-time
+ * rule), not re-derived every render. `changedByYou` marks a day the lifter's own description
+ * (soreness/focus) overrode after the week was first composed (lesson 33's "changed by you").
+ */
+export interface WeekDayPlan {
+  date: string;
+  type: DayType;
+  supersets?: boolean;
+  changedByYou?: boolean;
+}
+
+/**
+ * (#476) The whole composed week, stored once so every screen reads the same rotation instead
+ * of each re-deriving it (lesson 33). `weekStart` is the Monday `dayKey` the week was built for.
+ * `builtAt` records when it was composed, so a new week (a new Monday) knows to recompose rather
+ * than silently reuse a stale one.
+ */
+export interface WeekPlan {
+  weekStart: string;
+  days: WeekDayPlan[];
+  builtAt: string;
+}
+
 export interface AppState {
   profile: Profile | null;
   plan: PlanDay[];
@@ -333,6 +365,13 @@ export interface AppState {
    * a restore never sets it.
    */
   installNoteDismissals?: string[];
+  /**
+   * (#476) The composed week rotation the split screen built and the plan screen's week strip
+   * reads. Absent until the lifter opens the split screen (or `currentWeekPlan` composes one on
+   * the fly, without storing it, for a plan screen that has never seen the split screen). Never
+   * re-derived on every render once stored (lesson 33); a new Monday composes a fresh one.
+   */
+  weekPlan?: WeekPlan | null;
 }
 
 export interface SlotSkip {

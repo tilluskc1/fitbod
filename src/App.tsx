@@ -133,6 +133,8 @@ import
   Profile,
   TodayOverride,
   WorkoutFeedback,
+  WeekPlan,
+  MuscleGroup,
 } from './types';
 import
  { PhoneFrame, TabBar } from './components/ui/Chrome';
@@ -168,6 +170,8 @@ import
 import
  LibraryScreen from './screens/LibraryScreen';
 import ExercisesScreen from './screens/ExercisesScreen';
+import SplitScreen from './screens/SplitScreen';
+import { currentWeekPlan } from './lib/weekRotation';
 import { isLibraryId, libraryExerciseById, loadLibraryIndex, prefetchLibraryAtIdle } from './data/library';
 import { addLibraryExercise } from './lib/addFromLibrary';
 import AddExerciseSheet from './components/AddExerciseSheet';
@@ -208,7 +212,7 @@ import
   WhySheet,
 } from './screens/Sheets';
 
-type View = 'tabs' | 'train' | 'recap' | 'library' | 'exercises' | 'adapt';
+type View = 'tabs' | 'train' | 'recap' | 'library' | 'exercises' | 'adapt' | 'split';
 
 /**
  * (#430) A start (or a Switch) asked for while another workout is open: held until the lifter picks Save
@@ -365,6 +369,9 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   // A stored profile means onboarding already happened: a reload must never
   // drop a resumed or just-finished session behind the splash again.
   const [showSplash, setShowSplash] = useState(() => opensOnSplash(initial.state));
+  // (#477) A restore file that parsed cleanly, held here until the lifter confirms; cancel discards it
+  // untouched. `fromSplash` tells confirmRestore whether to drop the splash once a profile lands.
+  const [pendingRestore, setPendingRestore] = useState<{ filename: string; state: AppState; fromSplash: boolean } | null>(null);
   const [recovery, setRecovery] = useState<{ message: string; raw: string } | null>(
     initial.status === 'corrupt'
       ? { message: initial.error ?? 'Saved data could not be read.', raw: initial.raw ?? '' }
@@ -612,6 +619,13 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   const unit = unitOf(profile);
   const today = useMemo(() => new Date(now), [now]);
   const override = useMemo(() => activeOverride(state, today), [state, today]);
+
+  /**
+   * (#476) The week rotation Plan's week strip and the split screen both read: the stored week when
+   * it is still this week's, else a fresh compose (read-only; never persisted just by rendering it,
+   * lesson 33). The split screen is the only place that writes `state.weekPlan`.
+   */
+  const weekPlan = useMemo(() => currentWeekPlan(state.weekPlan, state.history, today), [state.weekPlan, state.history, today]);
 
   /** Today's constraints, a described day's focus and skip included (#193); see `todayConstraints`. */
   const constraints: Constraints = useMemo(() => todayConstraints(profile, override), [override, profile]);
@@ -1246,6 +1260,44 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setSheet({ kind: 'none' });
     setNotice(done(CHANGED_FOR_TODAY));
   };
+
+  /**
+   * (#476) Apply what the split screen built. The composed week always gets stored, so Plan's week
+   * strip reads the same rotation the split screen just showed (lesson 33). Today's own override
+   * changes only when the lifter actually described something today (a chip or a typed word):
+   * opening the split screen and pressing "Start with this plan" on an untouched preview changes
+   * nothing about today's workout, only the week it sits inside.
+   */
+  const applySplitPlan = (result: { week: WeekPlan; focus?: MuscleGroup[]; skip?: MuscleGroup[]; shortOnTime: boolean }) => {
+    if (!profile) return;
+    const described = Boolean(result.focus?.length) || Boolean(result.skip?.length) || result.shortOnTime;
+    const choice: EquipmentChoice = savedSetup(profile);
+    setState((currentState) => ({
+      ...currentState,
+      weekPlan: result.week,
+      ...(described ? {
+        todayOverride: {
+          date: dayKey(new Date()),
+          // Short on time asks for a day the pairing engine actually treats as short (#88): capped
+          // well under PAIRING_MAX_MINUTES, not just under today's usual length.
+          minutes: result.shortOnTime ? Math.min(profile.sessionMinutes ?? 35, 30) : (profile.sessionMinutes ?? 35),
+          equipment: choice === 'home' || choice === 'hotel' ? ['Dumbbell'] : [],
+          support: [],
+          appliedAt: new Date().toISOString(),
+          choice,
+          ...(result.focus ? { focus: result.focus } : {}),
+          ...(result.skip ? { skip: result.skip } : {}),
+        },
+      } : {}),
+    }));
+    proposalRevisionRef.current += 1;
+    appliedProposalRef.current = null;
+    setPending(null);
+    setPendingNotices([]);
+    setView('tabs');
+    setTab('plan');
+    setNotice(done(described ? CHANGED_FOR_TODAY : 'This week is set.'));
+  };
   /** (#296) "Sore or hurt? Plan today with me": Switch closes and the planner opens at its first question. */
   const [planTodayAsk, setPlanTodayAsk] = useState(0);
   const openPlanToday = () => {
@@ -1796,21 +1848,31 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     return result;
   };
 
-  const restoreFile = async (file: File | undefined) => {
-    if (!file) return false;
+  /** (#477) Parses the chosen file and stages it; nothing merges until confirmRestore. */
+  const chooseRestoreFile = async (file: File | undefined, fromSplash: boolean) => {
+    if (!file) return;
     let text: string;
     try {
       text = await file.text();
     } catch {
       setNotice(problem('The file could not be read. Nothing changed.'));
-      return false;
+      return;
     }
     const parsed = parseState(text);
     if (!parsed.ok) {
       setNotice(problem(`Restore rejected: ${parsed.error}`));
-      return false;
+      return;
     }
-    const merged = mergeImport(state, parsed.state);
+    setPendingRestore({ filename: file.name, state: parsed.state, fromSplash });
+  };
+
+  /** (#477) Cancel discards the staged file; current state is untouched. */
+  const cancelRestore = () => setPendingRestore(null);
+
+  /** (#477) The merge restore always ran, now only once the lifter taps Confirm restore. */
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
+    const merged = mergeImport(state, pendingRestore.state);
     setState({ ...merged.state, todayOverride: state.todayOverride ?? null });
     setNotice(done(
       `Restored ${merged.summary.newWorkouts} workout${merged.summary.newWorkouts === 1 ? '' : 's'}; ${merged.summary.duplicateWorkouts} already present.` +
@@ -1829,7 +1891,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             } the backup lacked.`
           : ''),
     ));
-    return Boolean(merged.state.profile);
+    if (pendingRestore.fromSplash && merged.state.profile) setShowSplash(false);
+    setPendingRestore(null);
   };
 
   const swapExercise = (exerciseIndex: number, nextExerciseId: string) => {
@@ -1972,8 +2035,20 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         <SplashScreen
           onStart={() => setShowSplash(false)}
           installed={typeof window !== 'undefined' && currentDevice().standalone}
-          onRestore={(file) => void restoreFile(file).then((restored) => { if (restored) setShowSplash(false); })}
+          onRestore={(file) => void chooseRestoreFile(file, true)}
         />
+        {pendingRestore && (
+          <ConfirmSheet
+            title={`Restore "${pendingRestore.filename}"?`}
+            confirmLabel="Confirm restore"
+            cancelLabel="Cancel"
+            onConfirm={confirmRestore}
+            onCancel={cancelRestore}
+          >
+            This replaces your current profile and plan with the backup's, and merges its workout history
+            into yours. Nothing happens until you confirm.
+          </ConfirmSheet>
+        )}
       </PhoneFrame>
     );
   }
@@ -2076,6 +2151,19 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       />
     ) : view === 'exercises' ? (
       <ExercisesScreen onBack={() => setView('tabs')} />
+    ) : view === 'split' ? (
+      <SplitScreen
+        history={state.history}
+        week={weekPlan}
+        now={today}
+        onApply={applySplitPlan}
+        onChooseMyself={() => {
+          setView('tabs');
+          setTab('plan');
+          setSheet({ kind: 'switch' });
+        }}
+        onBack={() => setView('tabs')}
+      />
     ) : view === 'adapt' && pendingAdapted && pending ? (
       <AdaptScreen
         profile={profile}
@@ -2210,6 +2298,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             skipped={skippedToday(state.slotSkips, cursorFor(state).revision, today)}
             explainer={planTipShown}
             onDismissExplainer={() => setPlanTipShown(false)}
+            week={weekPlan}
+            onOpenSplit={() => setView('split')}
           />
         )}
         {tab === 'progress' && (
@@ -2386,13 +2476,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         </ConfirmSheet>
       )}
 
-      {sheet.kind === 'settings' && state.profile && (
+      {/* (#477) Hidden while a restore is staged: the confirm card below replaces it so only one
+          Sheet is ever mounted at once (two open Sheets fight over which siblings are inert). */}
+      {sheet.kind === 'settings' && state.profile && !pendingRestore && (
         <SettingsSheet
           profile={state.profile}
           onChange={patchProfile}
           onExport={exportData}
           onBackup={backupNow}
-          onRestore={restoreFile}
+          onRestore={(file) => void chooseRestoreFile(file, false)}
           onStartOver={() => setSheet({ kind: 'startOver' })}
           onInstall={() => setSheet({ kind: 'install', from: 'settings' })}
           onFeedback={() => openFeedback('settings')}
@@ -2457,7 +2549,27 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       )}
 
       {sheet.kind === 'backup' && (
-        <BackupSheet workouts={backupCount(state.history)} onBackup={backupNow} onClose={closeSheet} />
+        <BackupSheet
+          workouts={backupCount(state.history)}
+          lastBackupAt={state.lastBackupAt}
+          onBackup={backupNow}
+          onClose={closeSheet}
+        />
+      )}
+
+      {/* (#477) Staged by chooseRestoreFile from either Settings or the splash restore link; nothing
+          merges until Confirm restore. Independent of sheet.kind so it can sit over Settings too. */}
+      {pendingRestore && (
+        <ConfirmSheet
+          title={`Restore "${pendingRestore.filename}"?`}
+          confirmLabel="Confirm restore"
+          cancelLabel="Cancel"
+          onConfirm={confirmRestore}
+          onCancel={cancelRestore}
+        >
+          This replaces your current profile and plan with the backup's, and merges its workout history
+          into yours. Nothing happens until you confirm.
+        </ConfirmSheet>
       )}
 
       {sheet.kind === 'startOver' && (

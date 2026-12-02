@@ -23,8 +23,10 @@ test('the wording is the product default', () => {
 
 test('the installed-app restore uses the same validated restore as Settings', () => {
   const app = read('src/App.tsx');
-  assert.match(app, /installed=\{typeof window !== 'undefined' && currentDevice\(\)\.standalone\}\n\s*onRestore=\{\(file\) => void restoreFile\(file\)/);
-  assert.match(app, /const restoreFile = async[\s\S]*?parseState\(text\)/);
+  // (#477) Both stage through chooseRestoreFile; only a later "Confirm restore" tap commits either one.
+  assert.match(app, /installed=\{typeof window !== 'undefined' && currentDevice\(\)\.standalone\}\n\s*onRestore=\{\(file\) => void chooseRestoreFile\(file, true\)\}/);
+  assert.match(app, /onRestore=\{\(file\) => void chooseRestoreFile\(file, false\)\}/, 'Settings stages through the same function');
+  assert.match(app, /const chooseRestoreFile = async[\s\S]*?parseState\(text\)/);
 });
 
 test('no new stored fields', () => {

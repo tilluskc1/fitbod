@@ -206,6 +206,9 @@ try {
       const before = JSON.stringify(queue.slice(0, -1));
       check(queue.at(-1)?.event.event === 'backup', `${where} D: the backup was not counted`);
       await page.locator('.settings-row input[type=file]').setInputFiles(file);
+      // (#477) A parsed file stages a confirm card over Settings; nothing merges until it is tapped,
+      // then Settings itself reappears (unchanged) and still needs its own Close.
+      await page.getByRole('button', { name: 'Confirm restore' }).click();
       // The Done line shows on Today once Settings closes.
       await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
       await page.getByText(/^Restored \d+ workouts?/).first().waitFor({ timeout: 5000 }).catch(() => failures.push(`${where} D: restore message missing`));

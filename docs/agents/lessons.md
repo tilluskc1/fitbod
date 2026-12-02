@@ -399,7 +399,21 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    Check: a comment that names specific fields or behavior gets a one-line `grep`/`git log` check on the
    named file before the issue's remaining scope is trimmed on the strength of that comment alone.
 
-51. **Growing the catalog can expose generator bugs that were never about the data.** #472 (62 → 215
+51. **Two `Sheet`s open at once fight over `inert`, and a `getByRole('dialog', ...).click()` just hangs.**
+   #477 added a restore-confirm `ConfirmSheet` that could be mounted alongside an already-open `SettingsSheet`
+   (both are `Sheet`s). `Sheet`'s own effect marks every DOM sibling outside itself `inert` while open; with
+   two `Sheet`s as siblings, each one's effect fights the other's, and whichever loses stays `inert`
+   forever — a button inside it resolves in the accessibility tree but Playwright's click retries "element
+   is inert" until the 30s timeout, with no assertion failure to point at the cause. `end-workout.mjs` and
+   `usage-events.mjs` (restoring a backup from Settings) both hit this. Rule: this codebase renders exactly
+   one `Sheet` at a time — a new one `setSheet`s over the old one (e.g. `startOver` replacing `settings`)
+   rather than stacking; an independent piece of state (like `pendingRestore`) that can show a `Sheet` while
+   another `Sheet`'s `sheet.kind` condition is still true must add `!thatState &&` to the older one's render
+   guard. Check: grep the diff for every new `<Sheet`/`<ConfirmSheet` render condition and confirm no other
+   `Sheet`-rendering condition can be true at the same time; if two must coexist logically, one guards the
+   other out rather than both mounting.
+
+52. **Growing the catalog can expose generator bugs that were never about the data.** #472 (62 → 215
    exercises) turned up two real day-builder gaps that the smaller catalog just never happened to
    trigger: no hard rule that every asked muscle gets covered before any muscle doubles (#478), and the
    seeded shuffle's tie-order between two otherwise-equal exercises depends on the whole candidate
@@ -413,7 +427,7 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    the PR names which tests were rebaselined (verified fuller/different output) vs. left red-and-linked
    (confirmed unfixable without touching generator logic).
 
-52. **A duplicate-import check that only matches names/tokens misses the real duplicates.** An
+53. **A duplicate-import check that only matches names/tokens misses the real duplicates.** An
    opus-tier review of #472 at `7ff23b8` FAILed the branch's first pass: several promoted entries were
    byte-identical in substance to a built-in or to each other despite differently-worded, even
    opposite-implying names (`straight-arm-dumbbell-pullover`/`bent-arm-dumbbell-pullover` had identical
@@ -427,7 +441,7 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    not just that every field is non-empty.
    Check: the PR lists, per dropped or rewritten entry, which built-in or sibling entry it duplicated
    and how the fix differs it (or why dropping was correct instead).
-53. **Dropping duplicate catalog entries reshuffles the generator's pool-order tie-breaks, and the
+54. **Dropping duplicate catalog entries reshuffles the generator's pool-order tie-breaks, and the
    side effects can be worse than cosmetic.** Fixing #472's review findings (dropping 11 duplicates,
    rewriting ~24 others) shifted array positions throughout `exercises.ts`, which flipped several
    generator tie-breaks unrelated to the specific entries touched: a Chest slot's pullover pick flipped

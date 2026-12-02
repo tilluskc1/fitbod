@@ -506,6 +506,8 @@ export function mergeImport(current: AppState, imported: AppState, nowMs: number
       ...(current.lastBackupAt === undefined ? {} : { lastBackupAt: current.lastBackupAt }),
       // (#307) Dismissing the install note is this browser's choice too.
       ...(current.installNoteDismissals === undefined ? {} : { installNoteDismissals: current.installNoteDismissals }),
+      // (#476) The composed week is this browser's current week, not training data a backup carries.
+      ...(current.weekPlan === undefined ? {} : { weekPlan: current.weekPlan }),
     },
     summary: {
       newWorkouts: imported.history.length - duplicateWorkouts,

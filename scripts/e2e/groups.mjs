@@ -39,6 +39,8 @@ export const WEIGHTS = {
   'second-workout': 10,
   'data-on-phone': 10,
   'weight-steps-371': 10,
+  'equipment-overlap-477': 2,
+  'split-screen-476': 2,
 };
 export const DEFAULT_WEIGHT = 8;
 

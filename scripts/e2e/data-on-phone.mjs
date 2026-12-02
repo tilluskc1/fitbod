@@ -139,7 +139,9 @@ try {
     check(/^Restore rejected/.test(said), `${where}: bad file not rejected on the splash ("${said}")`);
     check(await restore.isVisible(), `${where}: splash left after a file with no profile`);
 
+    // (#477) A parsed file stages a confirm card; nothing merges until it is tapped.
     await app.locator('.splash__restore input[type=file]').setInputFiles(file);
+    await app.getByRole('button', { name: 'Confirm restore' }).click();
     const today = await app.waitForSelector('.t7-hero', { timeout: 5000 }).then(() => true, () => false);
     check(today, `${where}: restoring the recap's backup did not open Today`);
     if (today) {
