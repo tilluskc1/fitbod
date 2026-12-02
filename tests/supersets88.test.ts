@@ -378,7 +378,7 @@ test('a barbell squat or hinge never pairs, by catalog tags; dumbbell and machin
   // heavyBarbell reads equipment+pattern, not an id list, so #472's 7 new Barbell squat/hinge
   // entries (equipment: 'Barbell', pattern: 'squat'|'hinge') are already correctly caught by it.
   assert.deepEqual(heavy, [
-    'back-squat', 'barbell-deadlift', 'barbell-full-squat', 'barbell-hack-squat',
+    'back-squat', 'barbell-full-squat', 'barbell-hack-squat',
     'barbell-side-split-squat', 'barbell-squat', 'deadlift', 'front-squat', 'good-morning',
     'romanian-deadlift', 'stiff-leg-barbell-good-morning', 'stiff-legged-barbell-deadlift',
   ]);

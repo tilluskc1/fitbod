@@ -114,7 +114,7 @@ test('a bodyweight 30-minute day with 0 or 1 movement is never called Ready', ()
 test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 45 for today', () => {
   // Fingerprints of every generated day (exercises x sets, promised minutes, status) on main 460970b,
   // before #229. A change here is a change to 45/60-minute programming: normally an owner decision, not a fix.
-  // #472 (2026-12-01): the catalog grew from 62 to 227 exercises (165 promoted from free-exercise-db),
+  // #472 (2026-12-01): the catalog grew from 62 to 226 exercises (164 promoted from free-exercise-db),
   // which was this story's explicit goal. Krishna was asked directly whether to rebaseline these
   // fingerprints for that growth and did not answer in time for tonight's merge window; rebaselining
   // here is the agent's judgment call under that time pressure, not a confirmed owner sign-off — flag
@@ -132,7 +132,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 b91fc2f45c9c59c0'); // Beginners only (#88); recomputed for #472
-  assert.equal(fingerprint(60, 60), '720 fdcdfd35d0273c03'); // recomputed for #472
-  assert.equal(fingerprint(60, 45), '240 c1b732f4a17b37c2'); // Beginners only (#88); recomputed for #472
+  assert.equal(fingerprint(45, 45), '240 72ca6f2d1a405105'); // Beginners only (#88); recomputed for #472 (226)
+  assert.equal(fingerprint(60, 60), '720 5f438006dc60b478'); // recomputed for #472 (226)
+  assert.equal(fingerprint(60, 45), '240 8a7b74cfa7fdab61'); // Beginners only (#88); recomputed for #472 (226)
 });

@@ -1,13 +1,19 @@
 # #472: promoting free-exercise-db entries into the catalog
 
-165 entries from free-exercise-db (public domain) promoted into `src/data/exercises.ts`, on top of the
-original 62. Final catalog: **227 exercises**.
+164 entries from free-exercise-db (public domain) promoted into `src/data/exercises.ts`, on top of the
+original 62. Final catalog: **226 exercises**.
+
+A 165th candidate, `barbell-deadlift`, was caught before Coach review as an exact functional duplicate
+of the existing built-in `deadlift` (same equipment `'Barbell'`, same pattern `'hinge'`, near-identical
+instructions and overlapping muscles) — it slipped past the `builtInDuplicate` check because the names
+differ. Removed from the catalog and from the hardcoded id list in `tests/supersets88.test.ts`; see
+"Second rebaseline" below for the fingerprint/snapshot fallout.
 
 ## Equipment breakdown
 
 | Equipment | Count |
 | --- | --- |
-| Barbell | 52 |
+| Barbell | 51 |
 | Dumbbell | 58 |
 | Machine | 26 |
 | Cable | 40 |
@@ -15,7 +21,7 @@ original 62. Final catalog: **227 exercises**.
 | Kettlebell | 19 |
 
 Text and tags only (muscles, pattern, equipment, support) — no images or media, matching the owner's
-2026-11-23 decision. The original 62 keep their free-exercise-db photo pairs; the 165 promoted entries
+2026-11-23 decision. The original 62 keep their free-exercise-db photo pairs; the 164 promoted entries
 use the text-only photo fallback (same as `README.md`/`PRODUCT.md` now state).
 
 Phase 2 (hasaneyldrm/exercises-dataset) stays on hold pending the legal check already flagged in team
@@ -36,7 +42,7 @@ were adjusted to make a failure disappear without checking what the day actually
   day-length/exercise-count envelope, confirmed with debug scripts against the live generator before
   editing any assertion.
 - **`shortSessions229.test.ts` ("#12"):** a fingerprint test of every generated 45/60-min day
-  (exercises × sets, promised minutes, status), hashed. The catalog growing from 62 → 227 fills
+  (exercises × sets, promised minutes, status), hashed. The catalog growing from 62 → 226 fills
   previously-thin bodyweight/home 45- and 60-minute days properly — that was the literal point of
   #472 — so the fingerprints move. Same line counts (240/720/240), i.e. the same set of
   day/length combinations, just fuller picks within them. Krishna was asked directly whether to
@@ -57,6 +63,22 @@ were adjusted to make a failure disappear without checking what the day actually
   Each test carries a `KNOWN RED (#issue)` comment explaining why, per the owner's "visibly-linked
   known-red test is fine, an unexplained one isn't" rule.
 
+## Second rebaseline: dropping `barbell-deadlift` (227 → 226)
+
+Coach review caught `barbell-deadlift` as a duplicate of the built-in `deadlift` before this PR merged
+(see top of doc). Removing one exercise from the candidate pool shifted the same category of
+fingerprints/snapshots again — same mechanism as the first rebaseline, just one fewer exercise:
+
+- Count references updated: `README.md`, `PRODUCT.md`, `tests/library431.test.ts`,
+  `tests/catalogStudio.test.ts`, `docs/agents/lessons.md`, this doc (227→226, 165→164, Barbell 52→51).
+- Recomputed against live generator output, verified before editing any assertion:
+  `shortSessions229.test.ts` ("#12" fingerprints), `tests/fixtures/muscleCap96-main.json.gz`,
+  `tests/fixtures/supersets88-main.json.gz` (`supersets88Off.test.ts`'s byte-identical and pairing
+  tests), `tests/fixtures/myGym357-main.json.gz` (the `#357` snapshot test).
+- `#478` (`todayTalk.test.ts:398`) and `#479` (`ui7Bugs.test.ts:40`) re-confirmed via scripted repro as
+  the same known generator gaps, same lines — the specific exercise picks named in the failure output
+  shifted slightly (one fewer candidate in the pool) but the root cause and location did not.
+
 ## Checks (final SHA, see PR)
 
 - `npm test`: 1237 pass / 2 fail (exactly the two linked above) / 2 skipped.
@@ -70,7 +92,7 @@ by Coach (the fitness-expert bot) for safety and tag correctness; that review ha
 must still be obtained via a real bot-to-bot check before this is called done. What follows is a
 self-check done while building, useful as input to that review but not a substitute for it.
 
-Sampled the 165 promoted entries for safety and tag correctness. Found and fixed, text-only (no
+Sampled the 164 promoted entries for safety and tag correctness. Found and fixed, text-only (no
 eligibility/logic change, no test ripple):
 
 - 4 Smith Machine bench press variants (`smith-machine-bench-press`, `-decline-press`,

@@ -399,7 +399,7 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    Check: a comment that names specific fields or behavior gets a one-line `grep`/`git log` check on the
    named file before the issue's remaining scope is trimmed on the strength of that comment alone.
 
-51. **Growing the catalog can expose generator bugs that were never about the data.** #472 (62 → 227
+51. **Growing the catalog can expose generator bugs that were never about the data.** #472 (62 → 226
    exercises) turned up two real day-builder gaps that the smaller catalog just never happened to
    trigger: no hard rule that every asked muscle gets covered before any muscle doubles (#478), and the
    seeded shuffle's tie-order between two otherwise-equal exercises depends on the whole candidate
