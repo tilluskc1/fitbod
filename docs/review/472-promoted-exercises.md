@@ -61,8 +61,36 @@ were adjusted to make a failure disappear without checking what the day actually
 - `npm run lint`: clean — only pre-existing warnings unrelated to this branch.
 - `npm run build`: clean.
 
+## Coach safety/tag check (acceptance criterion from #472)
+
+Sampled the 165 promoted entries for safety and tag correctness. Found and fixed, text-only (no
+eligibility/logic change, no test ripple):
+
+- 4 Smith Machine bench press variants (`smith-machine-bench-press`, `-decline-press`,
+  `-incline-bench-press`, `-close-grip-bench-press`) had instructions copied from a standing
+  machine-press template ("Standing, press the handles forward...") when they're actually performed
+  lying on a bench. Corrected to describe the bench position.
+- `machine-bench-press` said "Standing"; it's a seated chest-press machine. Corrected to "Seated".
+- `dumbbell-prone-incline-curl` and `incline-dumbbell-curl` said "Standing" despite already being
+  correctly tagged `needs: ['dumbbell', 'bench']` — both are done on an incline bench. Corrected.
+- 5 "upright row"/"row to neck" exercises (`upright-cable-row`, `smith-machine-upright-row`,
+  `upright-barbell-row`, `dumbbell-one-arm-upright-row`, `low-pulley-row-to-neck`) had instructions
+  describing a bent-over/horizontal row ("hinge forward... pull to your torso") instead of their own
+  standing, vertical pull-to-chin-height motion. Corrected.
+
+Found but **not** fixed here (ripples into a protected invariant, needs owner sign-off, filed as
+**#482**): the same 4 Smith Machine bench press variants are missing `'bench'` in `needs`, so the
+generator could assign them to a Machine-only profile with no Bench support. Adding it changes the
+`machines`-kit cases in `tests/muscleCap96.test.ts`'s "beginners get the same days as on main"
+fixture — an owner-decision fingerprint, same category as #12 — so it's a follow-up, not an inline fix.
+
+Also flagged, not fixed (bigger taxonomy call, not a safety issue): all 6 "upright row" exercises are
+tagged `pattern: 'horizontal_pull'`; a case could be made for a distinct vertical-pulling pattern.
+Left as-is — reclassifying would affect the generator's per-pattern cap and needs its own review.
+
 ## Flagged for a second look
 
 - #478 and #479 (above) — generator gaps, not data issues. Filed as their own issues, not blocking
   this merge per the owner's 2026-12-01 instruction.
+- #482 — 4 Smith Machine bench variants missing the `bench` capability tag (Coach check finding above).
 - Phase 2 import (hasaneyldrm/exercises-dataset) stays parked on the Lex legal check.
