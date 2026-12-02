@@ -50,14 +50,16 @@ test('Intermediate, 30 min Upper: at least one accessory pair, the lead stays st
     const beginner = profileOf({ kit, experience: 'Beginner' });
     assert.deepEqual(sessionPairs(todayProgram(beginner, upper(beginner), []).exercises, beginner, 30), []);
   }
-  // The gym Pull day pairs a rear-delt fly with a curl, an antagonist-region pair sharing no muscle.
-  // #472's added Back/Biceps variety (Alternating Renegade Row) now fills this day's compound slot
-  // instead of a face pull, so the accessory pair that forms is Rear Delt Fly + Overhead Cable Curl.
+  // The gym Pull day pairs an accessory shoulder move with a curl, an antagonist-region pair sharing
+  // no muscle. #472's round-3 content-correctness pass reshuffled the catalog's pool-order tie-break
+  // (#479, known generator bug, not fixed here) for this day's accessory slots: the compound slot
+  // still lands on Alternating Renegade Row (not Face Pull), but the pair that forms is now
+  // Face Pull + Close-Grip EZ Bar Curl.
   const gym = profileOf({ daysPerWeek: 3 });
   const pull = planSlots(buildPlan(gym)).find((slot) => slot.name === 'Pull')!;
   const ids = todayProgram(gym, pull, []).exercises.map((exercise) => exercise.exerciseId);
   const pairs = sessionPairs(ids.map((exerciseId) => ({ exerciseId })), gym, 30).map(([a, b]) => [ids[a], ids[b]].join('+'));
-  assert.ok(pairs.includes('rear-delt-fly+overhead-cable-curl'), pairs.join());
+  assert.ok(pairs.includes('face-pull+close-grip-ez-bar-curl'), pairs.join());
 });
 
 test('who pairs: Intermediate and Advanced at 45 min or less with the switch not Off; never Beginner, over 45, or an unknown length', () => {

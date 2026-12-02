@@ -123,6 +123,9 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // fingerprints move, with the same line counts (240/720/240), i.e. the same set of day/length
   // combinations, just fuller or different exercise picks within them. Recomputed again after the
   // opus review's duplicate/mislabel fixes shifted the pool a second time (same line counts, new hashes).
+  // Recomputed a third time after round 3's exhaustive content-correctness pass (duplicate
+  // instructions, movement-mismatch rewrites, needs-tag fixes, judgment-call drops) reshuffled the
+  // pool-order tie-break again (#479, known generator bug, not fixed here); same line counts, new hashes.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -134,7 +137,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 078e8eee80345371'); // Beginners only (#88); recomputed for #472 (215, post-review)
-  assert.equal(fingerprint(60, 60), '720 ac9720093f997d3c'); // recomputed for #472 (215, post-review)
-  assert.equal(fingerprint(60, 45), '240 ee9dd5f516b7ff63'); // Beginners only (#88); recomputed for #472 (215, post-review)
+  assert.equal(fingerprint(45, 45), '240 e6f45a73a3ed4599'); // Beginners only (#88); recomputed for #472 round 3 (210)
+  assert.equal(fingerprint(60, 60), '720 f3a10cde91ebbae7'); // recomputed for #472 round 3 (210)
+  assert.equal(fingerprint(60, 45), '240 6f5292a9b11f16a1'); // Beginners only (#88); recomputed for #472 round 3 (210)
 });

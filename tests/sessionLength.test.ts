@@ -54,12 +54,13 @@ test('a longer session adds volume on the day, never off it or onto an incompati
 
 test('a Push day the caps fill at 6 spends extra time on sets, and is not called Limited', () => {
   const push = (minutes: number) => shape(at(minutes, { daysPerWeek: 3 }));
-  // #472's duplicate cleanup trimmed this slot's pool back to 4 exercises at 45 min (down from 5
-  // when the catalog briefly held its pre-review duplicates); the day still reads 'ok', not Limited.
-  assert.deepEqual(push(45).sets, [5, 3, 3, 3]);
-  // #472's extra Chest/Shoulder/Triceps variety still earns fourth sets at 60 min; the duplicate
-  // cleanup changed which two exercises get them, not how many.
-  assert.deepEqual(push(60).sets, [5, 4, 3, 4, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
+  // #472's round-3 content pass rewrote and dropped entries elsewhere in the catalog, which
+  // reshuffled the pool-order tie-break (#479, known generator bug, not fixed here) for this day's
+  // later slots: it now fits a 5th exercise (Dumbbell Tricep Extension) at 45 min instead of 4,
+  // still 'ok', not Limited.
+  assert.deepEqual(push(45).sets, [5, 3, 3, 3, 3]);
+  // Same reshuffle: the fourth sets at 60 min now land on the 2nd/3rd exercises, not the 2nd/4th.
+  assert.deepEqual(push(60).sets, [5, 4, 4, 3, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
   const long = push(75);
   // The 7th exercise is a #472 Dumbbell triceps move, which now ends the day instead of the
   // Cable one (dupe cleanup elsewhere in the catalog shifted this slot's pick).

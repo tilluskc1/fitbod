@@ -93,7 +93,8 @@ function sweep(): Sweep {
 /** Stored as each case's index into its distinct lists, in sweep order: the cases repeat a lot. */
 type Stored = { lists: string[]; cases: number[]; hashes: Record<string, string> };
 
-// The fixture is every case on main 32d59c2, before #96 (`WRITE_FIXTURE=1` with main's generator rewrites it).
+// The fixture is every case on main at #472's final SHA (round-3 content-correctness pass, 210
+// exercises); `WRITE_FIXTURE=1` with main's generator rewrites it.
 if (process.env.WRITE_FIXTURE) {
   const { cases, hashes } = sweep();
   const lists = [...new Set(Object.values(cases))];

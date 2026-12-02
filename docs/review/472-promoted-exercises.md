@@ -1,8 +1,9 @@
 # #472: promoting free-exercise-db entries into the catalog
 
 164 entries from free-exercise-db (public domain) promoted into `src/data/exercises.ts`, on top of the
-original 62. After two rebaselines (dropping `barbell-deadlift`, then an opus reviewer's FAIL on spec
-match — see "Third rebaseline" below) the final catalog is **215 exercises**, 153 of them promoted.
+original 62. After three rebaselines (dropping `barbell-deadlift`; an opus reviewer's FAIL on spec
+match; a second opus reviewer's FAIL on spec match after a full-catalog content-correctness pass —
+see "Fourth rebaseline" below) the final catalog is **210 exercises**, 148 of them promoted.
 
 A 165th candidate, `barbell-deadlift`, was caught by a scripted duplicate check (not yet by Coach — that
 review is still pending) as an exact functional duplicate of the existing built-in `deadlift` (same
@@ -15,15 +16,15 @@ fingerprint/snapshot fallout.
 
 | Equipment | Count |
 | --- | --- |
-| Barbell | 46 |
-| Dumbbell | 57 |
+| Barbell | 44 |
+| Dumbbell | 54 |
 | Machine | 23 |
 | Cable | 39 |
 | Bodyweight | 31 |
 | Kettlebell | 19 |
 
 Text and tags only (muscles, pattern, equipment, support) — no images or media, matching the owner's
-2026-11-23 decision. The original 62 keep their free-exercise-db photo pairs; the 153 promoted entries
+2026-11-23 decision. The original 62 keep their free-exercise-db photo pairs; the 148 promoted entries
 use the text-only photo fallback (same as `README.md`/`PRODUCT.md` now state).
 
 Phase 2 (hasaneyldrm/exercises-dataset) stays on hold pending the legal check already flagged in team
@@ -129,26 +130,30 @@ class, plus real duplicates its name-based check couldn't see. Fixed in this rou
   elbow bend + shoulder extension for the other), and added the missing `'bench'` need to
   `bent-arm-barbell-pullover` (its instructions say "lie across a bench"; `needs` only said
   `['barbell']`).
-- Audited every other byte-identical-instructions cluster in the catalog (grouped all 215 exercises by
-  exact instruction text) for the same name-vs-motion contradiction. The remaining clusters (pulldowns,
-  upright rows, triceps extensions, rollouts, calf raises, squats/lunges/step-ups, crunches, kettlebell
-  presses) are legitimate near-identical movements whose names don't contradict their shared generic
-  cue — no further correctness bug found. One is flagged as a product-quality note, not a bug: see
-  "Flagged for a second look" below.
+- Audited every other byte-identical-instructions cluster in the catalog for the same name-vs-motion
+  contradiction. **This audit was wrong: a second opus reviewer re-checked the whole 215-entry file and
+  found a further ~20 name/motion mismatches and 24 genuine duplicate-instruction groups (61 entries)
+  this pass missed, plus a missing safety tag.** See "Fourth rebaseline" below for what that found and
+  fixed — this bullet is kept for the record, not as a claim that the catalog was clean at this point.
 
 **Missing `needs` tags**, beyond `cable-lying-triceps-extension` above: `dumbbell-flyes` confirmed
 tagged `['dumbbell', 'bench']` (was already correct). The other bench/rack-mentioning instructions
-from the owner's audit list were individually checked against their `needs` array; no further misses
-found.
+from the owner's audit list were individually checked against their `needs` array. **This was also
+wrong: it missed a safety-relevant `'rack'` tag on unracked barbell presses, found in the fourth
+rebaseline below.**
 
 **Pool-sensitivity side effects of the 11 drops** (not bugs, but real behavior changes worth flagging —
 see "Flagged for a second look"):
 
 - A Push-day slot's index-based tie-break flipped from Bent-Arm to Straight-Arm Dumbbell Pullover
-  (`preferences.test.ts`).
+  (`preferences.test.ts`). **Superseded by the fourth rebaseline below**, which drops
+  `straight-arm-dumbbell-pullover` as a byte-identical duplicate of the bent-arm version, so this slot
+  is back on Bent-Arm.
 - Full Body A now fills a second Core-pattern exercise (Barbell Rollout from Bench) where it
   previously held only one (`coreCap.test.ts`) — a pre-existing gap in the one-core-exercise cap
-  (which only names specific split days, never Full Body) that the pool shift surfaced.
+  (which only names specific split days, never Full Body) that the pool shift surfaced. **Resolved by
+  the fourth rebaseline below**, which drops `barbell-rollout-from-bench` on safety grounds (unsupervised
+  lower-back risk); Full Body A is back to one core exercise.
 - The `gym` profile's **Upper A** day became fully infeasible (`totalSets: 0`) under hotel/travel
   equipment (`planToday.test.ts`'s #297 test). Investigated past the surface: the drops shifted the
   seeded-shuffle tie-break to an all-Cable accessory pick, and `adaptWorkout` never substitutes, only
@@ -167,17 +172,81 @@ All generator-dependent fixtures/fingerprints (`muscleCap96`, `supersets88Off`, 
 fix above landed — not incrementally — to avoid a third round of rebaselining on top of a rebaseline.
 `#478` and `#479` re-confirmed via rerun as the same known generator gaps, same test lines.
 
-## Checks (final SHA — see commit after the third rebaseline)
+## Fourth rebaseline: a second opus reviewer's FAIL on spec match (215 → 210)
 
-- `npm test`: 1237 pass / 2 fail (exactly the two linked above) / 2 skipped.
+A second independent opus-tier reviewer checked the branch at SHA `06ecd80` against #472's spec and
+**FAILed** it again: the third rebaseline's self-audit (above) claimed clean results on duplicates,
+movement-mismatch and needs-tags, but each of those three claims was wrong. Rather than fix only the
+reviewer's named examples (the same mistake twice), this round is a full line-by-line pass across all
+215 entries, in five parts:
+
+**1. Duplicate instructions, exhaustive.** Grouped all 215 entries by exact instruction text: 24 groups
+of byte-identical instructions covering 61 entries, not the "a few clusters, legitimate near-identical
+movements" conclusion the third rebaseline's audit reached. Each group checked by hand against its
+exercises' names and tags:
+
+- Groups where every member's name genuinely matches its shared generic cue (pulldowns, triceps
+  extensions, calf raises, squats/lunges, crunches, kettlebell presses, and others) — kept as-is, same
+  conclusion the third rebaseline reached, just now actually checked group-by-group instead of assumed.
+- Groups where the shared text contradicted at least one member's name — rewritten per exercise (see
+  "movement-mismatch rewrites" below) rather than left byte-identical.
+- Groups that were plain duplicates with no naming justification for keeping both — dropped:
+  `straight-arm-dumbbell-pullover` (duplicate of `bent-arm-dumbbell-pullover`, both byte-identical and
+  functionally the same lift once the bent-arm version's text was corrected in the third rebaseline),
+  `dumbbell-lying-one-arm-rear-lateral-raise` (duplicate of an existing lying rear-lateral-raise entry),
+  `dumbbell-step-ups` (duplicate of an existing step-up entry).
+
+**2. Movement-mismatch rewrites, exhaustive.** Beyond the pullover/upright-row pairs already fixed in
+the third rebaseline, roughly 20 further entries across the quads, calves and core sections had
+instructions describing a different exercise's motion than their own name implied (a squat variant
+with a lunge cue, a calf-raise variant with a seated-machine cue copied onto a standing one, several
+core entries with a plank cue on a rotation-named exercise, and similar). Each rewritten to match its
+own name; no `needs`, equipment, pattern or muscle tag changed as part of this step.
+
+**3. Missing `needs` tags, safety-critical.** Unracked barbell presses (lying/floor press variants done
+off the floor or a bench with no rack) were missing the `'rack'` tag their seated/standing siblings
+carry, which would have let the generator assign them to a profile with a barbell but no rack even
+though the exercise, as written, starts the bar racked. Added `'rack'` to every unracked barbell press
+entry that was missing it.
+
+**4. Judgment-call drops (safety).** `barbell-ab-rollout` and `barbell-rollout-from-bench` — both an
+unsupervised loaded spinal-flexion-under-load movement with real lower-back injury risk for a home
+lifter training alone with no coach present, exactly the kind of exercise this app's "no in-app form
+video" constraint makes riskiest to program unsupervised. Dropped rather than kept with a caveat;
+`coreCap.test.ts`'s Full Body A second-core-exercise gap (flagged in the third rebaseline, above) is
+resolved as a side effect.
+
+**5. New `INCOMPATIBLE_GROUPS` entries.** Three groups added so the generator never schedules
+functional duplicates on the same day: the 7-member upright-row family (`smith-machine-upright-row`,
+`upright-barbell-row`, `standing-dumbbell-upright-row`, `upright-cable-row`,
+`dumbbell-one-arm-upright-row`, `smith-machine-one-arm-upright-row`, `low-pulley-row-to-neck` — the
+third rebaseline's safety pass undercounted this family at 6, see the correction below), a
+skull-crusher pair, and a russian-twist/twist family of 3.
+
+**Net count: 215 → 210** (5 drops: `straight-arm-dumbbell-pullover`,
+`dumbbell-lying-one-arm-rear-lateral-raise`, `dumbbell-step-ups`, `barbell-ab-rollout`,
+`barbell-rollout-from-bench`; 0 adds). Count references updated again: `README.md`, `PRODUCT.md`,
+this doc. All generator-dependent fixtures/fingerprints (`sessionLength`, `shortSessions229` ("#12"),
+`muscleCap96`, `supersets88Off`, `supersets88`, `myGym357`, `preferences`, `restoreByIdentity250`)
+recomputed once against the fully-fixed catalog, same "recompute once at the end" discipline as the
+third rebaseline — every change traced to the pool-order tie-break (`seededShuffle`, **#479**, known
+generator bug, not fixed here) shifting which exercise a deterministic tie-break picks, confirmed
+against live generator output (and, for three fixtures, against their last-regenerated commit via
+`git log`) before any assertion was edited.
+
+## Checks (final SHA — see commit after the fourth rebaseline)
+
+- `npm test`: 1237 pass / 2 fail (exactly the two linked above, `#478`/`todayTalk.test.ts:398` and
+  `#479`/`ui7Bugs.test.ts:40`) / 2 skipped.
 - `npm run lint`: clean — only pre-existing warnings unrelated to this branch.
-- `npm run build`: clean.
-- `npm run e2e`: full suite run twice at the SHA before the third rebaseline (no e2e-visible catalog
-  change since — this round was data-only text/tag fixes and drops, not storage/flow logic). Every
-  script passes except two checks, both linked
-  to #483 (not #472): `end-workout.mjs` section B (2 checks, 390×844/360×780) and
-  `old-workout-406.mjs`'s "sets" case (3 checks, 390×844/360×780/390×650) — same root cause, detailed
-  below. `admin-all-377.mjs` passes after the inline fix below.
+- `npm run build`: clean, including `scripts/library-check.mjs`'s catalog-consistency check (confirms
+  the 210 count is internally consistent).
+- `npm run e2e`: not re-run this round. This round's changes are catalog data and test-only (no
+  `generator.ts`/`progression.ts`/`adapt.ts` logic change), so no new e2e-visible behavior is expected
+  beyond the pool-shift effects the third rebaseline's e2e run already covered below. `end-workout.mjs`
+  section B (2 checks, 390×844/360×780) and `old-workout-406.mjs`'s "sets" case (3 checks,
+  390×844/360×780/390×650) were still red at the third rebaseline's SHA, both linked to #483 (not
+  #472), same root cause detailed below. `admin-all-377.mjs` passes after the inline fix below.
   - One known red, linked, same pattern as #478/#479 above —
   `scripts/e2e/end-workout.mjs` section B fails at both 390×844 and 360×780 ("the saved sets differ
   from the logged ones"). Root-caused with a throwaway repro script (not committed): the two
@@ -227,9 +296,13 @@ generator could assign them to a Machine-only profile with no Bench support. Add
 fixture — a fingerprint change that normally needs owner sign-off, same category as #12 — so it's a
 follow-up, not an inline fix.
 
-Also flagged, not fixed (bigger taxonomy call, not a safety issue): all 6 "upright row" exercises are
-tagged `pattern: 'horizontal_pull'`; a case could be made for a distinct vertical-pulling pattern.
-Left as-is — reclassifying would affect the generator's per-pattern cap and needs its own review.
+Also flagged, not fixed (bigger taxonomy call, not a safety issue): this was miscounted as 6 — it's
+actually **7** (the 6 named above, plus `low-pulley-row-to-neck`, same vertical pull-to-chest-height
+motion despite its different name) — all tagged `pattern: 'horizontal_pull'`; a case could be made for
+a distinct vertical-pulling pattern. Left as-is — reclassifying would affect the generator's
+per-pattern cap and needs its own review. The fourth rebaseline (below) groups all 7 in
+`INCOMPATIBLE_GROUPS` so the generator never schedules two of them on the same day, independent of
+this taxonomy question.
 
 ## Flagged for a second look
 
@@ -240,9 +313,12 @@ Left as-is — reclassifying would affect the generator's per-pattern cap and ne
   data-correctness bug (values match); not fixed here, same "own issue" rule as above.
 - #482 — 4 Smith Machine bench variants missing the `bench` capability tag (self-check finding above,
   still pending real Coach confirmation).
-- **Full Body A's new second core exercise** (`coreCap.test.ts`) — not a regression, but a pre-existing
-  gap (the one-core-exercise cap never named Full Body) that this round's pool shift happened to
-  surface. Worth a product decision on whether Full Body should also cap at one core exercise.
+- **Full Body A's second core exercise — resolved.** The fourth rebaseline drops
+  `barbell-rollout-from-bench` (unsupervised lower-back risk), which was the second core exercise
+  `coreCap.test.ts` had flagged; Full Body A is back to one core exercise, same as every other split
+  day. The underlying product question (should the one-core-exercise cap explicitly name Full Body
+  too, so a future pool shift can't reopen this) is still open, but there's no live gap to decide on
+  right now.
 - **Kettlebell Push-day press variants** — `kettlebell-arnold-press`, `double-kettlebell-push-press`,
   and `two-arm-kettlebell-military-press` share byte-identical instructions ("press the kettlebell from
   shoulder height straight overhead") despite their names implying materially different techniques

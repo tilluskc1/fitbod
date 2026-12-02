@@ -110,12 +110,12 @@ test('every Pull, Legs and Lower keeps the cap, whatever the kit, 20 to 90 min',
 });
 
 test('Full Body is not a split day: its core work is left as it was', () => {
-  // With room for every slot, Full Body A ends on two core exercises, each at four sets: #190's
-  // one-core-exercise cap only applies to the split days it names (CAPPED, above) - Full Body was
-  // never one of them, and #472's catalog dedup surfaced this pre-existing gap by shifting the pool
-  // so a second Core-muscled exercise (Barbell Rollout from Bench) now also earns a slot here. Not a
-  // regression from this story, but a real product-quality gap worth a look (flagged to Coach).
+  // #190's one-core-exercise cap only applies to the split days it names (CAPPED, above) - Full Body
+  // was never one of them. An earlier #472 dedup pass had shifted the pool so a second Core-muscled
+  // exercise (Barbell Rollout from Bench) also earned a slot here; this round's safety-judgment drop
+  // of both barbell rollout variants (unsupervised lower-back risk) removed that exercise from the
+  // catalog entirely, closing the gap back to a single core exercise.
   const { core, label } = day(profileOf(GYM, 2, 90), 'Full Body A');
-  assert.equal(core.length, 2, label);
+  assert.equal(core.length, 1, label);
   assert.equal(core[0].planned.length, 4, label);
 });

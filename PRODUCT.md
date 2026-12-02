@@ -70,8 +70,8 @@ Confirmed and shipped:
   corrupt-data download and a recovery screen. Writes are verified, and failures are surfaced.
 - Installable (manifest, icons, iOS standalone); production-only service worker that precaches the
   built app, so one online visit is enough to open offline.
-- 215-exercise catalog, built for 215 exercises to give the planner real variety; the first 62 each
-  have two photographs from free-exercise-db (public domain), the other 153 promoted for that variety
+- 210-exercise catalog, built for 210 exercises to give the planner real variety; the first 62 each
+  have two photographs from free-exercise-db (public domain), the other 148 promoted for that variety
   (#472) are text-only via the photo fallback.
 
 Hard constraints:
