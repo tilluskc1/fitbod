@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adaptWorkout, todayGlance } from '../src/lib/adapt.ts';
 import { planSlots, slotProgram } from '../src/lib/sequence.ts';
+import { exerciseById } from '../src/data/exercises.ts';
+import { isCompound } from '../src/lib/progression.ts';
 import type { Profile } from '../src/types.ts';
 
 const plan = [
@@ -41,22 +43,26 @@ test('UI7-02: a day that fills the requested length shows what it takes, honestl
 
 test('UI7-03: a short session trims isolation before a later compound', () => {
   // 60 min: an Intermediate day with a later compound and isolation behind it (#132 honest rest).
-  // KNOWN RED (#479): red on main before #490 too, and still red after it. The day's picks
-  // (Incline Dumbbell Press, Bent-Arm Dumbbell Pullover, Dumbbell Shoulder Press, Standing Dumbbell
-  // Upright Row, Incline Push-Up Close Grip, Decline Dumbbell Triceps Extension) include neither dumbbell-bench-press
-  // nor lateral-raise: a promoted entry outranks each built-in in the same unstable, pool-dependent
-  // tie-break #479 tracks (#472's bigger pool first exposed it). See #479 for the fix.
+  // The rule under test is the trim order (adapt.ts: isolation first, then other compounds, the
+  // lead last), not which exact exercises the generator picks. Pinning 'lateral-raise' tied this
+  // test to the catalog size (#479: the seeded tie-break moves when the pool changes), so it now
+  // reads the day's own compounds and isolation from the catalog.
   const program = push({ ...base, equipment: ['Dumbbell'], support: ['Bench'], sessionMinutes: 60 } as Profile);
   const ids = program.exercises.map((exercise) => exercise.exerciseId);
-  assert.ok(ids.includes('dumbbell-bench-press') && ids.includes('lateral-raise'), ids.join(', '));
+  const lead = ids[0];
+  const compound = (id: string) => { const e = exerciseById(id); return Boolean(e && isCompound(e)); };
+  const laterCompounds = ids.filter((id) => id !== lead && compound(id));
+  const isolation = ids.filter((id) => id !== lead && !compound(id));
+  // The scenario needs both roles behind the lead, or the test proves nothing.
+  assert.ok(laterCompounds.length > 0 && isolation.length > 0, ids.join(', '));
   for (const minutes of [15, 20]) {
     const adapted = adaptWorkout(program, { minutes, equipment: 'home' }, [], undefined);
     const kept = adapted.exercises.map((exercise) => exercise.exerciseId);
-    const lead = ids[0];
     assert.ok(kept.includes(lead), `${minutes} min dropped the lead ${lead}`);
-    if (!kept.includes('dumbbell-bench-press')) {
-      assert.ok(!kept.includes('lateral-raise') && !kept.includes('dumbbell-overhead-triceps-extension'),
-        `${minutes} min dropped the bench press but kept isolation: ${kept.join(', ')}`);
+    assert.ok(kept.length < ids.length, `${minutes} min trimmed nothing: ${kept.join(', ')}`);
+    if (laterCompounds.some((id) => !kept.includes(id))) {
+      const keptIsolation = isolation.filter((id) => kept.includes(id));
+      assert.deepEqual(keptIsolation, [], `${minutes} min dropped a compound but kept isolation: ${kept.join(', ')}`);
     }
   }
 });
