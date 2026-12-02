@@ -1,0 +1,50 @@
+/* ---------- Split screen (#476): the muscle map + week rotation, Direction 2 + Direction 4. ---------- */
+
+.split-back {
+  margin-bottom: 8px;
+}
+
+.split-map {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.split-map__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--card);
+}
+
+.split-map__muscle {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #141a1a;
+}
+
+.split-map__state {
+  font-size: 12.5px;
+  color: #56615f;
+}
+
+.split-map__state--sore {
+  color: #a03224;
+  font-weight: 600;
+}
+
+.split-map__state--overdue {
+  color: #8a6400;
+  font-weight: 600;
+}
+
+.split-choose-myself {
+  justify-content: center;
+  width: 100%;
+  margin-top: 10px;
+}
