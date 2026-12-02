@@ -1,10 +1,11 @@
 name: checks
 
 # One required status, `checks`, that needs every job below (#385): `verify` (unit tests, lint, build) and
-# three parallel `e2e` groups (phone screenshots included). The groups come from scripts/e2e/groups.mjs,
+# four parallel `e2e` groups (phone screenshots included). The groups come from scripts/e2e/groups.mjs,
 # which reads package.json's "e2e" script, so a new e2e script needs no edit here.
 # Playwright is not a repo dependency (issue #317, option A): the e2e scripts load a global
-# install, so CI installs a pinned copy globally. Bump PLAYWRIGHT_VERSION here, nowhere else.
+# install, so CI installs a pinned copy globally. Bump PLAYWRIGHT_VERSION and the e2e container
+# image tag (mcr.microsoft.com/playwright:v<version>-noble) together.
 
 on:
   pull_request:
@@ -51,10 +52,17 @@ jobs:
     name: e2e (group ${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # #385: the browsers and their system libraries come from the official Playwright image, so the job
+    # runs no apt at all. (On the bare runner, `playwright install-deps webkit` pulled about 200
+    # gstreamer/ffmpeg packages and stalled on slow mirrors, which killed groups 0-3 at random.)
+    # Keep the image tag equal to PLAYWRIGHT_VERSION; the env context is not allowed here.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
-        group: [0, 1, 2]
+        group: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -68,24 +76,6 @@ jobs:
 
       - name: Install Playwright (global, pinned)
         run: npm install --global "playwright@${PLAYWRIGHT_VERSION}"
-
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          # Name every cached browser in the key (#435): on a cache hit the next step only runs
-          # install-deps, which skips the browser download, so a key that still matched an
-          # old chromium-only cache would leave webkit's binary missing.
-          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-chromium-webkit
-
-      - name: Install Chromium and WebKit
-        run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            playwright install-deps chromium webkit
-          else
-            playwright install --with-deps chromium webkit
-          fi
 
       - name: Build
         run: npm run build
@@ -102,7 +92,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           # run_attempt keeps "Re-run jobs" from colliding with the first attempt's artifact (#319);
-          # the group suffix keeps the three jobs from colliding with each other (#385).
+          # the group suffix keeps the four jobs from colliding with each other (#385).
           name: screenshots-${{ github.sha }}-${{ github.run_attempt }}-g${{ matrix.group }}
           path: ${{ runner.temp }}/shots
           if-no-files-found: warn
