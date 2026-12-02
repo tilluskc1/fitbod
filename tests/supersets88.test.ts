@@ -51,15 +51,16 @@ test('Intermediate, 30 min Upper: at least one accessory pair, the lead stays st
     assert.deepEqual(sessionPairs(todayProgram(beginner, upper(beginner), []).exercises, beginner, 30), []);
   }
   // The gym Pull day pairs an accessory shoulder move with a curl, an antagonist-region pair sharing
-  // no muscle. #472's round-3 content-correctness pass reshuffled the catalog's pool-order tie-break
-  // (#479, known generator bug, not fixed here) for this day's accessory slots: the compound slot
-  // still lands on Alternating Renegade Row (not Face Pull), but the pair that forms is now
-  // Face Pull + Close-Grip EZ Bar Curl.
+  // no muscle. Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
+  // docs/review/472-promoted-exercises.md) holds out both Alternating Renegade Row and Close-Grip EZ
+  // Bar Curl (each touched by a review finding during #472), so the pool-order tie-break (#479,
+  // known generator bug, not fixed here) now lands this day's accessory slots on Face Pull + Lying
+  // Cable Curl instead.
   const gym = profileOf({ daysPerWeek: 3 });
   const pull = planSlots(buildPlan(gym)).find((slot) => slot.name === 'Pull')!;
   const ids = todayProgram(gym, pull, []).exercises.map((exercise) => exercise.exerciseId);
   const pairs = sessionPairs(ids.map((exerciseId) => ({ exerciseId })), gym, 30).map(([a, b]) => [ids[a], ids[b]].join('+'));
-  assert.ok(pairs.includes('face-pull+close-grip-ez-bar-curl'), pairs.join());
+  assert.ok(pairs.includes('face-pull+lying-cable-curl'), pairs.join());
 });
 
 test('who pairs: Intermediate and Advanced at 45 min or less with the switch not Off; never Beginner, over 45, or an unknown length', () => {
@@ -380,10 +381,12 @@ test('a barbell squat or hinge never pairs, by catalog tags; dumbbell and machin
   // heavyBarbell reads equipment+pattern, not an id list, so #472's new Barbell squat/hinge
   // entries (equipment: 'Barbell', pattern: 'squat'|'hinge') are already correctly caught by it.
   // barbell-deadlift, barbell-squat and barbell-full-squat were dropped as duplicates of the
-  // built-in deadlift/back-squat.
+  // built-in deadlift/back-squat. barbell-hack-squat and barbell-side-split-squat were promoted
+  // entries touched by a review finding during #472, so tonight's "ship only zero-finding
+  // promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md) holds them
+  // out along with the other 102 - leaving only the built-in heavy barbell lifts.
   assert.deepEqual(heavy, [
-    'back-squat', 'barbell-hack-squat',
-    'barbell-side-split-squat', 'deadlift', 'front-squat', 'good-morning',
+    'back-squat', 'deadlift', 'front-squat', 'good-morning',
     'romanian-deadlift', 'stiff-leg-barbell-good-morning', 'stiff-legged-barbell-deadlift',
   ]);
   for (const id of heavy) for (const other of EXERCISES) {

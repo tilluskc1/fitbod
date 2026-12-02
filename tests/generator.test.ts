@@ -54,29 +54,31 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
   const pull = generateWorkout(profile, plan[1], 1);
 
   // A kettlebell presses overhead; Push-Up covers the horizontal press, so Push is Ready (#67).
-  // #472 added enough Kettlebell/bodyweight press and triceps-extension variety (one-arm kettlebell
-  // push press, double kettlebell push press, incline push-up medium, kettlebell overhead triceps
-  // extension) that a Kettlebell-only Push day is now a full "ok" session at both the default length
-  // and 60 min, not catalog-capped at 2 exercises.
+  // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
+  // docs/review/472-promoted-exercises.md) held out the #472 Kettlebell/bodyweight press and
+  // triceps-extension variety (One-Arm Kettlebell Push Press, Double Kettlebell Push Press, Incline
+  // Push-Up Medium) that used to grow this day to 5 or 6 exercises; with them gone, a Kettlebell-only
+  // Push day is a full "ok" session of 4 exercises at both the default length and 60 min.
   assert.equal(push.feasibility.status, 'ok');
   assert.deepEqual(push.exercises.map((exercise) => exercise.exerciseId), [
-    'one-arm-kettlebell-push-press',
+    'kettlebell-press',
     'push-up',
-    'incline-push-up-medium',
-    'double-kettlebell-push-press',
+    'incline-push-up-close-grip',
     'kettlebell-overhead-triceps-extension',
   ]);
   const long = generateWorkout({ ...profile, sessionMinutes: 60 }, plan[0], 0);
   assert.equal(long.feasibility.status, 'ok');
-  assert.match(long.feasibility.reason, /^Full session: 6 exercises/);
+  assert.match(long.feasibility.reason, /^Full session: 4 exercises/);
 
   // A kettlebell rows, so Pull is a real day, but nothing here trains biceps directly: it says so
-  // instead of claiming "biceps curls" from the row, and offers gear that adds a curl. #472 added
-  // Alternating Renegade Row (5 muscles) and Alternating Kettlebell Row, both more compound than the
-  // original Kettlebell Row (2 muscles), so the compound-first rule (generator.ts) now picks them for
-  // this slot instead; Kettlebell Row itself still has no biceps-primary pattern, so the gap is unchanged.
+  // instead of claiming "biceps curls" from the row, and offers gear that adds a curl. Tonight's
+  // "ship only zero-finding promoted entries" decision (#472/#481, see
+  // docs/review/472-promoted-exercises.md) held out both #472 entries that used to lead this slot
+  // (Alternating Renegade Row, Alternating Kettlebell Row); with them gone, One-Arm Kettlebell Row
+  // leads instead, ahead of the original Kettlebell Row - neither has a biceps-primary pattern, so
+  // the gap is unchanged.
   assert.equal(pull.feasibility.status, 'limited');
-  assert.equal(pull.exercises[0].exerciseId, 'alternating-kettlebell-row');
+  assert.equal(pull.exercises[0].exerciseId, 'one-arm-kettlebell-row');
   assert.match(pull.feasibility.reason, / No biceps exercise is possible with these constraints\./);
   assert.doesNotMatch(pull.feasibility.reason, /covering/);
   assert.ok(pull.feasibility.alternatives.some((alternative) => alternative.support === 'Pull-up bar'),
@@ -255,21 +257,21 @@ test('every exercise declares a pattern and complete needs', () => {
 });
 
 // #67: a Push day must be filled by slots, not left short by the per-muscle caps.
-test('beginner dumbbells + bench: Push is a full Ready day with one triceps-primary and at most two shoulder-primary', () => {
-  // 60 min: the five-exercise Beginner day this case was written against (#89), at honest rest (#132)
-  // with the beginner lead's fourth set (#133). #472 added Dumbbell chest/shoulder variety (Bent-Arm
-  // Dumbbell Pullover, Dumbbell One-Arm Upright Row), so coverage now completes in 4 exercises at the
-  // original 50 min with no dedicated triceps move at all (its bucket is satisfied by the presses'
-  // secondary elbow_extension pattern); 60 min still has room for a fifth, and the generator picks
-  // Body Tricep Press for it, so the five-exercise/one-triceps/two-shoulders shape this test checks
-  // still holds there.
+test('beginner dumbbells + bench: Push is a full Ready day with two triceps-primary and at most two shoulder-primary', () => {
+  // 60 min, at honest rest (#132) with the beginner lead's fourth set (#133). Tonight's "ship only
+  // zero-finding promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md)
+  // held out the #472 Dumbbell chest/shoulder variety this test was last rebaselined against (Bent-Arm
+  // Dumbbell Pullover, Dumbbell One-Arm Upright Row, Body Tricep Press); with them gone, the day fills
+  // to its 6-exercise cap with Incline Dumbbell Press, Dumbbell Shoulder Press, Dumbbell Bench Press,
+  // Seated Side Lateral Raise, Tricep Dumbbell Kickback and Dumbbell Overhead Triceps Extension - two
+  // triceps-primary moves, not one, still at most two shoulder-primary.
   const profile = makeProfile({ experience: 'Beginner', equipment: ['Dumbbell'], support: ['Bench'], sessionMinutes: 60 });
   const push = generateWorkout(profile, buildPlan(profile)[0], 0);
   const primaries = push.exercises.map((exercise) => meta(exercise.exerciseId).muscles[0]);
 
-  assert.equal(push.exercises.length, 5, push.feasibility.reason);
+  assert.equal(push.exercises.length, 6, push.feasibility.reason);
   assert.equal(push.feasibility.status, 'ok');
-  assert.equal(primaries.filter((muscle) => muscle === 'Triceps').length, 1);
+  assert.equal(primaries.filter((muscle) => muscle === 'Triceps').length, 2);
   assert.ok(primaries.filter((muscle) => muscle === 'Shoulders').length <= 2);
 });
 

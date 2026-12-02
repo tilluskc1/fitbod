@@ -54,20 +54,22 @@ test('a longer session adds volume on the day, never off it or onto an incompati
 
 test('a Push day the caps fill at 6 spends extra time on sets, and is not called Limited', () => {
   const push = (minutes: number) => shape(at(minutes, { daysPerWeek: 3 }));
-  // #472's round-3 content pass rewrote and dropped entries elsewhere in the catalog, which
-  // reshuffled the pool-order tie-break (#479, known generator bug, not fixed here) for this day's
-  // later slots: it now fits a 5th exercise (Dumbbell Tricep Extension) at 45 min instead of 4,
-  // still 'ok', not Limited.
-  assert.deepEqual(push(45).sets, [5, 3, 3, 3, 3]);
-  // Same reshuffle: the fourth sets at 60 min now land on the 2nd/3rd exercises, not the 2nd/4th.
-  assert.deepEqual(push(60).sets, [5, 4, 4, 3, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
+  // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
+  // docs/review/472-promoted-exercises.md) holds out 104 of #472's promoted exercises, every one
+  // touched by a review finding even if already fixed - thinning this day's later-slot pool, so it
+  // now holds only 4 exercises at 45 min (not 5), still 'ok', not Limited.
+  assert.deepEqual(push(45).sets, [5, 3, 3, 3]);
+  // At 60 min the day still fills to 6 exercises (the cap), with the pool shift moving the fourth
+  // sets to the 2nd/3rd/4th/5th exercises instead of the 2nd/4th.
+  assert.deepEqual(push(60).sets, [5, 4, 4, 4, 4, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
   const long = push(75);
-  // The 7th exercise is a #472 Dumbbell triceps move, which now ends the day instead of the
-  // Cable one (dupe cleanup elsewhere in the catalog shifted this slot's pick).
-  assert.deepEqual(long.sets, [5, 4, 4, 4, 4, 3, 4], 'the 3-set work behind the lead gets a fourth set');
-  assert.equal(long.exercises.at(-1)?.exerciseId, 'dumbbell-tricep-extension-pronated-grip');
+  // The 7th and 8th slots now hold Kettlebell Overhead Triceps Extension, Cable Fly and Cable Rear
+  // Delt Fly, with the day's thinner promoted pool reaching 8 exercises (its documented cap) instead
+  // of 7, ending on a Cable move rather than a #472 Dumbbell triceps one.
+  assert.deepEqual(long.sets, [5, 4, 4, 4, 4, 4, 3, 3], 'the 3-set work behind the lead gets a fourth set');
+  assert.equal(long.exercises.at(-1)?.exerciseId, 'cable-rear-delt-fly');
   assert.equal(long.feasibility.status, 'ok', 'no gap the user could close');
-  assert.equal(long.targetCount, 7);
+  assert.equal(long.targetCount, 8);
 });
 
 test("a 'more' preference reorders the fill without making a full day Limited", () => {

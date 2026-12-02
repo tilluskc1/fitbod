@@ -531,10 +531,14 @@ test('#211: a muscle with no exercise for the gear says so (a once-thin day no l
   const constraints = talkConstraints(talk, undefined, lower.focus);
   const program = todayProgram(gym, lower, [], constraints);
   const preview = customDayPreview(talk, program, adaptWorkout(program, constraints, [], gym.goal, gym), gym, lower.focus);
-  // #472's no-gear Chest/Triceps variety (incline-push-up-wide, body-tricep-press) now fills this
-  // day and trains Triceps directly; the old 'twin' repeat (Diamond Push-Up repeating Push-Up) no
-  // longer happens here. Biceps still has no bodyweight move at all, unaffected by #472.
-  assert.deepEqual(preview.exercises.map((e) => e.exerciseId), ['push-up', 'incline-push-up-wide', 'body-tricep-press']);
+  // #472's no-gear Chest/Triceps variety trains Triceps directly, so the old 'twin' repeat
+  // (Diamond Push-Up repeating Push-Up) does not happen here. Tonight's "ship only zero-finding
+  // promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md) held out the
+  // two entries that used to fill this day's third slot (Incline Push-Up Wide, Body Tricep Press,
+  // both touched by a review finding); with them gone, Incline Push-Up Close Grip - a Triceps-primary
+  // bodyweight move, unaffected by the hold-out - fills the slot instead and the day is one exercise
+  // shorter. Biceps still has no bodyweight move at all, unaffected by #472.
+  assert.deepEqual(preview.exercises.map((e) => e.exerciseId), ['push-up', 'incline-push-up-close-grip']);
   assert.equal(preview.gaps.find((gap) => gap.muscle === 'Triceps'), undefined);
   assert.deepEqual(preview.gaps.find((gap) => gap.muscle === 'Biceps'), { area: 'Arms', muscle: 'Biceps', cause: 'gear' });
   assert.deepEqual(preview.why.find((line) => line.label === 'Not possible here:'),

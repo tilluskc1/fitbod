@@ -66,26 +66,30 @@ test('5-day gym, 60 min: the freed Pull slot goes to the direction the day has l
 
 test('bodyweight and a pull-up bar, 60 min: nothing can take the freed slot, so a Beginner Pull is shorter', () => {
   // Shorter by owner decision (#190): the cap has no exceptions. At bb952db this day was Pull-Up 4, Chin-Up 4,
-  // Plank 4, Russian Twist 4 (Ready, 38 min); #472 added V-Bar Pullup, another bodyweight/pull-up-bar
-  // move for this kit (Wide-Grip Rear Pull-Up was dropped on review: its name implied a risky
-  // behind-the-neck pull, its instructions a normal front one), so the "more variety" step now
-  // prefers V-Bar Pullup and 3/4 Sit-Up over Chin-Up and Plank - same cap (Beginner never gets a
-  // #96 third), same totals, a different (also correct) pick.
+  // Plank 4, Russian Twist 4 (Ready, 38 min). #472 had briefly added V-Bar Pullup, another
+  // bodyweight/pull-up-bar move for this kit, but the owner's tonight-only "ship only zero-finding
+  // promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md) held it out
+  // along with 103 other promoted entries that had any review finding, even an already-fixed one.
+  // With it gone, this kit is back to just Pull-Up and Chin-Up for Back/Biceps, plus Russian Twist
+  // for the core slot - same cap (Beginner never gets a #96 third), same totals, a different
+  // (also correct) pick than either the pre-#472 or the #472-with-V-Bar-Pullup output.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Beginner'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, 3/4 Sit-Up 3');
+  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Russian Twist 3');
   assert.equal(session.feasibility.status, 'limited', label);
   assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
 });
 
-test('bodyweight and a pull-up bar, 60 min, Intermediate: #472\'s third pull-up-bar move fills the #96 third', () => {
-  // #472 also added V-Bar Pullup; Chin-Up now takes the third pull-up-bar back move slot (Wide-Grip
-  // Rear Pull-Up, dropped on review, would otherwise have filled it). Intermediate at 60 min earns
-  // a #96 third for its focus muscle, so this kit is now a full, Ready Pull day instead of limited -
-  // a real behavior change from the added variety, not a bug: #190's cap still holds (one core
-  // exercise, 3 sets), and this kit has no loaded alternative, so a bodyweight third is correct.
+test('bodyweight and a pull-up bar, 60 min, Intermediate: holding out V-Bar Pullup tonight means no #96 third is possible', () => {
+  // #472 had added V-Bar Pullup, which gave Intermediate a third pull-up-bar back move and a #96
+  // third at 60 minutes (full, Ready day). The owner's "ship only zero-finding entries" decision
+  // held V-Bar Pullup out tonight (it was touched by a review finding during #472, even though
+  // already fixed) - with only Pull-Up and Chin-Up left for Back/Biceps on this kit, there is no
+  // third candidate for the focus muscle at all, so Intermediate's output is now identical to
+  // Beginner's: #190's cap still holds, and there is simply nothing left to fill a third with.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Intermediate'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Chin-Up 4, 3/4 Sit-Up 3');
-  assert.equal(session.feasibility.status, 'ok', label);
+  assert.equal(label, 'Pull: Pull-Up 4, Chin-Up 4, Russian Twist 3');
+  assert.equal(session.feasibility.status, 'limited', label);
+  assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
 });
 
 test('every Pull, Legs and Lower keeps the cap, whatever the kit, 20 to 90 min', () => {

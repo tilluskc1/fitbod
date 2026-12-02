@@ -18,10 +18,12 @@ const push = (profile: Profile) => slotProgram(profile, planSlots(plan)[0], []);
 test('UI7-02: a bodyweight day never promises more minutes than its sets actually take', () => {
   const program = push({ ...base, equipment: [] } as Profile);
   const adapted = adaptWorkout(program, { minutes: 45, equipment: 'home' }, [], undefined);
-  // #472's no-gear Chest/Triceps variety (push-up, incline-push-up-medium, body-tricep-press) fills
-  // this day to 12 sets; it no longer needs the small-day ≈ branch, but still never claims more of
-  // the 45 min asked than the timer actually spends.
-  assert.equal(adapted.totalSets, 12);
+  // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
+  // docs/review/472-promoted-exercises.md) held out the #472 no-gear Chest/Triceps variety that
+  // used to fill this day to 12 sets (Incline Push-Up Medium, Body Tricep Press, both touched by a
+  // review finding); with them gone, only Push-Up and the surviving Incline Push-Up Close Grip fill
+  // the day, 8 sets. It still never claims more of the 45 min asked than the timer actually spends.
+  assert.equal(adapted.totalSets, 8);
   const { minutes, approx } = todayGlance(adapted, null, false, 'Build Muscle');
   assert.ok(minutes <= 45 && !approx, `promised ${minutes} min for ${adapted.totalSets} sets`);
 });
@@ -30,19 +32,22 @@ test('UI7-02: a day that fills the requested length shows what it takes, honestl
   const program = push({ ...base, equipment: ['Dumbbell'], support: ['Bench'] } as Profile);
   const adapted = adaptWorkout(program, { minutes: 45, equipment: 'home' }, [], undefined);
   // #203: asked (45) equals saved/program minutes here, so nothing trims; the timer's honest
-  // estimate is shown as-is even when it runs past the ask. #472's extra Dumbbell/Kettlebell
-  // variety now fills a 5th exercise, pushing the honest estimate to 47.
+  // estimate is shown as-is even when it runs past the ask. Tonight's "ship only zero-finding
+  // promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md) held out the
+  // #472 Dumbbell/Kettlebell entry that used to fill a 5th exercise here, so the day is back to 4
+  // exercises, 14 sets, a 40-minute honest estimate.
   assert.deepEqual(todayGlance(adapted, null, false, 'Build Muscle'), {
-    name: 'Push', exercises: 5, sets: 17, minutes: 47, approx: false, adjusted: false,
+    name: 'Push', exercises: 4, sets: 14, minutes: 40, approx: false, adjusted: false,
   });
 });
 
 test('UI7-03: a short session trims isolation before a later compound', () => {
   // 60 min: an Intermediate day with a later compound and isolation behind it (#132 honest rest).
-  // KNOWN RED (#479): #472's bigger candidate pool shifts the seeded shuffle's tie-order between
-  // dumbbell-bench-press and the pre-existing incline-dumbbell-press (neither exercise's own data
-  // changed), and two new multi-muscle entries now outrank lateral-raise for the Chest/Shoulders
-  // caps. Confirmed across every equipment/length/goal variant tried; see #479 for the fix.
+  // KNOWN RED (#479), still reproducing after tonight's #472 hold-out (#472/#481): dumbbell-bench-press
+  // and incline-dumbbell-press now both make the day (neither exercise's own data changed), but a
+  // surviving #472 entry, Seated Side Lateral Raise (same pattern, needs a bench too), still outranks
+  // the built-in Lateral Raise for the Shoulders cap - the same unstable pool-dependent tie-break
+  // #479 tracks, just a different specific competitor now that the pool is smaller. See #479 for the fix.
   const program = push({ ...base, equipment: ['Dumbbell'], support: ['Bench'], sessionMinutes: 60 } as Profile);
   const ids = program.exercises.map((exercise) => exercise.exerciseId);
   assert.ok(ids.includes('dumbbell-bench-press') && ids.includes('lateral-raise'), ids.join(', '));

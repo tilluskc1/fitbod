@@ -110,7 +110,10 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
     assert.deepEqual([...(planChipOf(curls.plan) ?? [])].slice(1), ['limited', 'Limited · no biceps work'], 'Plan chip');
 
     // #472 added enough Kettlebell press/triceps variety that a Kettlebell-only Push day is Ready
-    // now; a Machine-only Pull day still has nowhere near enough gear for five alternatives.
+    // now. Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
+    // docs/review/472-promoted-exercises.md) held out the catalog's only Machine pull/biceps moves,
+    // so a Machine-only Pull day now has zero pulling or biceps exercises at all - infeasible, not
+    // merely limited - though it still offers the same five capability alternatives.
     const thinPush: Profile = { ...base, daysPerWeek: 3, equipment: ['Machine'], loads: {}, sessionMinutes: 60 };
     const push = screens(Today, Plan, thinPush, 'Pull');
     assert.equal(programFor(thinPush, 'Pull').feasibility?.alternatives.length, 5);
@@ -119,7 +122,7 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
     assert.equal((push.today.match(/class="feasibility__alt"/g) ?? []).length, 3);
     assert.match(push.today, /<button[^>]*>More in Equipment<\/button>/);
     assert.equal((push.plan.match(/feasibility__alt|More in Equipment/g) ?? []).length, 0);
-    assert.equal(planChipOf(push.plan)?.[1], 'limited');
+    assert.equal(planChipOf(push.plan)?.[1], 'none');
 
     const ready = screens(Today, Plan, fullGear, 'Push');
     assert.doesNotMatch(plain(ready.today), /Limited session|Not enough equipment|Add |Allow /);

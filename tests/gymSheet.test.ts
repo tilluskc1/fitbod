@@ -21,15 +21,14 @@ test('#149: each setup shows what still fits against the saved gear', () => {
   // Asked (45) equals the saved program length, so #203's trim never runs (it only trims an ask
   // under the saved length); the day is shown as generated, and the timer's honest-rest estimate for
   // that set/exercise mix can land a little over the ask (oneMinutesModel.test.ts's "never over the
-  // ask" check explicitly skips this same-length case for the same reason). #472's added Dumbbell
-  // chest/shoulder variety (Bent-Arm Dumbbell Pullover, Dumbbell One-Arm Upright Row) changed which
-  // exercises fill this day, nudging the honest estimate from under 45 to 47.
+  // ask" check explicitly skips this same-length case for the same reason). Tonight's "ship only
+  // zero-finding promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md)
+  // held out every Dumbbell variant this day used to fill its Triceps slot with, so the slot goes
+  // unfilled and the day is Incline Dumbbell Press, Dumbbell Shoulder Press, Dumbbell Bench Press and
+  // Seated Side Lateral Raise - 4 exercises, honest estimate 40 min.
   assert.ok(home.minutes > 0 && home.minutes <= 50, `${home.minutes} min`);
-  // #472's round-3 content-correctness pass dropped/reworded catalog entries elsewhere, which
-  // reshuffled the pool-order tie-break (#479, known generator bug, not fixed here) for this day's
-  // Triceps slot: it now lands on Dumbbell Tricep Extension - Pronated Grip instead of the
-  // no-gear Body Tricep Press, so this Chest/Shoulders/Triceps Push day is now all-Dumbbell and a
-  // bodyweight setup fits nothing.
+  // With the Triceps slot unfilled, this Chest/Shoulders/Triceps Push day is now all-Dumbbell start
+  // to finish, so a bodyweight setup still fits nothing.
   const bodyweight = options[2];
   assert.equal(bodyweight.kind, 'none');
   assert.equal(setupConsequence(bodyweight, 'Push'), 'Nothing in Push works');

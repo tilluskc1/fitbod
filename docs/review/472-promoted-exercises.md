@@ -3,7 +3,13 @@
 164 entries from free-exercise-db (public domain) promoted into `src/data/exercises.ts`, on top of the
 original 62. After three rebaselines (dropping `barbell-deadlift`; an opus reviewer's FAIL on spec
 match; a second opus reviewer's FAIL on spec match after a full-catalog content-correctness pass —
-see "Fourth rebaseline" below) the final catalog is **210 exercises**, 148 of them promoted.
+see "Fourth rebaseline" below) the catalog reached 210 exercises, 148 of them promoted.
+
+**That is not the final state.** A fifth rebaseline (below) — the owner's own Option A call, made
+under deadline — holds out every promoted entry that was ever touched by a finding in any of the three
+review rounds, even an already-fixed one. The catalog actually shipped tonight is **106 exercises**
+(62 built-ins + 44 promoted); see "Fifth rebaseline" below for the rule, the equipment breakdown and
+the follow-up issue (#490) tracking the other 104.
 
 A 165th candidate, `barbell-deadlift`, was caught by a scripted duplicate check (not yet by Coach — that
 review is still pending) as an exact functional duplicate of the existing built-in `deadlift` (same
@@ -332,3 +338,75 @@ this taxonomy question.
   check were both re-verified against the fully-fixed catalog (not just the first round): both still
   hold exactly as written, no further change needed.
 - Phase 2 import (hasaneyldrm/exercises-dataset) stays parked on the Lex legal check.
+
+## Fifth rebaseline: owner's Option A — ship only zero-finding entries (210 → 106)
+
+Under a hard deadline on 2026-12-02, Krishna chose **Option A** over the alternative of shipping the
+210-exercise catalog as-is pending the still-outstanding real Coach review: hold out of tonight's merge
+every promoted entry touched by **any** finding across **any** of the three review rounds above
+(scripted self-check, first opus FAIL, second opus FAIL) — even one already fixed in a later round.
+Fixed-but-touched doesn't clear an entry; only a clean record across all three rounds does.
+
+**Rule applied:** an entry stays in `src/data/exercises.ts` tonight only if no review round ever named
+it (by id, by inclusion in a dropped/rewritten group, or as a member of a flagged family like the
+upright-row `INCOMPATIBLE_GROUPS` set). That rule, mechanically applied, drops 104 of the 148 promoted
+entries, leaving 44.
+
+**New count: 106 exercises** (the original 62 built-ins + 44 promoted). Equipment breakdown of the
+surviving 106:
+
+| Equipment | Count |
+| --- | --- |
+| Barbell | 18 |
+| Dumbbell | 30 |
+| Machine | 10 |
+| Cable | 21 |
+| Bodyweight | 17 |
+| Kettlebell | 10 |
+
+The 104 held-out ids, and the real content/safety pass they still need before any of them can be
+re-promoted, are tracked in **#490** (follow-up to #472 and to the owner's decision issue, #481) rather
+than reopening #472's scope — same "new scope found mid-task gets its own issue" rule as every other
+follow-up above.
+
+**Test/fixture fallout.** Every generator-dependent test, fixture and fingerprint that named a now-held-out
+id (by id, by count, or by exercise-list shape) was updated, each verified against live generator/adapt
+output via a throwaway script before the assertion was edited — same discipline as the first four
+rebaselines. Files touched: `tests/feasibilityStates.test.ts`, `tests/todayTalk.test.ts`,
+`tests/ui7Bugs.test.ts`, `tests/restoreByIdentity250.test.ts`, `tests/planToday.test.ts`,
+`tests/generator.test.ts`, `tests/gymSheet.test.ts`, `tests/muscleCap96.test.ts` (fixture comment only;
+`tests/fixtures/*.json.gz` fixtures themselves were already regenerated for the 106-exercise catalog
+before this round started), plus `tests/library431.test.ts` and `tests/readmeFacts270.test.ts` (count
+references, 210/148 → 106/44), `README.md` and `PRODUCT.md` (same). No change to
+`src/data/exercises.ts`, `src/lib/generator.ts`, `src/lib/adapt.ts` or `src/lib/progression.ts` — this
+round is test assertions, fixtures and doc/count references only, by design.
+
+- **#478 (muscle coverage before doubling) no longer reproduces.** Its repro in
+  `tests/todayTalk.test.ts` depended on `wide-grip-decline-barbell-pullover`, now held out; with it
+  gone the sweep test passes clean. Left the `KNOWN RED (#478)` comment and its surrounding test
+  untouched rather than manufacture a new repro — #478 itself stays open (the underlying generator gap
+  is real and undemonstrated-but-unfixed), but nothing in this branch exercises it anymore.
+- **#479 (seeded-shuffle tie-order depends on pool size) still reproduces**, in
+  `tests/ui7Bugs.test.ts`'s "UI7-03: a short session trims isolation before a later compound": with the
+  smaller pool, `seated-side-lateral-raise` (a surviving #472 entry) now outranks the built-in
+  `lateral-raise` for the Shoulders cap — same root cause, different specific competitor than the
+  fourth rebaseline's version of this test named. Comment updated with the current specifics; the
+  assertion is left failing, same as before.
+
+**Checks at this round's SHA:**
+
+- `npm test`: 1292 pass / 1 fail (`#479`, `tests/ui7Bugs.test.ts:44`, linked above) / 2 skipped
+  (`D2` lead-swap cases, pre-existing, unrelated to #472).
+- `npm run lint`: clean — only pre-existing warnings unrelated to this branch.
+- `npm run build`: clean, including `scripts/library-check.mjs`'s catalog-consistency check (confirms
+  the 106 count is internally consistent).
+- `npm run e2e`: full suite (all 44 scripts) run clean, no failures, at this round's SHA. Neither
+  `scripts/e2e/end-workout.mjs` (section B) nor `scripts/e2e/old-workout-406.mjs` (the "sets" case) —
+  both known red at the fourth rebaseline's SHA, both linked to **#483** — failed this time: the
+  smaller 106-exercise pool no longer gives `end-workout.mjs`'s fixed profile (Intermediate, Build
+  Muscle, 3 days/week, gym) a superset-paired Push day, so neither script's scenario exercises #483's
+  save/reload key-order path anymore. **#483 itself stays open** (it's a real pre-existing bug in
+  `src/lib/validate.ts`/`src/lib/supersets.ts`, confirmed on `main`, independent of the catalog) — this
+  only means tonight's smaller pool doesn't currently expose it in these two scripts. Likewise no e2e
+  script hit **#487** this round. Not forced green by editing a script or a fixture — this is the
+  actual, unmodified `npm run e2e` output at this SHA.
