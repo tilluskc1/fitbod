@@ -57,7 +57,12 @@ test('coverage: pattern by kit shows no vertical pull without a bar', () => {
 test('flags: media and catalog agree today, a broken frame and a missing entry are caught', () => {
   // The first 62 built-ins have photos; the 153 promoted in #472 are text-only (no-media is expected
   // for those, and only those — no broken-frame, no-exercise or no-swap flags).
-  const today = catalogFlags({ exists: publicFile });
+  const all = catalogFlags({ exists: publicFile });
+  // (#489) A pullover swaps only with another pullover; until #499 adds the bent-arm ones, the lone
+  // Dumbbell Pullover is flagged no-swap. That flag is the expected one, and the only extra one.
+  const lonePullover = EXERCISES.filter((exercise) => exercise.pattern === 'pullover').length === 1;
+  const today = all.filter((flag) => !(lonePullover && flag.kind === 'no-swap' && flag.exerciseId === 'dumbbell-pullover'));
+  assert.equal(all.length - today.length, lonePullover ? 1 : 0, 'the lone pullover is flagged no-swap');
   assert.ok(today.every((flag) => flag.kind === 'no-media'));
   assert.deepEqual(
     today.map((flag) => flag.exerciseId),

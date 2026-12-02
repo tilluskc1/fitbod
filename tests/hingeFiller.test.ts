@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exerciseById } from '../src/data/exercises.ts';
+import { EXERCISES, exerciseById } from '../src/data/exercises.ts';
+import { canPerform, capabilitiesFor } from '../src/lib/capabilities.ts';
 import { patternsOf } from '../src/lib/feasibility.ts';
 import { buildPlan, generateWorkout } from '../src/lib/generator.ts';
 import type { Equipment, Experience, Profile, SupportEquipment } from '../src/types.ts';
@@ -19,6 +20,9 @@ const profileOf = (kit: string, overrides: Partial<Profile> = {}): Profile => ({
 });
 const picks = (profile: Profile, dayIndex: number) =>
   generateWorkout(profile, buildPlan(profile)[dayIndex], dayIndex).exercises.map((item) => exerciseById(item.exerciseId)!);
+// (#489) The generator's own rule: a pullover stands in only when no real vertical pull is performable and not excluded.
+const noRealVerticalPull = (profile: Profile) => !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull'
+  && canPerform(profile, exercise, capabilitiesFor(profile)) && !profile.exclusions.includes(exercise.id));
 const isHinge = (id: string) => patternsOf(exerciseById(id)!).includes('hinge');
 
 test('Upper A at 60 and 90 min fills its slots without a hinge; its Back work is rows and pulldowns (#120)', () => {
@@ -32,10 +36,9 @@ test('Upper A at 60 and 90 min fills its slots without a hinge; its Back work is
     const back = day.filter((exercise) => exercise.muscles[0] === 'Back');
     assert.ok(back.length > 0, label);
     // Face Pull is rear-delt work (#131); every other Back pick is a row or pulldown, or a pullover
-    // standing in for the vertical pull a kit with no bar or cable lacks (#489).
-    const noVerticalPull = !day.some((exercise) => exercise.pattern === 'vertical_pull');
+    // standing in for a vertical pull, exactly where the generator allows it (#489).
     for (const exercise of back) {
-      assert.match(exercise.pattern, noVerticalPull ? /^((horizontal|vertical)_pull|shoulder_horizontal_abduction|pullover)$/
+      assert.match(exercise.pattern, noRealVerticalPull(profile) ? /^((horizontal|vertical)_pull|shoulder_horizontal_abduction|pullover)$/
         : /^((horizontal|vertical)_pull|shoulder_horizontal_abduction)$/, label);
     }
   }

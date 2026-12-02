@@ -108,13 +108,14 @@ test('#489: with no real vertical pull (home dumbbells + bench), a pullover is t
   for (const days of [3, 5, 6]) {
     for (const { name, picked } of week(at(...HOME, days))) {
       const ids = picked.map((exercise) => exercise.id);
-      if (/^Pull/.test(name)) assert.ok(ids.includes('dumbbell-pullover'), `${days}d ${name}: ${ids.join(', ')}`);
-      if (/^(Push|Legs|Lower)/.test(name)) assert.ok(!ids.includes('dumbbell-pullover'), `${days}d ${name}: ${ids.join(', ')}`);
+      const hasPullover = picked.some((exercise) => exercise.pattern === 'pullover');
+      if (/^Pull/.test(name)) assert.ok(hasPullover, `${days}d ${name}: ${ids.join(', ')}`);
+      if (/^(Push|Legs|Lower)/.test(name)) assert.ok(!hasPullover, `${days}d ${name}: ${ids.join(', ')}`);
     }
   }
   // Excluding every real vertical pull opens the stand-in on a gym too.
   const noVertical = at(...GYM, 3, { exclusions: EXERCISES.filter((exercise) => exercise.pattern === 'vertical_pull').map((exercise) => exercise.id) });
-  assert.ok(week(noVertical).find((day) => day.name === 'Pull')!.picked.some((exercise) => exercise.id === 'dumbbell-pullover'));
+  assert.ok(week(noVertical).find((day) => day.name === 'Pull')!.picked.some((exercise) => exercise.pattern === 'pullover'));
 });
 
 // ---- #489: a jump squat is plyometric, never a squat ----
@@ -141,6 +142,16 @@ test('#489: a plyometric move is never a main lift and never interchangeable wit
     for (const { name, picked } of week(at([], [], days))) {
       const ids = picked.map((exercise) => exercise.id);
       if (ids.includes(JUMP.id)) assert.ok(picked.some((exercise) => exercise.pattern === 'squat' || exercise.pattern === 'lunge'), `${days}d ${name}: the squat slot is a real squat`);
+    }
+  }
+});
+
+test('#489: a pullover only ever swaps with a pullover, both ways', () => {
+  for (const profile of [at(...GYM, 3), at(...HOME, 3), at(['Dumbbell', 'Machine', 'Cable'], ['Bench'], 3)]) {
+    for (const exercise of EXERCISES) {
+      const swaps = rankedReplacements(exercise, profile, [], EXERCISES.length);
+      const mixed = swaps.filter((swap) => (swap.pattern === 'pullover') !== (exercise.pattern === 'pullover'));
+      assert.deepEqual(mixed.map((swap) => swap.id), [], exercise.id);
     }
   }
 });
