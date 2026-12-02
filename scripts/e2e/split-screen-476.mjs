@@ -89,7 +89,7 @@ try {
     await page.locator('.plan-open-split').click();
     await page.waitForSelector('.split-map');
     check(await page.getByText('Your word moves the map.').count() === 1, `${where}: split screen kicker missing`);
-    const chips = ['Legs sore', 'Back tight', 'Short on time'];
+    const chips = ['Legs sore', 'Short on time', 'Back tight'];
     for (const label of chips) check(await page.getByRole('button', { name: label }).count() === 1, `${where}: "${label}" chip missing`);
     const fresh = await mapStates(page);
     for (const muscle of ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes']) {

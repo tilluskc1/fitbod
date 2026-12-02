@@ -33,8 +33,8 @@ const daysSinceLabel = (days: number | null): string =>
 /** (#476) The split screen's 3 canned chips, each a shorthand for a `WeekInput`; "Short on time" carries no muscle. */
 const CHIPS: { label: string; areas?: Area[] }[] = [
   { label: 'Legs sore', areas: ['Legs'] },
-  { label: 'Back tight', areas: ['Back'] },
   { label: 'Short on time' },
+  { label: 'Back tight', areas: ['Back'] },
 ];
 
 /**
