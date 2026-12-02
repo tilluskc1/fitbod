@@ -1,9 +1,10 @@
-// (#397, rewritten for #430) Ending and leaving a workout, ask-first. The black dock Resume/End buttons, the
-// "Unfinished" card and the old Finish-sheet chips are gone (#430); an open workout is one quiet row on Today.
+// (#397, rewritten for #430, dock updated for #486) Ending and leaving a workout, ask-first. The "Unfinished"
+// card and the old Finish-sheet chips are gone (#430); an open workout is one quiet row on Today, and #486
+// made the hero's dock agree with that row: both read "Resume workout" while one is open, same handler.
 // The page clock is pinned (lesson 35), so idle times are exact. Checks at 390x844 and 360x780:
-// A. Idle 15 min: the row reads "Push paused · 1 of N sets"; the dock still says Preview workout, the centre
-//    button says Ask, nothing says Resume workout or End. Opening and closing the workout without acting
-//    writes nothing (still paused); after Resume, the first logged set books the time away into pausedMs.
+// A. Idle 15 min: the row reads "Push paused · 1 of N sets"; the dock now reads Resume workout too (#486),
+//    the centre button says Ask, nothing says End. Opening and closing the workout without acting writes
+//    nothing (still paused); after Resume, the first logged set books the time away into pausedMs.
 // B. Expiry with sets: idle 7 h, a reload saves the workout to history with its sets byte-identical, the end
 //    time at the last set, the plan not moved (Push still next), and a one-time note.
 // C. Expiry with no sets: the workout just closes; no note, no history.
@@ -18,7 +19,8 @@
 // G. Midnight: a set at 23:50 is still in progress at 23:58; idle past midnight (00:20) saves it. (The
 //    23:58 -> 00:03 case is in tests/askFirst430.test.ts: logging a set starts a rest, and idle time counts
 //    from the rest's end.)
-// H. (ruling 4a) A described day open with a set: Preview -> Start of the same day resumes it, no conflict.
+// H. A described day open with a set: the dock's Resume workout (#486) reopens the same session directly,
+//    no preview dialog and no conflict sheet.
 // I. Restoring a backup whose open workout differs: this phone's stays open, the backup's sets are saved to
 //    Progress, and the restore notice says so.
 // Screenshots only when E2E_SHOTS is set.
@@ -116,12 +118,12 @@ async function later(page, at) {
   await page.reload();
   await page.waitForSelector('.t7-hero');
 }
-/** Today's dock and centre button never offer Start, Resume or End while a workout is open (#430). */
+/** Today's dock resumes (#486, agreeing with the row), but never ends, and the centre button stays Ask (#430). */
 async function askFirst(page, where) {
   const dock = squash(await page.locator('.today + .flow-dock').innerText().catch(() => ''));
-  check(/Preview workout/.test(dock), `${where}: the dock reads "${dock}", not Preview workout`);
-  check(await page.getByRole('button', { name: /^(Resume workout|End workout|End|Finish workout)$/ }).count() === 0,
-    `${where}: a Resume workout / End button is still on Today`);
+  check(/Resume workout/.test(dock), `${where}: the dock reads "${dock}", not Resume workout`);
+  check(await page.getByRole('button', { name: /^(End workout|End|Finish workout)$/ }).count() === 0,
+    `${where}: an End button is still on Today`);
   check(await page.locator('nav.tabbar .tab-action').getAttribute('aria-label') === 'Ask', `${where}: the centre button is not Ask`);
 }
 
@@ -319,7 +321,8 @@ try {
     check(await offered(page) === 'Push', `${where} F: after Save and switch, Today offers "${await heroTitle(page)}"`);
     await page.close();
 
-    // H. (ruling 4a) A described day open with a set: Preview -> Start of the same day resumes it, no conflict.
+    // H. A described day open with a set: the dock's Resume workout (#486) reopens the same session
+    //    directly, no preview dialog and no conflict sheet.
     page = await fresh(browser, width, height, noon);
     await page.getByRole('button', { name: 'Switch workout' }).click();
     await page.locator('.sheet--switch').waitFor();
@@ -333,10 +336,10 @@ try {
     const describedOpen = await stored(page);
     check(describedOpen.current?.slotSeq === undefined && doneSets(describedOpen.current).length === 1,
       `${where} H: the described day did not open unlinked with one set`);
-    await page.getByRole('button', { name: 'Preview workout' }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+    await page.getByRole('button', { name: 'Resume workout' }).first().click();
     await page.waitForSelector('.lg-ex');
-    check(await page.getByRole('button', { name: /^Back to / }).count() === 0, `${where} H: starting the open described day showed the conflict sheet`);
+    check(await page.getByRole('dialog').count() === 0 && await page.getByRole('button', { name: /^Back to / }).count() === 0,
+      `${where} H: resuming the open described day showed a preview dialog or the conflict sheet`);
     state = await stored(page);
     check(state.current?.id === describedOpen.current.id && doneSets(state.current).length === 1 && state.history.length === 0,
       `${where} H: "${described}" started again did not resume the open workout`);

@@ -2152,6 +2152,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             workoutOpen={Boolean(current)}
             logged={openDone}
             openRow={openRow}
+            current={current}
+            onResume={() => resumeWorkout()}
             onPreview={() => setSheet({ kind: 'preview' })}
             onAdjust={() => setSheet({ kind: 'adjust' })}
             onOpenLength={() => setSheet({ kind: 'length' })}

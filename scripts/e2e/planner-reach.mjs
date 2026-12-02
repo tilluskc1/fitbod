@@ -3,8 +3,8 @@
 // at 390x844, 360x780 and 390x650 (iPhone Chrome's visible area), with and without the backup
 // reminder, and with the keyboard open on the text box. The entry also clears the dock by at least
 // 8px (#276), including right after Finish while the "Workout saved." toast shows.
-// (#279) The dock's primary label ("Preview workout", also with a session running since #430)
-// is one line high; "Short on time or gear?" keeps its whole text and a 44px target; no sideways scroll.
+// (#279) The dock's primary label ("Preview workout", or "Resume workout" with a session running,
+// #486) is one line high; "Short on time or gear?" keeps its whole text and a 44px target; no sideways scroll.
 // A message floats only on Today: on Train it never covers Finish or Minimize, and with a save
 // error showing, Retry and Data stay tappable.
 //
@@ -138,7 +138,7 @@ async function dockLabels(page, where, want) {
   check(got.label === want, `${where}: dock primary says "${got.label}", want "${want}"`);
   check(got.lines === 1 && got.height < got.lineHeight * 1.5, `${where}: "${got.label}" is ${got.lines} lines (${got.height}px high), want one line`);
   check(got.primaryHeight >= 44, `${where}: dock primary ${got.primaryHeight}px tall, want 44`);
-  if (want === 'Preview workout') {
+  if (want === 'Preview workout' || want === 'Resume workout') {
     check(/Short on time or gear\?$/.test(got.adjust ?? ''), `${where}: adjust action reads "${got.adjust}"`);
     check(!got.adjustClipped, `${where}: adjust action clipped`);
     check(got.adjustHeight >= 44, `${where}: adjust action ${got.adjustHeight}px tall, want 44`);
@@ -271,10 +271,11 @@ try {
     await train.waitForSelector('.lg-ex');
     await train.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
     // (#279) A running session (no planner entry then): Today's dock label stays on one line.
-    // (#430) The dock keeps Preview workout; the workout resumes from the row above it.
+    // (#486) The dock now reads Resume workout while a session is open, agreeing with the resume row
+    // above it (#430's "Preview workout stays" was the bug: it disagreed with that same row).
     await train.getByRole('button', { name: 'Minimize workout' }).click();
     await train.waitForSelector('.t7-hero');
-    await dockLabels(train, `${width}x${height}-running`, 'Preview workout');
+    await dockLabels(train, `${width}x${height}-running`, 'Resume workout');
     await shot(train, `${width}x${height}-running`);
     await train.locator('.rrow__go').click();
     await train.waitForSelector('.lg-ex');

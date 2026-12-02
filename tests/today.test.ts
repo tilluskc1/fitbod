@@ -9,9 +9,11 @@ import { completeSession, createSession, logSet, updatePerformedSet } from '../s
 import { liveAdapted, liveExercises, targetReason } from '../src/lib/liveProgression.ts';
 import type { Profile } from '../src/types.ts';
 
-// Render the actual screen. (#430, ruling 4a) Today shows the plan, never the open workout: an open session
-// with other targets changes nothing on it.
-test('Today shows the plan, the same with or without an open workout', async () => {
+// Render the actual screen. (#430, ruling 4a) first had Today show the plan, never the open workout; #486
+// made the hero's status chip and dock action read the open session too (the same `rowKind` the resume
+// row above them reads), so those two differ on purpose when a session is open. Everything else — the
+// workout list, its sets and minutes — still comes from the plan, not the open session's own targets.
+test('Today shows the plan, the same with or without an open workout (except the open status itself)', async () => {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: 'custom',
@@ -41,9 +43,19 @@ test('Today shows the plan, the same with or without an open workout', async () 
     assert.match(text, /3 × 9 @ 15 kg each/);
     assert.doesNotMatch(text, /8 sets|2 × 9/);
     assert.match(text, /1 \/11 sets logged/, 'only the logged count reads from the open workout');
-    const plainOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    // (#486) The hero chip reads "In progress · 1 of 8" (the open session's own sets) and the dock
+    // reads "Resume workout" while open, agreeing with the resume row above them.
+    assert.match(text, /In progress · 1 of 8/);
+    assert.match(text, /Resume workout/);
+    // (#486) The hero chip and the dock's primary button read the open session on purpose; strip those
+    // two elements from the raw markup (rather than their rendered text, which differs by design) before
+    // comparing everything else.
+    const stripOpenStatus = (html: string) => html
+      .replace(/<span class="t7-state[^"]*">[\s\S]*?<\/span>[\s\S]*?<\/span>/, '')
+      .replace(/<button class="pill-primary"[^>]*>[\s\S]*?<\/button>/, '');
+    const plainOf = (html: string) => stripOpenStatus(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     const counts = / [01] \/11 sets logged| [01]\/11 sets today/g;
-    assert.equal(plainOf(render(false)).replace(counts, ''), text.replace(counts, ''),
+    assert.equal(plainOf(render(false)).replace(counts, ''), plainOf(render(true)).replace(counts, ''),
       'nothing else on Today reads the open workout');
   } finally {
     await server.close();
