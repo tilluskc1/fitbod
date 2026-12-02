@@ -22,14 +22,19 @@ export const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 interface Props {
   week: WeekPlan;
   now: Date;
-  /** 'full' names every day in words (the split screen); 'compact' is one letter each (the plan screen's strip). */
+  /**
+   * 'full' names every day in words; 'compact' is one letter each. Both the split and plan screens
+   * use 'compact' (the default) — a single slim row is a hard requirement on both (map/strip visible
+   * without scrolling at 360/390), and full words don't fit that row's height budget. 'full' exists
+   * for a future wider layout that can afford it.
+   */
   mode?: 'full' | 'compact';
 }
 
 /**
- * (#476) The Monday-through-Sunday rotation, shared between the split screen (full) and the plan
- * screen (compact) so both read the exact same stored `WeekPlan` instead of two components each
- * deciding their own label for a day type (lesson 33).
+ * (#476) The Monday-through-Sunday rotation, shared between the split and plan screens so both read
+ * the exact same stored `WeekPlan` instead of two components each deciding their own label for a
+ * day type (lesson 33).
  */
 export default function WeekStrip({ week, now, mode = 'compact' }: Props) {
   const todayKey = dayKey(now);

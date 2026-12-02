@@ -68,7 +68,7 @@ export default function SplitScreen({ history, week, now, onApply, onChooseMysel
   const weekInput: WeekInput = {
     ...(sore.length ? { sore } : {}),
     ...(focus.length ? { focus } : {}),
-    ...(shortOnTime ? { shortOnTime: true } : {}),
+    shortOnTime,
   };
 
   const preview = withTodayInput(week, now, weekInput);
@@ -88,6 +88,10 @@ export default function SplitScreen({ history, week, now, onApply, onChooseMysel
       ? `Today moved to ${DAY_TYPE_WORD[previewToday.type]} and only today changed; the rest of the week stays as composed.${shortOnTime ? ' Short on time pairs exercises into supersets.' : ''}`
       : "That didn't need to change today's rotation.";
 
+  // Week-wide, on purpose: the map answers "is Core overdue, and has the composer already responded
+  // this week" (the explainer card is about the whole week's composition), while Plan's own
+  // `todayAbsAdded` answers a different question — "is today's session the one that covers it" —
+  // so the two are deliberately scoped differently, not a bug to unify.
   const absAdded = preview.days.some((day) => day.type === 'Abs');
   const days = daysSinceTrained(history, now);
   const rows = MAP_MUSCLES.map((muscle) => {

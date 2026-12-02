@@ -49,14 +49,18 @@ export function daysSinceTrained(history: WorkoutRecord[], now: Date): Map<Muscl
 
 export type MuscleRowState = 'rested' | 'sore' | 'overdue';
 
+// Must match weekRotation.ts's CORE_IDLE_DAYS (importing it here would cycle back through
+// weekRotation.ts -> muscleStatus.ts for daysSinceTrained).
+const CORE_OVERDUE_DAYS = 7;
+
 /**
  * (#476) The split screen's per-row tag: "Sore · you said" beats everything else (the lifter's own
- * word on their body), else "Overdue → added" for Core once it has gone `idleDays` or more (or never
- * trained) and the week composer actually added an Abs day for it, else "Rested".
+ * word on their body), else "Overdue → added" for Core once it has gone `CORE_OVERDUE_DAYS` or more
+ * (or never trained) and the week composer actually added an Abs day for it, else "Rested".
  */
 export function muscleRowState(muscle: MuscleGroup, days: number | null, sore: readonly MuscleGroup[], absAdded: boolean): MuscleRowState {
   if (sore.includes(muscle)) return 'sore';
-  if (muscle === 'Core' && absAdded && (days === null || days >= 1)) return 'overdue';
+  if (muscle === 'Core' && absAdded && (days === null || days >= CORE_OVERDUE_DAYS)) return 'overdue';
   return 'rested';
 }
 

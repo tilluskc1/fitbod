@@ -112,6 +112,28 @@ test('a described sore day overrides the computed rotation for today only', () =
   }
 });
 
+test('sore input that does not overlap today\'s muscles leaves the day untouched, not falsely "changed by you"', () => {
+  const week: WeekPlan = {
+    weekStart: '2026-11-30',
+    builtAt: MONDAY.toISOString(),
+    days: [
+      { date: '2026-11-30', type: 'Upper' },
+      { date: '2026-12-01', type: 'Lower' },
+      { date: '2026-12-02', type: 'Rest' },
+      { date: '2026-12-03', type: 'Upper' },
+      { date: '2026-12-04', type: 'Lower' },
+      { date: '2026-12-05', type: 'Full' },
+      { date: '2026-12-06', type: 'Abs' },
+    ],
+  };
+  // Today (Mon) is an Upper day; "Legs sore" names no Upper muscle, so nothing about today should move.
+  const result = withTodayInput(week, MONDAY, { sore: ['Quads'] });
+  const today = result.days.find((d) => d.date === '2026-11-30')!;
+  assert.equal(today.type, 'Upper', 'an unrelated sore muscle does not change an unrelated day type');
+  assert.equal(today.changedByYou, undefined, 'nothing actually changed, so changedByYou stays unset');
+  assert.deepEqual(result, week, 'the whole week is returned untouched, same reference-equal days');
+});
+
 test('a focus description wins outright when it names a day type exactly', () => {
   const week: WeekPlan = {
     weekStart: '2026-11-30',

@@ -175,13 +175,14 @@ export function withTodayInput(week: WeekPlan, now: Date, input: WeekInput): Wee
   } else if (sore.length > 0 && DAY_TYPE_MUSCLES[current.type].some((muscle) => sore.includes(muscle))) {
     type = leastSoreDayType(sore);
   }
-  const changed = type !== current.type || Boolean(input.shortOnTime) !== Boolean(current.supersets) || Boolean(focusType) || sore.length > 0;
+  const supersetsNext = input.shortOnTime === undefined ? current.supersets : input.shortOnTime;
+  const changed = type !== current.type || supersetsNext !== current.supersets;
   if (!changed) return week;
   const days = [...week.days];
   days[index] = {
     ...current,
     type,
-    ...(input.shortOnTime === undefined ? {} : { supersets: input.shortOnTime }),
+    supersets: supersetsNext,
     changedByYou: true,
   };
   return { ...week, days };
