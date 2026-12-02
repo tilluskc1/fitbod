@@ -458,6 +458,13 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    Check: the PR names any day/profile that changed `feasibility.status` (not just its exercise picks)
    under a non-saved equipment choice, and flags it to product rather than silently rebaselining past it.
 
+55. **Re-promoting held-out entries moves the generator's picks even when every kept entry is correct.**
+   #490 re-added 84 entries; the #211 sweep (green on main) went red (#478) and 269 saved-gym days
+   went from a partial day to `0 of N sets` under hotel/bodyweight/bands (#498).
+   Rule: run the equipment-override sweep (saved/home/hotel/bodyweight/bands per profile/day) on main
+   and on the branch, and put the row counts in the PR; file generator causes, do not rebaseline past them.
+   Check: `docs/review/490-content-safety-pass.md` lists the sweep and its counts.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.

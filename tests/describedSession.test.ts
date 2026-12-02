@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
+import { exerciseById } from '../src/data/exercises.ts';
 import { adaptWorkout } from '../src/lib/adapt.ts';
 import { buildPlan } from '../src/lib/generator.ts';
 import { liveAdapted, liveExercises } from '../src/lib/liveProgression.ts';
@@ -27,8 +28,9 @@ const slots = planSlots(buildPlan(gym));
 const START = '2026-11-07T15:00:00.000Z';
 const TODAY = dayKey(new Date(START));
 const TOMORROW = dayKey(new Date(Date.parse(START) + 24 * 3600 * 1000));
-// A Legs day with the back sore: home gym, 45 min. #472's duplicate cleanup (dropping
-// lying-leg-curls, a dupe of leg-curl) shifted this slot's pick back to the built-in Leg Curl.
+// A Legs day with the back sore: home gym, 45 min. The hamstring slot is whichever knee_flexion move the
+// generator picks (it moved from Leg Curl to Nordic Curl as #472/#490 grew the pool of tied candidates),
+// so the test finds it by pattern instead of by a hard-coded id.
 const talk: TalkState = { equipment: 'home', minutes: 45, train: ['Legs'], skip: ['Back'], sore: ['Back'], pain: false, notices: [] };
 const constraints = talkConstraints(talk, undefined, slots[0].focus);
 const program = todayProgram(gym, slots[0], [], constraints);
@@ -41,7 +43,8 @@ const legacy = createSession({ id: 'l', name: slots[0].name, dayIndex: slots[0].
   exercises: liveExercises(live, gym, []), now: START, durationMin: live.minutes });
 const override = (date: string): TodayOverride => ({ date, minutes: 45, equipment: ['Dumbbell'], support: [], appliedAt: START,
   choice: 'home', focus: constraints.focus, skip: constraints.skip });
-const hamstring = session.exercises.findIndex((exercise) => exercise.exerciseId === 'leg-curl');
+const HAMSTRING_ID = session.exercises.find((exercise) => exerciseById(exercise.exerciseId)?.pattern === 'knee_flexion')?.exerciseId;
+const hamstring = session.exercises.findIndex((exercise) => exercise.exerciseId === HAMSTRING_ID);
 const swapped = swapPendingExercise(session, hamstring, { exerciseId: 'goblet-squat', name: 'Goblet Squat', weight: 20, reps: 10 });
 
 test('#220: a described session is the one with no slot link, never judged by name', () => {
@@ -55,7 +58,7 @@ test('#220: a described session is the one with no slot link, never judged by na
 test('#220: a running described session\'s status is its own exercises judged against what was asked', () => {
   assert.equal(live.name, 'Lower', '#296: Legs alone is the Lower preset, named so on every screen');
   assert.ok(hamstring >= 0);
-  assert.equal(session.exercises.filter((exercise) => exercise.exerciseId === 'leg-curl').length, 1);
+  assert.equal(session.exercises.filter((exercise) => exercise.exerciseId === HAMSTRING_ID).length, 1);
   const before = describedSessionStatus(session, override(TODAY), gym);
   assert.deepEqual(before, describedDayStatus(constraints, program, live, gym), 'unchanged session reads as its preview did');
   assert.equal(before?.status, 'ready');

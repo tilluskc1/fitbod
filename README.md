@@ -65,11 +65,12 @@ before clearing site data, changing phones or moving into the installed app.
 
 ## Catalog
 
-106 exercises across gym, home and bodyweight kits. The first 62 each have two photographs from
+190 exercises across gym, home and bodyweight kits. The first 62 each have two photographs from
 [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain / Unlicense); the other
-44, promoted for planner variety (#472), are text-only and render with the app's photo fallback. A
-further 104 promoted candidates were held out of this merge pending a real content/safety pass; see
-`docs/review/472-promoted-exercises.md` for which ones and why.
+128, promoted for planner variety (#472, #490), are text-only and render with the app's photo fallback.
+#472 promoted 44 and held out 104 further candidates pending a real content/safety pass
+(`docs/review/472-promoted-exercises.md`); #490 ran that pass and kept 84 of the 104, dropping 20 for
+duplication or unsupervised-training safety (`docs/review/490-content-safety-pass.md`).
 `tests/readmeFacts270.test.ts` checks this count against `src/data/exercises.ts`.
 
 ## Known limitations

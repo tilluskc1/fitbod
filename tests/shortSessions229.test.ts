@@ -131,6 +131,8 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // 104 promoted entries touched by any finding, even an already-fixed one, are held out pending a
   // real content/safety pass (see docs/review/472-promoted-exercises.md). Same line counts
   // (240/720/240), thinner pool, new hashes.
+  // Recomputed a fifth time for #490's content/safety pass (84 of those 104 re-promoted, 190 exercises
+  // in total, docs/review/490-content-safety-pass.md); same line counts, fuller pool, new hashes.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -142,7 +144,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 5afed801ab0fc93c'); // Beginners only (#88); recomputed for the owner's 106-exercise merge
-  assert.equal(fingerprint(60, 60), '720 086597e06cdcb21d'); // recomputed for the owner's 106-exercise merge
-  assert.equal(fingerprint(60, 45), '240 8c6c856ea57ec19f'); // Beginners only (#88); recomputed for the owner's 106-exercise merge
+  assert.equal(fingerprint(45, 45), '240 3691db293f9365fe'); // Beginners only (#88); recomputed for #490's 190-exercise catalog
+  assert.equal(fingerprint(60, 60), '720 ee34b5f3f1835446'); // recomputed for #490's 190-exercise catalog
+  assert.equal(fingerprint(60, 45), '240 231999171bd5fe2c'); // Beginners only (#88); recomputed for #490's 190-exercise catalog
 });

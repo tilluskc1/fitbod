@@ -444,10 +444,13 @@ test('#211: sweep — every muscle of an asked area is trained or named, no skip
               assert.equal(gap.cause, cause, `${at}: ${muscle}`);
               // Covering comes before a second exercise for an asked muscle: time leaves a muscle out
               // only when no asked muscle has two exercises.
-              // KNOWN RED (#478): home/30min/Chest+Arms+Legs minus Back doubles Chest
-              // (wide-grip-decline-barbell-pullover, a correctly-tagged #472 entry) while Triceps gets
-              // nothing. The builder never enforced this invariant as a hard rule; #472's bigger pool
-              // just exposed the gap. See #478 for the fix; this assertion stays red until it lands.
+              // KNOWN RED (#478): red again after #490 re-promoted the dumbbell/barbell pullovers and
+              // Barbell Rear Delt Row. First repro: home/30min/Shoulders+Arms+Legs minus Back doubles
+              // Shoulders (Overhead Press + Barbell Rear Delt Row) while Triceps gets nothing; with that
+              // entry removed, hotel/30min/Chest+Arms+Legs doubles Chest (Incline Dumbbell Press +
+              // Bent-Arm Dumbbell Pullover) while Glutes gets nothing. The builder never enforced this
+              // invariant as a hard rule; green on main only because the held-out entries were the
+              // ones that triggered it. See #478 for the fix; this assertion stays red until it lands.
               if (cause === 'time') {
                 const asked = musclesOf(train);
                 const doubled = asked.filter((item) => live.exercises.filter((e) => primaryOf(e.exerciseId) === item).length > 1);
@@ -532,13 +535,11 @@ test('#211: a muscle with no exercise for the gear says so (a once-thin day no l
   const program = todayProgram(gym, lower, [], constraints);
   const preview = customDayPreview(talk, program, adaptWorkout(program, constraints, [], gym.goal, gym), gym, lower.focus);
   // #472's no-gear Chest/Triceps variety trains Triceps directly, so the old 'twin' repeat
-  // (Diamond Push-Up repeating Push-Up) does not happen here. Tonight's "ship only zero-finding
-  // promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md) held out the
-  // two entries that used to fill this day's third slot (Incline Push-Up Wide, Body Tricep Press,
-  // both touched by a review finding); with them gone, Incline Push-Up Close Grip - a Triceps-primary
-  // bodyweight move, unaffected by the hold-out - fills the slot instead and the day is one exercise
-  // shorter. Biceps still has no bodyweight move at all, unaffected by #472.
-  assert.deepEqual(preview.exercises.map((e) => e.exerciseId), ['push-up', 'incline-push-up-close-grip']);
+  // (Diamond Push-Up repeating Push-Up) does not happen here. #472/#481 held out the entries that
+  // fill this day's later slots (Incline Push-Up Wide, Body Tricep Press); #490 re-promoted both
+  // (docs/review/490-content-safety-pass.md), so Body Tricep Press is the Triceps-primary bodyweight
+  // move again. Biceps still has no bodyweight move at all.
+  assert.deepEqual(preview.exercises.map((e) => e.exerciseId), ['push-up', 'incline-push-up-wide', 'body-tricep-press']);
   assert.equal(preview.gaps.find((gap) => gap.muscle === 'Triceps'), undefined);
   assert.deepEqual(preview.gaps.find((gap) => gap.muscle === 'Biceps'), { area: 'Arms', muscle: 'Biceps', cause: 'gear' });
   assert.deepEqual(preview.why.find((line) => line.label === 'Not possible here:'),

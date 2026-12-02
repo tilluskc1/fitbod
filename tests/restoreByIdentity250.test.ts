@@ -73,9 +73,9 @@ test('#250: shortening a running Push mid-session and restoring lists each exerc
   assert.ok(full.exercises.some((exercise) => exercise.exerciseId === 'barbell-bench-press'));
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Incline Push-Up Close Grip, this day's
-  // pattern-mate before tonight; Incline Dumbbell Press (unaffected by the hold-out) fills that role now.
-  assert.ok(full.exercises.some((exercise) => exercise.exerciseId === 'incline-dumbbell-press'));
-  assert.equal(exerciseById('barbell-bench-press')?.pattern, exerciseById('incline-dumbbell-press')?.pattern, 'two exercises, one pattern');
+  // pattern-mate before tonight; Smith Machine Close-Grip Bench Press fills that role now.
+  assert.ok(full.exercises.some((exercise) => exercise.exerciseId === 'smith-machine-close-grip-bench-press'));
+  assert.equal(exerciseById('barbell-bench-press')?.pattern, exerciseById('smith-machine-close-grip-bench-press')?.pattern, 'two exercises, one pattern');
   const running = log(start(full), 'barbell-bench-press', 60);
   for (const minutes of [15, 20, 30, 45]) {
     const short = dayAt(push, { minutes });
@@ -213,39 +213,42 @@ test('#250 (#247): an ambiguous replacement stands alone and owes nothing; every
   // Press fills its role now, and its own ranked replacement is Dumbbell Bench Press - same
   // horizontal_push pattern as both the bench press already logged and the incline itself, so the
   // replacement's credit is still ambiguous between two exercises, not one.
-  const replacement = replacementFor(full, 'incline-dumbbell-press');
+  const replacement = replacementFor(full, 'smith-machine-close-grip-bench-press');
   // Kept half and replacement of the incline while bench is also logged: both presses are in the session.
   let halves = log(start(full), 'barbell-bench-press', 60);
-  halves = log(halves, 'incline-dumbbell-press');
-  halves = swap(halves, 'incline-dumbbell-press', full);
+  halves = log(halves, 'smith-machine-close-grip-bench-press');
+  halves = swap(halves, 'smith-machine-close-grip-bench-press', full);
   halves = log(halves, replacement.id);
   // Swapped before a set, then a shorten puts the incline back in the session before the restore.
   let early = log(start(full), 'barbell-bench-press', 60);
-  early = swap(early, 'incline-dumbbell-press', full);
+  early = swap(early, 'smith-machine-close-grip-bench-press', full);
   early = log(early, replacement.id);
   early = restorePendingWorkout(early, dayAt(push, { minutes: 20 }), gym, []);
-  // Both cases restore with the replacement literally last (index 6); "stands alone" means it owes
-  // nothing and never shares credit with the incline. The incline's own pending differs by case: one
-  // set was logged against it directly before the swap in "kept half", none in "swapped early".
-  for (const [label, running, inclinePending] of [['kept half', halves, 3], ['swapped early, restored twice', early, 4]] as const) {
+  // "Kept half" restores with the replacement literally last (index 6); "swapped early" keeps it in the
+  // press's own slot (index 4, the press reinserted right after it). Either way the replacement owes
+  // nothing. Both presses owe their 3 sets minus 1: in "kept half" a set was logged against the press
+  // before the swap; in "swapped early" the 20-minute shorten drops the press from the day, so the
+  // restore credits its replacement's set against it (the same credit as the "owes its sets minus its
+  // replacement's 1" check above).
+  for (const [label, running, inclinePending, replacementAt] of [['kept half', halves, 2, 6], ['swapped early, restored twice', early, 2, 4]] as const) {
     const restored = restorePendingWorkout(running, full, gym, []);
     const list = ids(restored);
     assert.deepEqual(done(restored), done(running), label);
     assert.equal(new Set(list).size, list.length, `${label}: ${list.join(', ')}`);
-    assert.equal(list.indexOf(replacement.id), 6, `${label}: the replacement stands alone: ${list.join(', ')}`);
+    assert.equal(list.indexOf(replacement.id), replacementAt, `${label}: the replacement stands alone: ${list.join(', ')}`);
     assert.equal(pendingOf(restored, replacement.id), 0, label);
     assert.equal(pendingOf(restored, 'barbell-bench-press'), 4, `${label}: bench owes only its own`);
-    assert.equal(pendingOf(restored, 'incline-dumbbell-press'), inclinePending, `${label}: the incline owes its own`);
+    assert.equal(pendingOf(restored, 'smith-machine-close-grip-bench-press'), inclinePending, `${label}: the incline owes its own`);
   }
 });
 
 test('#250 review 3: neighbours a shorten cut back to their logged sets are never paired', () => {
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Bent Arm Dumbbell Pullover, this day's second
-  // non-lead exercise before tonight; Incline Dumbbell Press (unaffected by the hold-out) fills that
+  // non-lead exercise before tonight; Smith Machine Close-Grip Bench Press fills that
   // role now, alongside overhead-press.
   let running = log(start(dayAt()), 'overhead-press');
-  running = log(running, 'incline-dumbbell-press');
+  running = log(running, 'smith-machine-close-grip-bench-press');
   const fifteen = restorePendingWorkout(running, dayAt(push, { minutes: 15 }), gym, []);
   const twenty = dayAt(push, { minutes: 20 });
   const restored = restorePendingWorkout(fifteen, twenty, gym, []);
@@ -259,11 +262,8 @@ test('#250 review 3: a travel day and back never loses an exercise that was not 
   const pull = slots.find((slot) => slot.name === 'Pull')!;
   const full = dayAt(pull);
   let running = start(full, pull);
-  // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
-  // docs/review/472-promoted-exercises.md) held out Alternating Renegade Row, the day's other
-  // horizontal_pull before tonight; Bent Over Two-Dumbbell Row (unaffected by the hold-out) fills
-  // that role now.
-  running = log(running, 'bent-over-two-dumbbell-row');
+  // Alternating Renegade Row (restored by #490) is the day's other horizontal_pull again.
+  running = log(running, 'alternating-renegade-row');
   running = restorePendingWorkout(running, dayAt(pull, { equipment: 'hotel' }), gym, []);
   const fifteen = dayAt(pull, { minutes: 15 });
   const restored = restorePendingWorkout(running, fifteen, gym, []);
@@ -292,7 +292,7 @@ test('#250 fuzz guard: never worse than main (3d9f3d1) on wrong pending, lost, c
 test('#250: #188 setup segments survive a shorten and restore', () => {
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Pull's old shared pick (Rear Delt Fly's gym-day
-  // slot now goes to a different exercise per kit); Push now shares Incline Dumbbell Press across
+  // slot now goes to a different exercise per kit); Push now shares Smith Machine Close-Grip Bench Press across
   // both the gym and hotel kit instead, so this test uses Push.
   const full = dayAt(push);
   const hotel = dayAt(push, { equipment: 'hotel' });
@@ -357,18 +357,18 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Incline Push-Up Close Grip; Incline Dumbbell
   // Press fills its role now, 3rd in the day, with Dumbbell Bench Press as its ranked replacement.
-  const replacement = replacementFor(full, 'incline-dumbbell-press');
+  const replacement = replacementFor(full, 'smith-machine-close-grip-bench-press');
   let running = log(start(full), 'barbell-bench-press', 60);
   running = log(running, 'overhead-press', 30);
   // The incline is swapped before it has a set: nothing of it is kept, so nothing splits.
-  running = swap(running, 'incline-dumbbell-press', full);
+  running = swap(running, 'smith-machine-close-grip-bench-press', full);
   running = log(running, replacement.id);
-  assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', replacement.id,
-    'cable-seated-lateral-raise', 'tricep-dumbbell-kickback', 'kettlebell-overhead-triceps-extension']);
+  assert.deepEqual(ids(running), ['barbell-bench-press', 'wide-grip-decline-barbell-pullover', 'overhead-press', 'barbell-rear-delt-row',
+    replacement.id, 'tricep-dumbbell-kickback']);
   const restored = restorePendingWorkout(running, full, gym, []);
   assert.deepEqual(done(restored), done(running));
   assert.equal(pendingOf(restored, 'overhead-press'), 3, 'overhead press owes its 4 minus its own 1');
-  assert.equal(pendingOf(restored, 'incline-dumbbell-press'), 3, 'the incline (swapped away, the only one missing) owes its 4 minus its replacement\'s 1');
+  assert.equal(pendingOf(restored, 'smith-machine-close-grip-bench-press'), 2, 'the incline (swapped away, the only one missing) owes its 3 minus its replacement\'s 1');
   assert.equal(pendingOf(restored, replacement.id), 0);
   const ohp = restored.exercises.find((exercise) => exercise.exerciseId === 'overhead-press')!;
   assert.equal(ohp.originalPlannedSets, 4, 'overhead press is not read as cut short');

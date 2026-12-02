@@ -93,16 +93,13 @@ test('a today-only 30 min day: Today, Plan header, Up next and View session show
   agree(seen, '30', '6', '14');
 });
 
-test('a bodyweight day that does not fill its time reads ≈, honestly', async () => {
+test('a bodyweight day that fills its time reads honest minutes, not ≈', async () => {
   const { slot, program } = firstDay(bodyweight);
   const adapted = adaptWorkout(program, defaultConstraints(bodyweight), [], bodyweight.goal);
   const seen = await surfaces({ who: bodyweight, program, focus: slot.focus, adapted, current: null, overridden: false, equipment: 'bodyweight' });
-  // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
-  // docs/review/472-promoted-exercises.md) held out the #472 no-gear Chest/Triceps variety
-  // (Incline Push-Up Medium, Body Tricep Press) that used to fill this day to 3 exercises / 12 sets
-  // / 32 min; with them gone, the day is back to Push-Up and Incline Push-Up Close Grip, 2 exercises
-  // / 8 sets, thin enough to read ≈25 again.
-  agree(seen, '≈25', '2', '8');
+  // #472's no-gear Chest/Triceps variety (incline-push-up-medium, body-tricep-press) fills this
+  // day to 3 exercises / 12 sets / 32 min; it is no longer thin enough to read ≈.
+  agree(seen, '32', '3', '12');
   assert.doesNotMatch(seen.plan, /Adjusted for today/);
 });
 
@@ -162,9 +159,9 @@ test('a bodyweight day keeps the same honest minutes on every surface after Star
   const { slot, program } = firstDay(bodyweight);
   const adapted = adaptWorkout(program, defaultConstraints(bodyweight), [], bodyweight.goal);
   const day = { who: bodyweight, program, focus: slot.focus, adapted, overridden: false, equipment: 'bodyweight' as const };
-  // Held out tonight (see above): the day is 2 exercises / 8 sets / ≈25 min.
-  agree(await surfaces({ ...day, current: null }), '≈25', '2', '8');
-  agree(await surfaces({ ...day, current: start(bodyweight, adapted) }), '≈25', '2', '8');
+  // #472's no-gear Chest/Triceps variety fills this day to 3 exercises / 12 sets / 32 min (see above).
+  agree(await surfaces({ ...day, current: null }), '32', '3', '12');
+  agree(await surfaces({ ...day, current: start(bodyweight, adapted) }), '32', '3', '12');
 });
 
 test('todayGlance: the same minutes and ≈ before and after Start', () => {
@@ -228,9 +225,10 @@ test('todayGlance: nothing outside the running session moves its minutes', () =>
 test('todayGlance: a stored session reads sensibly with or without its asked length', () => {
   const { program } = firstDay(bodyweight);
   const adapted = adaptWorkout(program, defaultConstraints(bodyweight), [], bodyweight.goal);
-  // Held out tonight (see above): the day is thin again, so both reads land on the same ≈25.
+  // #472's no-gear Chest/Triceps variety (see above) fills this day for real now, so the asked
+  // length no longer clamps it to an approximate figure: both reads land on the same honest 32.
   // Sessions saved before #200 hold the asked length, which is still what is written.
-  assert.deepEqual(pick(glance(adapted, start(bodyweight, adapted, 60), bodyweight)), [25, true]);
+  assert.deepEqual(pick(glance(adapted, start(bodyweight, adapted, 60), bodyweight)), [32, false]);
   // A record without durationMin: rests as the timer runs them (full), and no ≈ since the asked length is unknown.
-  assert.deepEqual(pick(glance(adapted, { ...start(bodyweight, adapted), durationMin: undefined }, bodyweight)), [25, false]);
+  assert.deepEqual(pick(glance(adapted, { ...start(bodyweight, adapted), durationMin: undefined }, bodyweight)), [32, false]);
 });
