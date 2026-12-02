@@ -20,11 +20,15 @@ interface Props {
   onBack: () => void;
 }
 
-const ROW_STATE_LABEL: Record<MuscleRowState, (days: number | null) => string> = {
-  sore: () => 'Sore · you said',
-  overdue: () => 'Overdue → Abs added',
-  rested: (days) => (days === null ? 'Never trained' : days === 0 ? 'Trained today' : `${days} day${days === 1 ? '' : 's'} ago`),
+/** (#476 restyle) The row's state tag, separate from the raw days-since-trained numeral (shown on its own). */
+const ROW_STATE_TAG: Record<MuscleRowState, string> = {
+  sore: 'Sore · you said',
+  overdue: 'Overdue → Abs added',
+  rested: 'Rested',
 };
+
+const daysSinceLabel = (days: number | null): string =>
+  days === null ? 'never trained' : days === 0 ? 'trained today' : `${days} day${days === 1 ? '' : 's'} since trained`;
 
 /** (#476) The split screen's 3 canned chips, each a shorthand for a `WeekInput`; "Short on time" carries no muscle. */
 const CHIPS: { label: string; areas?: Area[] }[] = [
@@ -89,7 +93,8 @@ export default function SplitScreen({ history, week, now, onApply, onChooseMysel
   const rows = MAP_MUSCLES.map((muscle) => {
     const daysAgo = days.get(muscle) ?? null;
     const state = muscleRowState(muscle, daysAgo, sore, absAdded);
-    return { muscle, daysAgo, state, label: ROW_STATE_LABEL[state](daysAgo) };
+    const tag = state === 'rested' && daysAgo === null ? 'Never trained' : ROW_STATE_TAG[state];
+    return { muscle, daysAgo, state, tag };
   });
 
   return (
@@ -127,18 +132,27 @@ export default function SplitScreen({ history, week, now, onApply, onChooseMysel
         />
       </div>
 
+      <div className="split-map__head" aria-hidden="true">
+        <span>Muscle</span>
+        <span>Days since trained</span>
+      </div>
       <div className="split-map" role="list" aria-label="Muscle status">
         {rows.map((row) => (
           <div className="split-map__row" role="listitem" key={row.muscle}>
-            <span className="split-map__muscle">{row.muscle}</span>
-            <span className={`split-map__state split-map__state--${row.state}`}>{row.label}</span>
+            <span className="split-map__left">
+              <span className="split-map__muscle">{row.muscle}</span>
+              <span className={`split-map__state split-map__state--${row.state}`}>{row.tag}</span>
+            </span>
+            <span className="split-map__days" aria-label={daysSinceLabel(row.daysAgo)}>
+              {row.daysAgo === null ? '–' : row.daysAgo}
+            </span>
           </div>
         ))}
       </div>
 
-      <WeekStrip week={preview} now={now} mode="full" />
-
       <p className="note-card">{explainer}</p>
+
+      <WeekStrip week={preview} now={now} mode="compact" />
 
       <button
         type="button"

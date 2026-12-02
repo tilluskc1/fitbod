@@ -1400,7 +1400,7 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
-/* ---------- Week strip (#476): the composed rotation, full on the split screen, compact on Plan. ---------- */
+/* ---------- Week strip (#476): the composed rotation. Compact (one slim row) on both the split screen and Plan; "full" mode is unused but kept for any screen that wants words. ---------- */
 .week-strip {
   display: flex;
   gap: 6px;

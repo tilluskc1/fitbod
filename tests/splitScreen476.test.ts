@@ -40,24 +40,33 @@ async function render(history: WorkoutRecord[], week: WeekPlan = WEEK, now: Date
   }
 }
 
-test('#476 the split screen opens on today\'s own rotation, the 3 chips, all 7 map rows and the week in words', async () => {
+test('#476 the split screen opens on today\'s own rotation, the muscle map as the hero, and a compact week strip', async () => {
   const text = await render([]);
   assert.match(text, /Your word moves the map\./);
   assert.match(text, /Lower today, your usual rotation\./);
   assert.match(text, /Legs sore/);
   assert.match(text, /Back tight/);
   assert.match(text, /Short on time/);
+  assert.match(text, /Muscle Days since trained/, 'the map has its own column headers');
   for (const muscle of ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes', 'Core']) {
     assert.match(text, new RegExp(muscle), muscle);
   }
   assert.match(text, /Never trained/, 'an empty history reads every muscle as never trained');
-  assert.match(text, /Mon Upper/);
-  assert.match(text, /Sun Abs/);
+  assert.match(text, /–/, 'never-trained rows show a dash, not a day count, for the numeral');
+  assert.match(text, /Overdue → Abs added/, 'Core is overdue once the idle-Core Abs day is added');
+  // The week strip is compact (letters, not words) so it stays a single slim row under the map.
+  assert.match(text, /Mon U/);
+  assert.match(text, /Sun A/);
+  assert.doesNotMatch(text, /Mon Upper/, 'compact mode, not full words');
   assert.match(text, /Start with this plan/);
   assert.match(text, /Choose a split myself/);
+
+  const mapIndex = text.indexOf('Muscle Days since trained');
+  const stripIndex = text.indexOf('Mon U');
+  assert.ok(mapIndex > -1 && stripIndex > -1 && mapIndex < stripIndex, 'the muscle map sits above the week strip');
 });
 
-test('#476 a muscle trained today reads "Trained today", not "Never trained"', async () => {
+test('#476 a muscle trained today reads "Rested" plus a "0" numeral, not "Never trained"', async () => {
   const history: WorkoutRecord[] = [{
     id: 'r1',
     date: NOW.toISOString(),
@@ -74,5 +83,5 @@ test('#476 a muscle trained today reads "Trained today", not "Never trained"', a
     }],
   } as unknown as WorkoutRecord];
   const text = await render(history);
-  assert.match(text, /Core Trained today/);
+  assert.match(text, /Core Rested 0/);
 });

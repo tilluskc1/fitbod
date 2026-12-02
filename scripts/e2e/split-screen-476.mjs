@@ -101,6 +101,14 @@ try {
     check(fresh.Core === 'Overdue → Abs added', `${where}: fresh Core reads "${fresh.Core}"`);
     const headlineBefore = squash(await page.locator('.split-screen .page-title').innerText());
     check(/your usual rotation/.test(headlineBefore), `${where}: undescribed headline reads "${headlineBefore}"`);
+
+    // The muscle map is the hero: visible without scrolling, with the week strip reduced to one
+    // slim row underneath it rather than crowding it or pushing it below the fold.
+    const mapBox = await page.locator('.split-map').boundingBox();
+    const stripBox = await page.locator('.week-strip').boundingBox();
+    check(!!mapBox && mapBox.y < height, `${where}: muscle map not visible without scrolling (top ${mapBox?.y})`);
+    check(!!stripBox && stripBox.height < 70, `${where}: week strip is not a single slim row (height ${stripBox?.height})`);
+    check(!!mapBox && !!stripBox && mapBox.y < stripBox.y, `${where}: week strip sits above the muscle map`);
     await shot(page, 'split-fresh', where);
 
     // 3. "Legs sore": the headline drops "your usual rotation" and the three leg rows turn sore,
@@ -122,7 +130,7 @@ try {
     await page.getByRole('button', { name: 'Legs sore' }).click();
     await page.getByPlaceholder('Legs are sore, short on time.').fill('Chest and back today.');
     await page.getByRole('button', { name: 'Short on time' }).click();
-    await page.waitForSelector('.week-strip--full .week-strip__day--today .week-strip__badge');
+    await page.waitForSelector('.week-strip--compact .week-strip__day--today .week-strip__badge');
     await shot(page, 'split-described', where);
 
     // 5. Apply it, and Plan reflects exactly what was described: the compact strip's SS badge,
