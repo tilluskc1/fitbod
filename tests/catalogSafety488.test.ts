@@ -202,3 +202,14 @@ test('#489 review: a pullover never takes a feasible real vertical pull\'s place
   }
   assert.ok(checked > 600, `swept ${checked} days with a feasible real vertical pull`);
 });
+
+test('#489 review 3: beside a pull-up, the bent-arm pullover still fills a chest-accessory slot (dumbbells + bench + bar)', () => {
+  // Intermediate, 4 days, 30 min, Upper B: main's 6 exercises, the pull-up and the pullover both kept.
+  const profile = at(['Dumbbell'], ['Bench', 'Pull-up bar'], 4, { sessionMinutes: 30 });
+  const index = buildPlan(profile).findIndex((day) => day.name === 'Upper B');
+  const session = generateWorkout(profile, buildPlan(profile)[index], index);
+  const ids = session.exercises.map((entry) => entry.exerciseId);
+  assert.equal(ids.length, 6, ids.join(', '));
+  assert.ok(ids.includes('pull-up') && ids.includes('bent-arm-dumbbell-pullover'), ids.join(', '));
+  assert.ok(!session.feasibility.coverage.some((item) => item.exerciseIds.includes('bent-arm-dumbbell-pullover')), 'covers nothing');
+});

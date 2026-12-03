@@ -172,7 +172,11 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
     && !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && available(exercise));
   // Slot counting reads a pullover as the vertical-pull-shaped move it was before its retag (one per day
   // beside a pulldown, a new movement on a Push day). Coverage and the lead still read its real pattern.
-  const slotPattern = (exercise: Exercise) => (exercise.pattern === 'pullover' ? 'vertical_pull' : exercise.pattern);
+  // Once the day's vertical-pull slot holds a real pull, a Chest-primary pullover may still fill a
+  // chest-accessory slot in the variation pass, without counting against the vertical-pull cap (#489 review 3).
+  let accessoryPass = false;
+  const slotPattern = (exercise: Exercise) => (exercise.pattern !== 'pullover' ? exercise.pattern
+    : accessoryPass && exercise.muscles[0] === 'Chest' && picked.some((item) => item.pattern === 'vertical_pull') ? 'pullover' : 'vertical_pull');
   const eligible = EXERCISES.filter(
     (exercise) =>
       available(exercise) &&
@@ -305,7 +309,14 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   }
 
   // 3. Only add a variation of a movement already used if slots remain.
-  for (const exercise of compoundFirst) {
+  accessoryPass = true;
+  // With a real vertical pull already in the day, a Chest-primary pullover takes its chest-accessory
+  // slot first, as it did before its retag; without one, real vertical pulls still go ahead of it.
+  const realPullPicked = picked.some((item) => item.pattern === 'vertical_pull');
+  const variationOrder = realPullPicked
+    ? [...compoundFirst].sort((a, b) => Number(b.pattern === 'pullover') - Number(a.pattern === 'pullover'))
+    : compoundFirst;
+  for (const exercise of variationOrder) {
     if (picked.length >= target) break;
     if (canTake(exercise, true)) take(exercise);
   }
