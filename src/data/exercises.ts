@@ -218,6 +218,11 @@ export const EXERCISES: Exercise[] = [
   { id: 'smith-machine-upright-row', name: 'Smith Machine Upright Row', muscles: ['Shoulders', 'Back'], equipment: 'Machine', pattern: 'horizontal_pull', secondaryPatterns: ['elbow_flexion'], needs: ['machine'], stations: ['smith-machine'], instructions: 'With an overhand grip on the Smith bar at thigh height, pull it straight up along the machine\'s fixed vertical track to chest height, then lower with control.' },
   { id: 'v-bar-pullup', name: 'V-Bar Pullup', muscles: ['Back', 'Biceps', 'Shoulders'], equipment: 'Bodyweight', pattern: 'vertical_pull', secondaryPatterns: ['elbow_flexion'], needs: ['pull-up-bar'], instructions: 'Hang from a V-bar handle attachment with your palms facing each other, pull your chin above the bar, then lower all the way down under control.' },
 
+  // Back (#504, Coach 2026-12-02): the pulls that need no bar. The door-frame row fills the row slot on a
+  // day with no load; the Y-T-W raise is an accessory only (never a main lift, a lead, or a real pull's swap).
+  { id: 'door-frame-row', name: 'Door-Frame Row', muscles: ['Back', 'Biceps', 'Shoulders'], equipment: 'Bodyweight', pattern: 'horizontal_pull', secondaryPatterns: ['elbow_flexion'], needs: [], instructions: 'Stand facing an open doorway and grip the vertical frame edges at chest height with both hands — the frame itself, never the door or handle. Walk your feet back toward the threshold and lean back with straight arms until your body is on an incline, then pull your chest to the frame and squeeze your shoulder blades together. Only use a sturdy, unpainted/non-slick frame edge with a secure hand grip.' },
+  { id: 'prone-y-t-w-raise', name: 'Prone Y-T-W Raise', muscles: ['Back', 'Shoulders'], equipment: 'Bodyweight', pattern: 'shoulder_horizontal_abduction', secondaryPatterns: [], needs: [], instructions: 'Lie face down on a mat with arms extended in front. Raise into a Y, lower, then repeat in a T (arms straight out to the sides) and a W (elbows bent in to the ribs), squeezing the shoulder blades together on every rep. No load, keep the raise low and the neck neutral — don\'t crane the head up.' },
+
   // Shoulders (#490)
   { id: 'alternating-cable-shoulder-press', name: 'Alternating Cable Shoulder Press', muscles: ['Shoulders', 'Triceps'], equipment: 'Cable', pattern: 'vertical_push', secondaryPatterns: ['elbow_extension'], needs: ['cable'], stations: ['cable-crossover'], instructions: 'Standing between two cables set at shoulder height, press one handle straight overhead while holding the other steady at your shoulder, then switch sides as you lower.' },
   { id: 'barbell-rear-delt-row', name: 'Barbell Rear Delt Row', muscles: ['Back', 'Shoulders', 'Biceps'], equipment: 'Barbell', pattern: 'horizontal_pull', secondaryPatterns: ['elbow_flexion'], needs: ['barbell'], instructions: 'Hinge forward with a flat back and a wide overhand grip on the bar; pull it up to your upper chest with your elbows flared out wide to target the rear delts, then lower until your arms are straight.' },
@@ -323,6 +328,10 @@ export function areIncompatible(a: string, b: string): boolean {
 export const SAME_PRIMARY_GROUPS: string[][] = [
   ['pull-up', 'chin-up'],
 ];
+
+/** (#504, Coach 2026-12-02) Accessory-only moves: never the main lift, never the day's pull volume, never
+ *  offered in place of a main lift, and never enough on their own to keep a day alive. */
+export const ACCESSORY_ONLY: ReadonlySet<string> = new Set(['prone-y-t-w-raise']);
 
 /** Whether two exercises count as the same primary muscle for a swap: exact match, or a listed pair. */
 export function samePrimaryMuscle(a: Exercise, b: Exercise): boolean {

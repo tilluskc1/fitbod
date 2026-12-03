@@ -116,7 +116,7 @@ test('#219: Today and Plan show a described day\'s status and reasons as the pre
       // Ready, although the generator calls it short of pressing and pulling.
       { equipment: 'hotel', minutes: 60, train: ['Arms'], skip: ['Chest'], sore: [], pain: false, notices: [] },
       // Limited for gear: bodyweight has no back exercise.
-      { equipment: 'bodyweight', minutes: 30, train: ['Back', 'Core'], skip: [], sore: [], pain: false, notices: [] },
+      { equipment: 'bodyweight', minutes: 30, train: ['Back', 'Arms'], skip: [], sore: [], pain: false, notices: [] },
       // Limited with a twin: Diamond Push-Up repeats Push-Up.
       { equipment: 'bodyweight', minutes: 45, train: ['Chest', 'Arms'], skip: [], sore: [], pain: false, notices: [] },
     ];
@@ -170,7 +170,7 @@ test('#219: the Adjust review of a described day shows its reasons, never the ge
     const { default: Adapt } = await load('/src/screens/AdaptScreen.tsx');
     for (const talk of [
       { equipment: 'hotel', minutes: 45, train: ['Arms'], skip: ['Chest'], sore: [], pain: false, notices: [] },
-      { equipment: 'bodyweight', minutes: 30, train: ['Back', 'Core'], skip: [], sore: [], pain: false, notices: [] },
+      { equipment: 'bodyweight', minutes: 30, train: ['Back', 'Arms'], skip: [], sore: [], pain: false, notices: [] },
     ] as TalkState[]) {
       const { constraints, program, live, preview } = day(talk);
       // The rebuilt day carries the generator's planned-day verdict; the review must not show it.

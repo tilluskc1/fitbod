@@ -297,7 +297,10 @@ test('a day with no loaded compound keeps four-set compounds and its total', () 
   }
   // #472 added push-up-wide and v-bar-pullup, two more compound Bodyweight moves that now fill
   // this Pull-up-bar/Dip-bars day: 4 compounds at 4 sets + 1 isolation at 3 sets = 19.
-  assert.equal(upper.reduce((sum, exercise) => sum + exercise.planned.length, 0), 19);
+  // #504: with no loaded row the door-frame row takes V-Bar Pullup's place (a row beside the pull-up,
+  // not a second vertical pull). The 45-minute cut then drops Body Tricep Press and Chin-Up from the
+  // end of the priority order: Push-Up, Pull-Up, Door-Frame Row, Incline Push-Up Wide, 4 compounds at 4 sets = 16.
+  assert.equal(upper.reduce((sum, exercise) => sum + exercise.planned.length, 0), 16);
   const bare = profileOf({ equipment: [], support: [] });
   const pushUp = generateWorkout(bare, buildPlan(bare)[0], 0).exercises.find((exercise) => exercise.exerciseId === 'push-up');
   assert.equal(pushUp?.planned.length, 4);

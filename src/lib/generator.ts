@@ -1,4 +1,4 @@
-import { EQUIPMENT_OPTIONS, EXERCISES, SUPPORT_OPTIONS, areIncompatible, exerciseById } from '../data/exercises.ts';
+import { ACCESSORY_ONLY, EQUIPMENT_OPTIONS, EXERCISES, SUPPORT_OPTIONS, areIncompatible, exerciseById } from '../data/exercises.ts';
 import type {
   Exercise,
   MuscleGroup,
@@ -143,6 +143,9 @@ export interface GeneratedSession {
 
 /** (#489) When a day is cut short, a pullover goes as a second vertical-pull-shaped move would: after the
  *  day's first move of each movement. Cut order only; coverage and the lead read its real pattern. */
+/** (#504) The back moves that need nothing at all: a fallback for a kit with no loaded row. */
+export const NO_LOAD_BACK: ReadonlySet<string> = new Set(['door-frame-row', 'prone-y-t-w-raise']);
+
 const cutPattern = (exercise: Exercise) => (exercise.pattern === 'pullover' ? 'vertical_pull' : exercise.pattern);
 
 /**
@@ -177,10 +180,17 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   let accessoryPass = false;
   const slotPattern = (exercise: Exercise) => (exercise.pattern !== 'pullover' ? exercise.pattern
     : accessoryPass && exercise.muscles[0] === 'Chest' && picked.some((item) => item.pattern === 'vertical_pull') ? 'pullover' : 'vertical_pull');
+  // (#504, Coach 2026-12-02) The no-load back moves (door-frame row, prone Y-T-W raise) stand in only
+  // where the kit has no loaded row: they fill a bodyweight day's row slot and back accessory, and never
+  // take a dumbbell, kettlebell or cable row's place. Neither is a vertical pull, so with no bar that slot stays empty.
+  // A loaded row is Back-first: an upright row (Shoulders-first) does not count.
+  const noLoadBackStandsIn = !EXERCISES.some((exercise) => exercise.pattern === 'horizontal_pull'
+    && exercise.muscles[0] === 'Back' && exercise.equipment !== 'Bodyweight' && available(exercise));
   const eligible = EXERCISES.filter(
     (exercise) =>
       available(exercise) &&
       (exercise.pattern !== 'pullover' || pulloverStandsIn || (exercise.muscles[0] === 'Chest' && day.focus.includes('Chest'))) &&
+      (!NO_LOAD_BACK.has(exercise.id) || noLoadBackStandsIn) &&
       // A 'more' is the user asking for it, so it may go off the day's pattern (#120).
       (isRelevantToDay(exercise, day) ||
         (profile.preferences?.[exercise.id] === 'more' && day.focus.includes(exercise.muscles[0]))),
@@ -404,7 +414,11 @@ export function generateWorkout(
   // day's required movement families can be performed, this is infeasible and
   // the caller must not start a workout. A described day (#211) only picks its asked muscles, so it
   // keeps what it found: curls and extensions are an Arms day with Chest skipped (#216).
-  if (requirements.length > 0 && coveredRequirements === 0 && !(day.everyMuscle && picked.length > 0)) {
+  // (#504, Coach 2026-12-02) An accessory-only move (the prone Y-T-W raise) never keeps a day alive: a day
+  // whose only non-core work is accessory-only is Not enough, core beside it or not.
+  const nonCore = picked.filter((exercise) => !CORE_PATTERNS.has(exercise.pattern));
+  const onlyAccessory = nonCore.length > 0 && nonCore.every((exercise) => ACCESSORY_ONLY.has(exercise.id));
+  if (onlyAccessory || (requirements.length > 0 && coveredRequirements === 0 && !(day.everyMuscle && picked.length > 0))) {
     const targetCount = fixed ?? max;
     return {
       exercises: [],
@@ -442,9 +456,14 @@ export function generateWorkout(
   const heaviness = (exercise: Exercise) => (exercise.pattern === 'lunge' ? 3
     : exercise.equipment !== 'Barbell' ? 2
     : exercise.pattern === 'squat' || exercise.pattern === 'hinge' ? 0 : 1);
-  const showOrder = (items: Exercise[]) => items.map((_, index) => index)
+  // (#504, Coach 2026-12-02) An accessory-only move never opens a day: it steps behind the next exercise.
+  const notFirst = (order: number[], items: Exercise[]) => {
+    const next = order.findIndex((index) => !ACCESSORY_ONLY.has(items[index].id));
+    return next > 0 ? [order[next], ...order.filter((_, at) => at !== next)] : order;
+  };
+  const showOrder = (items: Exercise[]) => notFirst(items.map((_, index) => index)
     .sort((a, b) => showTier(items[a]) - showTier(items[b])
-      || (showTier(items[a]) === 1 ? heaviness(items[a]) - heaviness(items[b]) : 0) || a - b);
+      || (showTier(items[a]) === 1 ? heaviness(items[a]) - heaviness(items[b]) : 0) || a - b), items);
   // (#88) With pairing on, compatible accessories sit side by side and the day is timed as it will
   // run: pairs share their rest. Off, the straight-set model below is untouched.
   const pairing = pairingOn(profile, profile.sessionMinutes ?? 35);
