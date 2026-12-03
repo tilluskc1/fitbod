@@ -167,7 +167,7 @@ test('the card reads the mockup\'s copy in each of the five states', () => {
   assert.equal(midweek.body, 'Train Thu and Fri to keep your week and your run.');
   assert.equal(midweek.legend, true);
   assert.equal(midweek.days.map((d) => d.marker).join(' '), 'rest miss rest plan plan rest rest');
-  assert.equal(midweek.list, 'Tue · Upper A Thu · Lower A Fri');
+  assert.equal(midweek.list, 'Upper A Tue · Lower A Thu · Full Fri', 'a missed day takes a plan name too');
 
   const keptHistory = [...past, session('2026-11-10', { name: 'Upper A' }), session('2026-11-12', { name: 'Lower A' }), session('2026-11-13', { name: 'Full' })];
   const kept = weekCard({ history: keptHistory, now: noon('2026-11-13'), daysPerWeek: 3, week, nextNames: ['Upper A'] });

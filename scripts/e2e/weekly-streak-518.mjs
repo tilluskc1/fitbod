@@ -52,7 +52,7 @@ const STATES = [
   },
   {
     name: 'midweek', now: noonOf(2026, 11, 11), monday: [2026, 11, 9], sessions: TWO_RUN,
-    texts: ['2 weeks kept', 'Tuesday slipped.', 'Train Thu and Fri to keep your week and your run.', 'Dashed circle = a planned day you missed.'],
+    texts: ['2 weeks kept', 'Tuesday slipped.', 'Train Thu and Fri to keep your week and your run.', 'Dashed circle = a planned day you missed.', 'Planned: Push Tue · Pull Thu · Legs Fri'],
     markers: 'rest miss rest plan plan rest rest', today: 2, legend: true, recent: 'kept kept missed kept kept now',
   },
   {

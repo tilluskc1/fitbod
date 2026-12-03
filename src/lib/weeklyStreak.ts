@@ -313,7 +313,7 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
   const upcoming = days.filter((day) => day.marker === 'plan');
   const ringCount = Math.min(daysTrained, planned);
 
-  // Names: a done day reads its session's name; an upcoming planned day the plan's next names in turn.
+  // Names: a done day reads its session's name.
   const doneName = new Map<string, string>();
   for (const workout of [...history].sort((a, b) => a.date.localeCompare(b.date))) {
     const at = countedSession(workout) ? localDate(workout.date) : null;
@@ -322,9 +322,11 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
     if (!doneName.has(key) && workout.name?.trim()) doneName.set(key, workout.name.trim());
   }
   const names = nextNames.map((name) => name.trim()).filter(Boolean);
-  const upcomingName = new Map(upcoming.map((day, order) => [day.index, names.length ? names[order % names.length] : '']));
+  // Every planned day not done (missed and upcoming alike, in weekday order) takes the plan's names in turn.
+  const notDone = days.filter((day) => day.planned && day.marker !== 'done');
+  const plannedName = new Map(notDone.map((day, order) => [day.index, names.length ? names[order % names.length] : '']));
   const label = (day: WeekDay) => {
-    const name = day.marker === 'done' ? doneName.get(day.date) : upcomingName.get(day.index);
+    const name = day.marker === 'done' ? doneName.get(day.date) : plannedName.get(day.index);
     return name ? `${name} ${day.short}` : day.short;
   };
   const kept = streak.thisWeekKept;
