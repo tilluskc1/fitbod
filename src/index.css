@@ -2572,6 +2572,13 @@ body {
   color: var(--on-surface-variant);
 }
 
+.today__goal {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface-variant);
+}
+
 .today__name {
   font-size: 28px;
   line-height: 34px;

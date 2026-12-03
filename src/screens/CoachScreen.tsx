@@ -3,6 +3,7 @@ import type { Profile, WorkoutRecord } from '../types';
 import { feedbackLabel, latestFeedback } from '../lib/feedback';
 import { equipmentTitle, sessionLength } from '../lib/coachLabels';
 import { finishedWorkouts } from '../lib/progressTotals';
+import { goalLine } from '../lib/goalLine';
 import { ArrowIcon, DumbbellIcon, EditIcon, GoalIcon, ClockIcon } from '../components/ui/Icons';
 
 interface Props {
@@ -19,6 +20,8 @@ type CoachTab = 'review' | 'memory';
 
 export default function CoachScreen({ profile, history, program, onWhy, onEdit }: Props) {
   const [tab, setTab] = useState<CoachTab>('review');
+  // (S8) The day the tab opened: the goal line's week, read once per visit.
+  const [now] = useState(() => new Date());
 
   // (#294) Only finished workouts with a logged set count, the same as Progress.
   const finished = finishedWorkouts(history);
@@ -34,7 +37,7 @@ export default function CoachScreen({ profile, history, program, onWhy, onEdit }
           <h1 className="page-title">Your coach.</h1>
         </div>
       </header>
-      <p className="page-sub">Review the context. Approve the change. Keep what works.</p>
+      <p className="page-sub">{goalLine(profile.goal, history, now)}</p>
 
       <div className="segmented coach-tabs" role="tablist" aria-label="Coach views">
         <button
