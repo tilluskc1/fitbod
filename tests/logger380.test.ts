@@ -53,12 +53,14 @@ test('the top shows sets done and a tick per set grouped by exercise; no bottom 
 test('the card reads "lb · bar" only at the empty barbell; kg reads "kg · bar"; dumbbells never', async () => {
   await withTrain((render) => {
     const bench = (lb: number) => day([{ exerciseId: 'barbell-bench-press', name: 'Barbell Bench Press', weight: toKg(lb, 'lb'), reps: 5 }]);
-    assert.match(render(bench(45)), /<small>lb · bar<\/small>/);
-    assert.match(render(bench(135)), /<small>lb<\/small>/);
+    // (S15) The unit line ends with the step − and + move by, when there is one.
+    const steps = (unit: string) => `(?: · [\\d.]+ ${unit} steps)?`;
+    assert.match(render(bench(45)), new RegExp(`<small>lb · bar${steps('lb')}</small>`));
+    assert.match(render(bench(135)), new RegExp(`<small>lb${steps('lb')}</small>`));
     const kg = day([{ exerciseId: 'barbell-bench-press', name: 'Barbell Bench Press', weight: 20, reps: 5 }]);
-    assert.match(render(kg, { unit: 'kg' }), /<small>kg · bar<\/small>/);
+    assert.match(render(kg, { unit: 'kg' }), new RegExp(`<small>kg · bar${steps('kg')}</small>`));
     const press = day([{ exerciseId: 'dumbbell-floor-press', name: 'Dumbbell Floor Press', weight: toKg(45, 'lb'), reps: 8 }]);
-    assert.match(render(press), /<small>lb each<\/small>/);
+    assert.match(render(press), new RegExp(`<small>lb each${steps('lb')}</small>`));
     assert.doesNotMatch(render(press), /· bar/);
   });
 });
@@ -66,7 +68,12 @@ test('the card reads "lb · bar" only at the empty barbell; kg reads "kg · bar"
 test('one Log button for the next set; every set is a row button into the card; − and + sit in the weight box', async () => {
   const session = logSet(day([{ exerciseId: 'barbell-bench-press', name: 'Barbell Bench Press', weight: toKg(135, 'lb'), reps: 5, count: 4 }]), 0, 0, at(1));
   await withTrain((render) => {
-    const html = render(session);
+    // (S15) Set 1's rest takes the card's place: no Log button until it ends or is skipped.
+    const resting = render(session);
+    assert.equal(focusedSet(resting), undefined);
+    assert.doesNotMatch(resting, /aria-label="Log set \d"/);
+    assert.match(resting, /aria-label="Set 2, 135 lb × 5, next" aria-current="true"/);
+    const html = render(session, { now: Date.parse(at(20)) });
     assert.equal(focusedSet(html), 2);
     assert.equal(html.match(/aria-label="Log set \d"/g)?.join(), 'aria-label="Log set 2"');
     assert.match(html, /<button type="button" class="lg-log" aria-label="Log set 2">/);
@@ -82,16 +89,22 @@ test('one Log button for the next set; every set is a row button into the card; 
   });
 });
 
-test('chips are History, Replace, More; How-to, Later and the ⋮ button are gone from the screen', async () => {
+test('(S15) one More in the header beside Finish; no chips, How-to, Later or ⋮ button on the card', async () => {
   const session = day([
     { exerciseId: 'barbell-bench-press', name: 'Barbell Bench Press', weight: toKg(135, 'lb'), reps: 5 },
     { exerciseId: 'overhead-press', name: 'Overhead Press', weight: toKg(65, 'lb'), reps: 8 },
   ]);
   await withTrain((render) => {
-    const chips = (html: string) => [...(html.match(/<div class="lg-acts"[\s\S]*?<\/div>/)?.[0] ?? '').matchAll(/<\/(?:span|svg)>(?:<\/span>)?([A-Za-z-]+)<\/button>/g)].map((m) => m[1]);
-    assert.deepEqual(chips(render(session, { onReplace: noop, onLater: noop })), ['History', 'Replace', 'More']);
-    assert.deepEqual(chips(render(session, { onLater: noop })), ['History', 'More'], 'Replace only with its handler');
-    assert.doesNotMatch(render(session, { onReplace: noop, onLater: noop }), /More actions for|class="lg-more"/);
+    // History, Replace and How-to moved into More (the exercise's actions sheet, which App opens); Later stays in it.
+    const right = (html: string) => [...(html.match(/<div class="flow-header__right">[\s\S]*?<\/div>/)?.[0] ?? '')
+      .matchAll(/<button[^>]*?(?:aria-label="([^"]+)"[^>]*)?>(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/button>/g)].map((m) => m[1] || m[2]);
+    for (const extra of [{ onReplace: noop, onLater: noop }, { onLater: noop }]) {
+      const html = render(session, extra);
+      assert.deepEqual(right(html), ['More', 'Finish']);
+      assert.match(html, /class="flow-ask flow-more" aria-label="More" aria-haspopup="dialog"/);
+      assert.doesNotMatch(html, /class="lg-acts"|More actions for|class="lg-more"/);
+      assert.doesNotMatch(html, />(?:History|Replace|How-to|Later)</, 'no action chip on the screen');
+    }
   });
 });
 
@@ -107,8 +120,11 @@ test('Q2: a superset lists the pair round by round; the card names the half; the
     assert.deepEqual(order, ['A1', 'B1', 'A2', 'B2', 'A3', 'B3']);
     assert.equal((first.match(/<button type="button" class="lg-li/g) ?? []).length, 3, 'only the shown exercise\'s rows are buttons');
     assert.equal((first.match(/<div class="lg-li lg-li--partner/g) ?? []).length, 3, 'the partner rows are plain, muted');
-    // Logging A1 moves the card to B1, labelled B1 (pairedPendingIndex, unchanged).
-    const second = render(logSet(session, 0, 0, at(1)), { pairs: [[0, 1]] });
+    // Logging A1 moves the card to B1, labelled B1 (pairedPendingIndex, unchanged), once the rest to it is over (S15).
+    const switching = render(logSet(session, 0, 0, at(1)), { pairs: [[0, 1]] });
+    assert.equal(focusedSet(switching), undefined, 'the rest to B1 takes the card\'s place');
+    assert.match(plain(switching), /Skip rest · Next: /);
+    const second = render(logSet(session, 0, 0, at(1)), { pairs: [[0, 1]], now: Date.parse(at(10)) });
     assert.match(second, /<h3 class="lg-focus__set">B1 <span>· set 1 of 3<\/span><\/h3>/);
     assert.match(second, /aria-label="Log set 1"/);
     assert.match(plain(second), /Incline Dumbbell Press/);

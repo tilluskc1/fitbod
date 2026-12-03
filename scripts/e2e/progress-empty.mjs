@@ -135,7 +135,7 @@ try {
     for (let guard = 0; guard < 6; guard += 1) {
       const confirm = page.getByRole('button', { name: 'Confirm' });
       if (await confirm.count()) { await confirm.click(); continue; }
-      const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
+      const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first(); // (#522) Log, or Skip rest
       if (!(await log.count())) break;
       await log.click();
     }

@@ -52,7 +52,8 @@ test('a first-time Bench: no weight field above the table; every set shows the s
     }
     assert.match(html, /aria-label="Log set 1">/, 'the next set is one tap');
     for (const n of [2, 3, 4]) assert.equal(rowLine(html, n), `${hint[1]} lb × 8`, `set ${n}'s row reads the suggestion`);
-    assert.match(html, /<small>lb(?: · bar)?<\/small>/, 'the unit sits under the number');
+    // (S15) The unit line also names the step − and + move by.
+    assert.match(html, /<small>lb(?: · bar)?(?: · [\d.]+ lb steps)?<\/small>/, 'the unit sits under the number');
     assert.match(html, /inputMode="decimal" enterKeyHint="next"[^>]*aria-label="Set 1 weight, pounds"/);
     assert.match(html, /inputMode="numeric" enterKeyHint="done"[^>]*aria-label="Set 1 reps"/);
   });
@@ -67,7 +68,11 @@ test('no Save set, Done, Cancel, Confirm, Skip or reps stepper remains in the lo
     }
   });
   const source = readFileSync(new URL('../src/screens/TrainScreen.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /Save set|className="stepper"|CalibrationStep|SaveSetRow/);
+  assert.doesNotMatch(source, /className="stepper"|CalibrationStep|SaveSetRow/);
+  // (S15) The one "Save set" left is the edit card's "Save set N" for a logged set (the story's wording), not the
+  // old per-set save row: it appears once, next to "Cancel · back to set K".
+  assert.deepEqual(source.match(/Save set[^\n]*/g), ['Save set {n}']);
+  assert.match(source, /Cancel · back to set \{activeSet \+ 1\}/);
 });
 
 test('an empty weight cannot be logged for a loaded lift, without a suggestion or once it is cleared', async () => {
@@ -126,7 +131,9 @@ test('review 1: a set logged out of order keeps the suggestion on the empty cell
   const second = logSet(updatePerformedSet(bench(), 0, 1, { weight: toKg(45, 'lb') }, at(1)), 0, 1, at(1));
   assert.equal(firstTimeLoaded(second.exercises[0], [], { evenIfLogged: true }), true);
   await withTrain((render) => {
-    const html = render(second);
+    // (S15) Logging set 2 starts rest, which takes the card's place; set 1 is the row up next.
+    assert.equal(rowLine(render(second), 1), '45 lb × 8', 'set 1 still offers the suggestion during rest');
+    const html = render(second, { now: Date.parse(at(20)) });
     assert.equal(cell(html, 'Set 1 weight, pounds'), '45', 'set 1 still offers the suggestion');
     assert.match(html, /aria-label="Log set 1">/, 'and logs in one tap');
     assert.doesNotMatch(plain(html), /Suggested start/, 'the "adjust set 1" hint is over once a set is logged');

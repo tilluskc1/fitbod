@@ -77,6 +77,9 @@ const screen = async (page) => ({
 
 /** Logs the next set of the exercise on screen, typing a load first when its cell is empty. */
 async function logNext(page) {
+  // (#522) Rest from the set before holds the card's place: Skip rest first.
+  const skip = page.locator('button.lg-go:not(.lg-go--finish)');
+  if (await skip.count()) await skip.first().click();
   const button = page.locator('.lg-focus button.lg-log:not(.lg-log--back):not(:disabled)').first();
   if (!(await button.count())) {
     const cell = page.locator('.lg-focus input.lg-input').first();
@@ -129,16 +132,21 @@ try {
     check(/Up next · Chin-Up/.test(seen.next), `${where}: Up next is the partner (${seen.next})`);
     // (#380) The card names the half by its place in the pair; the list runs round by round, and only the
     // shown exercise's rows are buttons (Q2: the partner's are display-only).
-    const heading = async () => text(page, '.lg-focus__set');
+    // (#522) Rest (the 30 s switch too) holds the card's place: Skip rest, then read the card.
+    const heading = async () => {
+      const skip = page.locator('button.lg-go:not(.lg-go--finish)');
+      if (await skip.count()) await skip.first().click();
+      return text(page, '.lg-focus__set');
+    };
     check(/^A1 · set 1 of 3$/.test(await heading()), `${where} (#380): the card reads "${await heading()}", not "A1 · set 1 of 3"`);
     const listOrder = await page.locator('.lg-list .lg-li__n').allInnerTexts();
     check(listOrder.join(',') === 'A1,B1,A2,B2,A3,B3', `${where} (#380): the list reads ${listOrder.join(',')}, not round by round`);
     check(await page.locator('.lg-list button.lg-li').count() === 3 && await page.locator('.lg-list .lg-li--partner:not(button)').count() === 3,
       `${where} (#380): the partner's rows are not display-only`);
     await logNext(page); // A1
+    const b1 = await screen(page); // (#522) read the 30 s switch before heading() skips it
     check(/^B1 · set 1 of 3$/.test(await heading()), `${where} (#380): after A1 the card reads "${await heading()}", not "B1 · set 1 of 3"`);
     check(/Chin-Up/.test(await text(page, '.lg-ex .aw-exercise__name')), `${where} (#380): after A1 the card is not Chin-Up's`);
-    const b1 = await screen(page);
     check(/Chin-Up/.test(b1.name) && /Round 1 of 3/.test(b1.band) && b1.rest === '00:30', `${where}: after A1, Chin-Up with a 30 s switch (${JSON.stringify(b1)})`);
     await logNext(page); // B1
     const a2 = await screen(page);
@@ -171,7 +179,9 @@ try {
       `${where}: the record stores the pair (${stored.join(' ')})`);
 
     // 5. Replace Chin-Up mid-pair: Overhead Press runs straight from its next set, logged sets stay.
-    await page.locator('.lg-acts').getByRole('button', { name: 'Replace' }).click();
+    // (#522) Replace moved from the card's chip row into the header's More.
+    await page.locator('button.flow-more').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Replace for the remaining sets/ }).click();
     const option = page.locator('[role="dialog"] button.context-row').first();
     const replacement = (await option.locator('span').first().innerText()).trim();
     await option.click();

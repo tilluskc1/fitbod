@@ -126,9 +126,12 @@ async function stored(page) {
 const weightCell = (page, n) => page.getByLabel(new RegExp(`^Set ${n} weight`));
 /** (#380) Put set `n` on the focus card (tap its row) unless it is already there. */
 async function onCard(page, n) {
-  const label = (await page.locator('section.lg-focus').getAttribute('aria-label')) ?? '';
+  const label = ((await page.locator('section.lg-focus').count()) ? await page.locator('section.lg-focus').getAttribute('aria-label') : '') ?? '' /* (#522) none during rest */;
   if (new RegExp(`(^|, )set ${n} of`, 'i').test(label)) return;
-  await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, edit$`) }).click();
+  // (#522) Past 4 rows the table folds to "+N sets": open it first.
+  const fold = page.locator('.lg-li--more');
+  if (await fold.count()) await fold.click();
+  await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, (edit|next)$`) }).click(); // (#522) next: up while rest runs
 }
 const card = (page) => page.locator('.lg-note--held .notice-card--headsUp');
 const toast = (page) => page.locator('.done-toast');

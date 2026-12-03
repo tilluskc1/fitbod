@@ -154,7 +154,9 @@ try {
     await shot(page, 'set-cell-editing', where);
     await page.getByLabel(/^Set 1 reps/).blur();
 
-    await page.locator('.lg-acts').getByRole('button', { name: 'Replace' }).click();
+    // (#522) Replace moved from the card's chip row into the header's More.
+    await page.locator('button.flow-more').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Replace for the remaining sets/ }).click();
     const rows = page.locator('[role="dialog"] button.context-row');
     check((await rows.count()) > 0, `${where} Swap: no rows to measure`);
     for (let index = 0; index < (await rows.count()); index += 1) {

@@ -105,6 +105,9 @@ async function start(page) {
 }
 async function logSets(page, count) {
   for (let n = 0; n < count; n += 1) {
+    // (#522) Logging hands the card to rest: Skip rest brings the next set back.
+    const skip = page.locator('button.lg-go:not(.lg-go--finish)');
+    if (await skip.count()) await skip.first().click();
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
   }
 }

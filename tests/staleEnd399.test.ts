@@ -44,7 +44,8 @@ test('#399 logger save bar (nothing left to log): "End workout" with no set logg
   // The bar shows on the logger's review state, so skip whatever is still open.
   const skipRest = (session: WorkoutRecord) => session.exercises.reduce((next, _, index) => skipExercise(next, index), session);
   await withScreens(({ train }) => {
-    const bar = (html: string) => /<button class="save-bar"[^>]*>([^<]*)<\/button>/.exec(html)?.[1].trim();
+    // (S15) The save bar became the one inline finish button under the summary; same labels.
+    const bar = (html: string) => /<button type="button" class="lg-go lg-go--finish"[^>]*>([^<]*)<\/button>/.exec(html)?.[1].trim();
     assert.equal(bar(train(skipRest(empty))), 'End workout');
     assert.equal(bar(train(skipRest(twoDone))), 'Finish workout');
     assert.doesNotMatch(plain(train(skipRest(empty))), /Finish or discard/);

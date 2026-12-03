@@ -83,6 +83,16 @@ export function extendRest(session: WorkoutRecord, extraSeconds: number): Workou
 }
 
 
+/** (S15, #522) Skip rest, or start the next set once rest is over: the rest clock stops. */
+export function endRest(session: WorkoutRecord): WorkoutRecord {
+  if (!session.restStartedAt) return session;
+  const next = copyRecord(session);
+  next.restStartedAt = null;
+  next.restPausedAt = null;
+  next.restPausedMs = 0;
+  return next;
+}
+
 /** Pause or resume only the rest countdown, not the session clock. */
 export function toggleRestPause(session: WorkoutRecord, now: string): WorkoutRecord {
   if (!session.restStartedAt) return session;

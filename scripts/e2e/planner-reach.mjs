@@ -73,7 +73,7 @@ async function finishWorkout(page, afterFinish) {
   await startWorkout(page);
   await page.waitForSelector('.lg-ex');
   for (let guard = 0; guard < 120; guard += 1) {
-    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
+    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first(); // (#522) Log, or Skip rest
     if (!(await log.count())) break;
     await log.click();
   }
@@ -298,7 +298,7 @@ try {
     await shot(train, `${width}x${height}-running`);
     await train.locator('.rrow__go').click();
     await train.waitForSelector('.lg-ex');
-    await train.locator('.lg-acts').getByRole('button', { name: 'More', exact: true }).click();
+    await train.locator('button.flow-more').click();
     await train.getByRole('button', { name: "Remove today's remaining work" }).click();
     await train.getByRole('button', { name: "Remove from today's workout" }).click();
     const where = `${width}x${height}-train-message`;

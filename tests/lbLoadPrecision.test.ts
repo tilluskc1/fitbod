@@ -85,8 +85,8 @@ test('rack loads read like the target on every surface; typed loads keep their e
       const shown = unit === 'lb' ? '33 lb' : '15 kg';
       const number = shown.split(' ')[0];
       const rack = train(historyAt(15), 18, 18);
-      // (#380) The card shows set 1's Previous.
-      assert.match(rack, new RegExp(`Set 1 of 3 Previous ${number} × 10 `), `${unit} previous`);
+      // (#380) The card shows set 1's previous (S15: the "Last time" ghost line).
+      assert.match(rack, new RegExp(`Set 1 of 3 Last time ${number} × 10 · `), `${unit} previous`);
       assert.deepEqual(weights(trainHtml(historyAt(15), 15, 15), unit), [number, number, number], `${unit} the rows ✓ logs`);
       assert.deepEqual(weights(trainHtml(historyAt(15), 18, 18), unit), Array(3).fill(unit === 'lb' ? '39.5' : '18'), `${unit} planned rows`);
       assert.doesNotMatch(rack, /39\.68|33\.07/);
@@ -98,7 +98,7 @@ test('rack loads read like the target on every surface; typed loads keep their e
       const exact = `42.3 ${unit}`;
       for (const planned of [18, typed]) {
         const off = trainHtml(historyAt(typed), typed, planned);
-        assert.match(plain(off), new RegExp(`Set 1 of 3 Previous 42\\.3 × 10 `), `${unit} typed previous (planned ${planned})`);
+        assert.match(plain(off), new RegExp(`Set 1 of 3 Last time 42\\.3 × 10 · `), `${unit} typed previous (planned ${planned})`);
         assert.deepEqual(weights(off, unit), ['42.3', '42.3', '42.3'], `${unit} typed rows (planned ${planned})`);
       }
       for (const [label, text] of sheets(historyAt(typed))) assert.equal(text, exact, `${unit} typed ${label}`);
@@ -128,7 +128,7 @@ test('a held typed load reads as typed on target, header, chip, Today row and re
       const trainHtml = renderToStaticMarkup(createElement(TrainScreen, { now: Date.parse('2026-11-04T10:01:00.000Z'),
         rampLoads: RACK, profileLoads: who.loads, unit, history, session, onMinimize() {}, onFinish() {}, onUpdateSet() {},
         onLogSet() {}, onToggleRestPause() {}, onExtendRest() {}, onReturn() {} }));
-      assert.match(plain(trainHtml), new RegExp(`Set 1 of 3 Previous 42\\.3 × 9 `), `${unit} previous`);
+      assert.match(plain(trainHtml), new RegExp(`Set 1 of 3 Last time 42\\.3 × 9 · `), `${unit} previous`);
       assert.deepEqual(weights(trainHtml, unit), ['42.3', '42.3', '42.3'], `${unit} target rows`);
       const today = plain(renderToStaticMarkup(createElement(Today, { profile: who, program: FULL_BODY_A,
         adapted: liveAdapted(adapted, who, history), equipment: 'home', adjusted: false, history, current: null,
@@ -207,7 +207,7 @@ test('an app-prescribed barbell step reads the same on target, rows, Log button 
       unit: 'lb', history, session, onMinimize() {}, onFinish() {}, onUpdateSet() {}, onLogSet() {}, onToggleRestPause() {}, onExtendRest() {},
       onReturn() {} }));
     const text = plain(html);
-    assert.match(html, /<small>lb<\/small>/, 'the card names the unit under the number');
+    assert.match(html, /<small>lb(?: · [\d.]+ lb steps)?<\/small>/, 'the card names the unit under the number');
     // The rows, the ✓ that logs them and the editor's input all read showPending.
     assert.deepEqual(weights(html, 'lb'), [X, X, X], 'pending rows');
     assert.doesNotMatch(text, /\d\.\d\d/);
@@ -288,7 +288,7 @@ test('a logged load reads like its target when accepted unchanged and as typed o
         const next = createSession({ id: 'c', name: 'B', dayIndex: 0, now: '2026-11-06T10:00:00.000Z', exercises: [exercise(weight, weight)] });
         const trainHtml = renderToStaticMarkup(createElement(TrainScreen, { ...trainProps, history, session: next }));
         const train = plain(trainHtml);
-        assert.match(train, new RegExp(`Set 1 of 3 Previous ${re(shown)} × 8 `), `${tag} last session`);
+        assert.match(train, new RegExp(`Set 1 of 3 Last time ${re(shown)} × 8 · `), `${tag} last session`);
         assert.equal(weightCell(trainHtml, 1, unit), shown, `${tag} next target`);
         if (unit === 'lb') assert.doesNotMatch(`${row} ${lines[0].performed} ${lines[0].reason} ${progress} ${train}`, /49\.6/, `${tag} no 49.6`);
       }

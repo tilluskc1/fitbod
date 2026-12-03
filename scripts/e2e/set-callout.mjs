@@ -68,7 +68,7 @@ async function finishWorkout(page) {
   await startWorkout(page);
   await page.waitForSelector('.lg-ex');
   for (let guard = 0; guard < 120; guard += 1) {
-    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
+    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first(); // (#522) Log, or Skip rest
     if (!(await log.count())) break;
     await log.click();
   }
@@ -96,7 +96,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await page.waitForTimeout(300);
       check(await page.locator('.lg-callout').count() === 0, `${where}: no callout on a first-ever exercise`);
       for (let guard = 0; guard < 120; guard += 1) {
-        const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
+        const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first(); // (#522) Log, or Skip rest
         if (!(await log.count())) break;
         await log.click();
       }
@@ -124,12 +124,16 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       check(!sideways, `${where}: no sideways scroll`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/s9-${engineName}-${width}x${height}.png` });
+      // (#522) The callout sits on the rest panel, which holds the card's place: Skip rest brings set 2 back.
+      check(await page.locator('.lg-restview .lg-callout').count() === 1, `${where}: the callout is not on the rest panel`);
+      await page.locator('button.lg-go').click();
       // Set 2 at the same load is no longer a best: it compares with last time's set 2.
       await page.getByRole('button', { name: 'Log set 2' }).first().click();
       const delta = (await callout.innerText()).trim();
       check(/ · (last|same as last) (Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(delta), `${where}: set 2 compares with last time (${delta})`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/s9-delta-${engineName}-${width}x${height}.png` });
       // A heavier set 3 is a new best.
+      await page.locator('button.lg-go').click();
       const weight = page.locator('.lg-focus input.lg-cell').first();
       await weight.fill('300');
       await page.locator('.lg-focus input.lg-cell').nth(1).click();

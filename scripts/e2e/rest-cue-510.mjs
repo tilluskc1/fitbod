@@ -1,6 +1,6 @@
 // (#510) Rest cue I can hear and see. The page clock is installed, so rest runs out on command, and every
 // oscillator the app starts is counted (one chime = 2 notes). Checks at 390x844 and 360x780, Chromium and WebKit:
-// A. Sound (default): when rest hits zero the dock turns into "Rest over · Set N · <exercise>" and one chime
+// A. Sound (default): when rest hits zero the rest panel turns into "Rest over · Set N of M" (#522) and one chime
 //    plays; it plays once more 1 s later. Tapping the bar first stops that repeat. Logging the next set clears it.
 // B. Settings > Rest-over cue: Sound plays one test chime (no repeat); Off is kept after a reload and ends rest with the
 //    "Rest over" bar only, no tone.
@@ -97,22 +97,25 @@ async function runOne(browserType, engine, width, height) {
     const over = page.locator('.lg-rest--over');
     check(await over.count() === 1, `${tag}: no "Rest over" bar when rest ran out`);
     const overText = squash(await over.innerText().catch(() => ''));
-    check(/^Rest over Set \d+ · \S/.test(overText), `${tag}: bar reads "${overText}"`);
+    // (#522) Rest over holds the card's place: "Rest over · Set N of M · Go. · Next set · w × r".
+    check(/^Rest over Set \d+ of \d+ Go\. Next set \S/.test(overText), `${tag}: bar reads "${overText}"`);
     check(await tones(page) - before === 2, `${tag}: expected one two-note chime at zero, got ${await tones(page) - before} notes`);
-    // The logger's floor follows the dock that is showing (review: the swap kept the countdown's height).
+    // The logger's floor follows what covers it (review: the swap kept the countdown's height). (#522) Rest over
+    // is in the page, not a dock: nothing covers the logger, so --lg-dock is 0px.
     const dock = await page.evaluate(() => ({
       published: getComputedStyle(document.documentElement).getPropertyValue('--lg-dock').trim(),
-      actual: document.querySelector('.lg-dock')?.offsetHeight,
+      docks: document.querySelectorAll('.lg-dock').length,
     }));
-    check(dock.published === `${dock.actual}px`, `${tag}: --lg-dock is ${dock.published}, the Rest over dock is ${dock.actual}px`);
+    check(dock.docks === 0 && dock.published === '0px', `${tag}: --lg-dock is ${dock.published} with ${dock.docks} docks, want 0px and none`);
     await shot(page, 'rest-over', where, engine);
     await page.clock.runFor(1100);
     check(await tones(page) - before === 4, `${tag}: expected the chime to repeat once after 1 s, got ${await tones(page) - before} notes`);
     await page.clock.runFor(3000);
     check(await tones(page) - before === 4, `${tag}: the chime repeated more than once`);
-    // Logging the next set clears the bar; a tap on the bar before the repeat stops it.
+    // Starting the next set clears the bar (#522: Start set N, then Log); a tap on the bar before the repeat stops it.
+    await page.locator('button.lg-go').dispatchEvent('click');
+    check(await over.count() === 0, `${tag}: "Rest over" still showing after Start set`);
     await logSet(page);
-    check(await over.count() === 0, `${tag}: "Rest over" still showing after the next set was logged`);
     const second = await tones(page);
     await runOutRest(page);
     // The installed clock also flows in real time, so the tap must land inside 1 s: no actionability wait.

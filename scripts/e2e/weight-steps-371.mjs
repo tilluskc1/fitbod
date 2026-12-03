@@ -203,6 +203,8 @@ try {
     const down = await weights(page);
     check(down.every((value) => value === '50'), `${where}: + + − reads ${JSON.stringify(down)}, not 50`);
     await page.getByRole('button', { name: 'Log set 1' }).click();
+    // (#522) Rest takes the card's place: Skip rest puts set 2 on it.
+    await page.locator('button.lg-go').click();
     check((await group(page).getAttribute('aria-label')) === 'Weight steps for set 2', `${where}: after logging set 1 the step row acts on "${await group(page).getAttribute('aria-label')}"`);
     await plus(page).click();
     const next = await weights(page);
@@ -223,7 +225,7 @@ try {
     // (#380) The card names the unit under the number; Later is the first row of More's sheet.
     const unitOf = async () => travel.locator('.lg-focus .lg-field--w small').innerText().catch(() => '');
     for (let guard = 0; guard < 10 && !/kg each/i.test(await unitOf()); guard += 1) {
-      await travel.locator('.lg-acts').getByRole('button', { name: 'More', exact: true }).click();
+      await travel.locator('button.flow-more').click();
       await travel.getByRole('dialog').locator('.sheet-menu__row').first().click();
     }
     check(/kg each/i.test(await unitOf()), `${where} travel: no dumbbell exercise found`);

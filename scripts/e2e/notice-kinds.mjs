@@ -143,20 +143,25 @@ try {
 
     // In the logger a toast never takes a tap meant for Log or Finish.
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
-    await page.locator('.lg-acts').getByRole('button', { name: 'More', exact: true }).click();
+    await page.locator('button.flow-more').click();
     await page.getByRole('button', { name: "Remove today's remaining work" }).click();
     await page.getByRole('button', { name: "Remove from today's workout" }).click();
     await toast.waitFor({ timeout: 3000 }).catch(() => {});
     check(await toast.count() === 1, `${where}: no toast in the logger`);
     await tapLands(page, page.locator('.finish-btn'), 'Finish', where);
     await tapLands(page, page.locator('button.lg-log:not(.lg-log--back):not([disabled])'), 'Log', where);
-    // (#380) The dock holds only the rest timer now, and removing the exercise ended the rest: log the next
-    // set so rest runs, then the dock is there, clear of the toast, and the card's next Log still takes a tap.
+    // (#380) Removing the exercise ended the rest: log the next set so rest runs. (#522) Rest takes the card's
+    // place in the page (no dock): the rest panel is clear of the toast, Skip rest takes a tap, and after it
+    // the card's next Log still takes a tap.
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
-    await page.locator('.lg-dock').waitFor({ timeout: 3000 }).catch(() => {});
-    check(await page.locator('.lg-dock').count() === 1, `${where}: no rest dock after logging a set`);
-    await clearOf(page, page.locator('.lg-dock'), 'the logger dock', where);
-    await tapLands(page, page.locator('button.lg-log:not(.lg-log--back):not([disabled])'), 'Log during rest', where);
+    const restPanel = page.locator('.lg-rest[role="timer"]');
+    await restPanel.waitFor({ timeout: 3000 }).catch(() => {});
+    check(await restPanel.count() === 1, `${where}: no rest panel after logging a set`);
+    check(await page.locator('.lg-dock').count() === 0, `${where}: a rest dock is back`);
+    await clearOf(page, restPanel, 'the rest panel', where);
+    await tapLands(page, page.locator('button.lg-go'), 'Skip rest', where);
+    await page.locator('button.lg-go').click();
+    await tapLands(page, page.locator('button.lg-log:not(.lg-log--back):not([disabled])'), 'Log after rest', where);
     await shot(page, 'done-logger', where);
 
     // Problem: a failed save is a red card with Retry, and stays until Retry succeeds.
@@ -204,8 +209,9 @@ try {
     // A full workout: "Workout saved." is a Done toast on the recap and follows it to Today.
     await startWorkout(page);
     await page.waitForSelector('.lg-ex');
-    for (let i = 0; i < 80 && await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').count(); i += 1) {
-      await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
+    // (#522) Each set is Log, then Skip rest: twice the taps.
+    for (let i = 0; i < 160 && await page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').count(); i += 1) {
+      await page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first().click();
       await page.waitForTimeout(30);
     }
     await page.locator('.finish-btn').click();
@@ -294,8 +300,9 @@ try {
     // (#351) Finishing under a standing save error: no "Workout saved." toast, the Problem card stays
     // and says what happened. Retry then saves with no new message.
     await page.waitForTimeout(4300); // the carry toast has passed
-    for (let i = 0; i < 80 && await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').count(); i += 1) {
-      await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
+    // (#522) Each set is Log, then Skip rest: twice the taps.
+    for (let i = 0; i < 160 && await page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').count(); i += 1) {
+      await page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first().click();
       await page.waitForTimeout(30);
     }
     if (await page.locator('.finish-btn').count()) await page.locator('.finish-btn').click();

@@ -1,6 +1,6 @@
 // (#511) Nothing hides under the rest dock. While rest runs, and after it runs out ("Rest over", #510),
-// scrolling the logger to its end leaves every row, the "Up next" row included, fully above the dock's bar.
-// The dock is sticky, so mid-scroll it covers what is behind it like any bottom bar; the end must be clear.
+// scrolling the logger to its end leaves every row, the "Up next" row included, fully on screen and uncovered.
+// (#522) Rest now takes the card's place in the page: there is no dock, and none may come back.
 // Checked at 360x780, 390x844 and 430x932 in Chromium and WebKit, on a 5-set lead and a 3-set accessory.
 // Screenshots only when E2E_SHOTS is set.
 import { execSync } from 'node:child_process';
@@ -44,22 +44,34 @@ async function onboard(page) {
 }
 const logSet = (page) => page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
 
-/** Scrolls the logger to its end; returns what still reaches below the top of the dock's bar. */
+/**
+ * Scrolls the logger to its end; returns what is still out of reach: text below the screen's bottom, or covered
+ * by something drawn over it (a dock). (#522) Rest is in the page now, so `missing` means no rest panel and
+ * `docks` counts any rest dock that came back.
+ */
 async function underDock(page) {
   return page.evaluate(async () => {
     const screen = document.querySelector('.flow-screen');
     if (screen) screen.scrollTop = screen.scrollHeight;
     window.scrollTo(0, document.documentElement.scrollHeight);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const bar = document.querySelector('.lg-dock .lg-rest');
-    if (!bar) return { missing: true, hidden: [] };
-    const top = bar.getBoundingClientRect().top;
+    const panel = document.querySelector('.lg-rest');
+    if (!panel) return { missing: true, hidden: [], docks: 0 };
+    const floor = window.innerHeight;
+    const headerBottom = document.querySelector('.flow-header')?.getBoundingClientRect().bottom ?? 0;
     const hidden = [...document.querySelectorAll('.lg-body *')]
       .filter((el) => el.children.length === 0 && el.textContent.trim() && el.getBoundingClientRect().height > 0)
-      .filter((el) => el.getBoundingClientRect().bottom > top + 0.5)
+      .filter((el) => !el.closest('.sr-only')) // read aloud only, never on screen
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.bottom > floor + 0.5) return true;
+        if (r.top < headerBottom || r.bottom <= headerBottom) return false;
+        const hit = document.elementFromPoint(r.left + Math.min(r.width, 8) / 2, r.top + r.height / 2);
+        return Boolean(hit && !el.contains(hit) && !hit.contains(el));
+      })
       .map((el) => el.textContent.trim().slice(0, 30));
     const upNext = [...document.querySelectorAll('.lg-body *')].find((el) => /^Up next/.test(el.textContent.trim()) && el.children.length <= 3);
-    return { missing: false, hidden, upNext: Boolean(upNext) };
+    return { missing: false, hidden, upNext: Boolean(upNext), docks: document.querySelectorAll('.lg-dock').length };
   });
 }
 
@@ -80,24 +92,29 @@ async function runOne(browserType, engine, width, height) {
     const timer = page.locator('.lg-rest[role="timer"]');
     await timer.waitFor();
     let result = await underDock(page);
-    check(!result.missing, `${tag}: no rest dock after logging a set`);
+    check(!result.missing, `${tag}: no rest panel after logging a set`);
+    check(result.docks === 0, `${tag}: a rest dock is back (#522)`);
     check(result.upNext, `${tag}: no "Up next" row to check`);
-    check(result.hidden.length === 0, `${tag}: under the running rest dock at scroll end: ${result.hidden.join(' | ')}`);
+    check(result.hidden.length === 0, `${tag}: out of reach while rest runs, at scroll end: ${result.hidden.join(' | ')}`);
     if (shots) await page.screenshot({ path: join(shots, `511-rest-running-end-${where}-${engine}.png`) });
     const seconds = Number((await timer.getAttribute('aria-label')).match(/(\d+) seconds/)[1]);
     await page.clock.runFor(seconds * 1000);
     await page.locator('.lg-rest--over').waitFor({ timeout: 3000 });
     result = await underDock(page);
-    check(result.hidden.length === 0, `${tag}: under the Rest over dock at scroll end: ${result.hidden.join(' | ')}`);
+    check(result.hidden.length === 0, `${tag}: out of reach on Rest over, at scroll end: ${result.hidden.join(' | ')}`);
     if (shots) await page.screenshot({ path: join(shots, `511-rest-over-end-${where}-${engine}.png`) });
 
     // Finish the lead so an accessory with its own rows and Up next is open, then rest again.
-    for (let i = 0; i < 12 && !(await page.locator('.lg-ex', { hasText: /Exercise 2 of/ }).count()); i += 1) await logSet(page);
+    // (#522) Each set is Log, then Start/Skip rest (the rest panel holds the card's place).
+    const next = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first();
+    for (let i = 0; i < 24 && !(await page.locator('.lg-ex', { hasText: /Exercise 2 of/ }).count()); i += 1) await next.dispatchEvent('click');
+    const skip = page.locator('button.lg-go:not(.lg-go--finish)');
+    if (await skip.count()) await skip.dispatchEvent('click');
     await logSet(page);
     await timer.waitFor();
     result = await underDock(page);
     check(result.upNext, `${tag}: no "Up next" row on exercise 2`);
-    check(result.hidden.length === 0, `${tag}: under the rest dock on exercise 2 at scroll end: ${result.hidden.join(' | ')}`);
+    check(result.hidden.length === 0, `${tag}: out of reach on exercise 2 at scroll end: ${result.hidden.join(' | ')}`);
     console.log(`${tag}: ok`);
   } finally {
     await browser.close();

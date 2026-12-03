@@ -63,7 +63,7 @@ test('the logger is one row per set, pre-filled from the prescription; the next 
     assert.match(html, /aria-label="Dumbbell Floor Press how-to, hold for actions"/);
     // (#380) The card holds set 1, its unit under the number; every set has its row below.
     assert.match(text, /Set 1 of 3/);
-    assert.match(html, /<small>kg each<\/small>/);
+    assert.match(html, /<small>kg each(?: · [\d.]+ kg steps)?<\/small>/);
     for (const n of [1, 2, 3]) {
       assert.equal(cell(html, `Set ${n} weight, kilograms each`), '15', `set ${n} weight`);
       assert.equal(cell(html, `Set ${n} reps`), '8', `set ${n} reps`);
@@ -78,12 +78,18 @@ test('the logger is one row per set, pre-filled from the prescription; the next 
     const logged = render(logSet(pressDay(), 0, 0, at(1)), { now: Date.parse(at(1)) });
     assert.match(logged, /class="lg-li lg-li--done"[^>]*aria-label="Set 1, 15 kg × 8, logged, edit"/);
     assert.match(logged, /aria-label="Set 1 logged"/);
-    assert.equal(focusedSet(logged), 2, 'the card moves to set 2');
-    assert.match(logged, /class="lg-li lg-li--now lg-li--focus" aria-label="Set 2, /);
+    // (S15) While rest runs, the rest panel takes the card's place; set 2 is the row marked Next and one tap skips to it.
+    assert.equal(focusedSet(logged), undefined, 'no card while rest runs');
+    assert.match(logged, /class="lg-li lg-li--now" aria-label="Set 2, 15 kg × 8, next" aria-current="true"/);
+    assert.match(plain(logged), /Skip rest · Next: set 2 · 15 × 8/);
     assert.match(plain(logged), /1 of 5 sets/);
     assert.match(logged, /role="timer" aria-label="Rest, 75 seconds remaining"/);
     for (const name of ['Add 30 seconds of rest', 'Mute rest cue']) assert.match(logged, new RegExp(`aria-label="${name}"`));
-    assert.match(plain(logged), /\+30s Pause Mute/);
+    assert.match(plain(logged), /\+30 s Pause Mute/);
+    // Once rest is over (75 s later), the card moves to set 2.
+    const after = render(logSet(pressDay(), 0, 0, at(1)), { now: Date.parse(at(1)) + 80_000 });
+    assert.equal(focusedSet(after), 2, 'the card moves to set 2');
+    assert.match(after, /class="lg-li lg-li--now lg-li--focus" aria-label="Set 2, /);
   });
 });
 
@@ -143,9 +149,9 @@ test('Mute reads Muted while pressed, and Up next skips set-aside or finished wo
       now: Date.parse(at(1)), rampLoads: RACK, unit: 'kg', onMinimize: noop, onFinish: noop, onUpdateSet: noop,
       onLogSet: noop, onToggleRestPause: noop, onExtendRest: noop, onOpenActions: noop, onReturn: noop }));
     const rested = logSet(pressDay(), 0, 0, at(1));
-    assert.match(render(rested), /<button aria-pressed="false" aria-label="Mute rest cue">Mute</);
+    assert.match(render(rested), /<button type="button" aria-pressed="false" aria-label="Mute rest cue">Mute</);
     setRestMuted(rested.id, true);
-    assert.match(render(rested), /<button aria-pressed="true" aria-label="Mute rest cue">Muted</);
+    assert.match(render(rested), /<button type="button" aria-pressed="true" aria-label="Mute rest cue">Muted</);
     setRestMuted(rested.id, false);
 
     const day = createSession({ id: 'next', name: 'Push', dayIndex: 0, now: at(0), exercises: [

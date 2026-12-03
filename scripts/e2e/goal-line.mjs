@@ -63,7 +63,7 @@ async function finishWorkout(page) {
   await startWorkout(page);
   await page.waitForSelector('.lg-ex');
   for (let guard = 0; guard < 120; guard += 1) {
-    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
+    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first(); // (#522) Log, or Skip rest
     if (!(await log.count())) break;
     await log.click();
   }

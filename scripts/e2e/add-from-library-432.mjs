@@ -93,6 +93,12 @@ async function addRow(page, row, chip) {
 }
 
 /** Marks every built-in set done in storage, so the logger opens on the first added row after a reload. */
+/** (#522) Logging hands the card to rest: Skip rest brings the next set back (no-op when no rest shows). */
+async function skipRest(page) {
+  const skip = page.locator('button.lg-go:not(.lg-go--finish)');
+  if (await skip.count()) await skip.first().click();
+}
+
 async function finishBuiltIns(page) {
   await page.evaluate((key) => {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -107,6 +113,7 @@ async function finishBuiltIns(page) {
   await resume.or(page.locator('.lg-ex')).first().waitFor();
   if (await resume.first().isVisible()) await resume.first().click();
   await page.locator('.lg-ex').waitFor();
+  await skipRest(page);
 }
 
 const browser = await chromium.launch();
@@ -176,7 +183,12 @@ try {
       check(!/\bBW\b/.test(await page.locator('.lg-fields').innerText()), `${where}: no BW cell`);
       check(flat(await page.locator('.lg-fields small').innerText()) === 'Reps', `${where}: Reps label`);
       check(flat(await page.locator('.lg-help').innerText()) === 'Bands have no weight to log.', `${where}: Bands helper`);
-      check(await page.locator('.lg-acts').getByRole('button', { name: /Replace/ }).count() === 0, `${where}: no Replace chip`);
+      // (#522) No Replace for a library row: the header's More offers none.
+      await page.locator('button.flow-more').click();
+      await page.getByRole('dialog').waitFor();
+      check(await page.getByRole('dialog').getByRole('button', { name: /Replace/ }).count() === 0, `${where}: More offers Replace`);
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached' }).catch(() => {});
       await page.locator('.lg-libnote input').fill('Light band');
       const reps = page.locator('.lg-focus input[id$=":reps"]');
       await reps.fill('12');
@@ -201,7 +213,11 @@ try {
       await page.getByRole('button', { name: 'Ask', exact: true }).click();
       check(await page.getByRole('dialog').getByRole('button', { name: 'Swap this exercise' }).count() === 0, `${where}: no Swap for an added row`);
       await page.getByRole('dialog').getByRole('button', { name: 'Back to my workout' }).click();
-      for (let i = 0; i < 2; i += 1) await page.locator('.lg-log').click();
+      for (let i = 0; i < 2; i += 1) {
+        await skipRest(page);
+        await page.locator('.lg-log').click();
+      }
+      await skipRest(page);
 
       // 3. Stretching: seconds held.
       await page.waitForFunction((name) => document.querySelector('.lg-ex .aw-exercise__name')?.textContent?.includes(name), STRETCH.name);

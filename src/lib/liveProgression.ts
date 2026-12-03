@@ -101,6 +101,15 @@ export function goHeavierFloor(exerciseId: string, profile: Profile, history: Wo
 }
 
 /**
+ * (S15, #522) The planner stepped this exercise down: a deload (too much last time), a stall step-down
+ * or a comeback after a gap. The focus card never offers a PR target on such a day.
+ */
+export function steppedDown(exerciseId: string, profile: Profile, history: WorkoutRecord[], lead = false, setup: SetupChoice = 'home'): boolean {
+  const basis = livePrescription(exerciseId, profile, history, lead, setup)?.basis;
+  return basis === 'deload' || basis === 'stalled' || basis === 'comeback';
+}
+
+/**
  * The adapted program with every number computed from history. The set budget,
  * the note, the skipped work and the minutes are untouched: progression changes
  * numbers, never the shape of the session the user approved.

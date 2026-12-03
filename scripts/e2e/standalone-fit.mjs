@@ -309,7 +309,9 @@ try {
     await page.locator('.lg-input').first().focus();
     check(await page.evaluate(() => (window.visualViewport?.scale ?? 1) === 1), `${where}: focusing a load cell zoomed the page`);
     await checkSideways(page, where, 'logger (cell focused)');
-    await page.locator('.lg-acts').getByRole('button', { name: 'Replace', exact: true }).click();
+    // (#522) Replace moved from the card's chip row into the header's More.
+    await page.locator('button.flow-more').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Replace for the remaining sets/ }).click();
     await page.locator('.sheet').waitFor();
     await checkSheet(page, where, 'Replace', height, INSET.bottom);
     await checkInputs(page, where, 'Replace');

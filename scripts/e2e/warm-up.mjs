@@ -125,7 +125,7 @@ try {
     check(threeQuarter === step(working * 0.75), `${where}: ramp 2 is 75% of ${working}: ${threeQuarter}`);
     check(half < threeQuarter && threeQuarter < working, `${where}: ramps climb under the working load`);
     check(rampReps.map(number).join() === '8,3', `${where}: ramp reps 8 then 3 (${rampReps})`);
-    check(number(await text(page.locator('.lg-focus__prev b').first())) > 0, `${where}: Previous still reads the working sets`);
+    check(number(((await text(page.locator('.lg-focus .lg-ghost').first())).match(/Last time (\S+) ×/)?.[1] ?? '')) > 0, `${where}: Last time (S15 ghost line) still reads the working sets`);
 
     // Ticking the warm-up logs nothing.
     const caption = await text(page.locator('.lg-count'));

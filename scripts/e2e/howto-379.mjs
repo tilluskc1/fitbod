@@ -209,7 +209,7 @@ try {
     check(await thumb(page).evaluate((el) => el === document.activeElement), `${where}: focus did not return to the photo`);
 
     // (#380) The How-to chip is gone: the photo is the way in (and the hold menu below keeps How-to).
-    check((await page.locator('.lg-acts').getByRole('button', { name: /How-to$/ }).count()) === 0, `${where}: a How-to chip is still on the chip row`);
+    check((await page.getByRole('button', { name: /How-to$/ }).count()) === 0, `${where}: a How-to chip is still on the logger`);
 
     // C. Hold: the menu, not the player; each item does what its chip does.
     await hold(page);

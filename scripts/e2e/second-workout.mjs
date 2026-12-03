@@ -66,7 +66,7 @@ async function finishWorkout(page) {
   await startWorkout(page);
   await page.waitForSelector('.lg-ex');
   for (let guard = 0; guard < 120; guard += 1) {
-    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
+    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first(); // (#522) Log, or Skip rest
     if (!(await log.count())) break;
     await log.click();
   }
@@ -112,8 +112,9 @@ try {
     await startWorkout(page);
     await page.waitForSelector('.lg-ex');
     check(await page.getByText(/Suggested start/).count() === 0, `${where}: no suggested start the second time`);
-    // (#380) The focus card holds set 1: its "Previous" and its weight input.
-    const row = (await page.locator('.lg-focus__prev b').first().innerText()).replace(/\s+/g, ' ').trim();
+    // (#380) The focus card holds set 1: its "Previous" (S15: the ghost line's "Last time") and its weight input.
+    const ghost = (await page.locator('.lg-focus .lg-ghost').first().innerText()).replace(/\s+/g, ' ').trim();
+    const row = ghost.match(/Last time (\S+ × \S+)/)?.[1] ?? ghost;
     const weight = (await page.locator('.lg-focus input.lg-cell').first().inputValue()).trim();
     if (last) check(row === `${last[2]} × ${last[1]}`, `${where}: previous is last week's ${last[2]} × ${last[1]} (${row})`);
     if (target) check(weight === target[2], `${where}: set 1 is prefilled with the target's ${target[2]} (${weight})`);

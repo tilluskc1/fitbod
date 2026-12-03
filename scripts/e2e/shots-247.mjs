@@ -33,12 +33,14 @@ for (const [w, h] of [[390, 844], [360, 780]]) {
   await page.getByRole('button', { name: 'Start workout' }).first().click();
   await page.waitForSelector('.lg-ex');
   await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
-  await page.locator('.lg-acts').getByRole('button', { name: 'Replace' }).click();
+  // (#522) Replace moved from the card's chip row into the header's More.
+    await page.locator('button.flow-more').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Replace for the remaining sets/ }).click();
   const option = page.getByRole('dialog').locator('button.context-row').first();
   const picked = (await option.locator('span').first().innerText()).trim();
   await option.click();
   for (let guard = 0; guard < 120; guard += 1) {
-    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
+    const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first(); // (#522) Log, or Skip rest
     if (!(await log.count())) break;
     await log.click();
   }

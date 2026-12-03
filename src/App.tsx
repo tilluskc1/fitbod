@@ -46,6 +46,7 @@ import {
   recapHighlight,
   targetReason,
   goHeavierFloor,
+  steppedDown,
 } from './lib/liveProgression';
 import { sessionRests } from './lib/sessionTime';
 import { canMoveLater, pairedPendingIndex, restAfterLog, sessionPairs, startPairs, storedPairs, type PairSource } from './lib/supersets';
@@ -65,6 +66,7 @@ import
   skipExercise,
   swapPendingExercise,
   toggleRestPause,
+  endRest,
   unskipExercise,
   editSet,
   setRemaining,
@@ -901,6 +903,16 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       if (floor !== null) floors[exercise.exerciseId] = floor;
     }
     return floors;
+  }, [profile, current, state.history]);
+  // S15 (#522): exercises the planner stepped down today (deload, stall, comeback): no PR target on them.
+  const stepDowns = useMemo(() => {
+    const down: Record<string, boolean> = {};
+    if (!profile || !current) return down;
+    const lead = leadCompoundId(current.exercises.map((exercise) => exercise.exerciseId));
+    for (const exercise of current.exercises) {
+      if (steppedDown(exercise.exerciseId, profile, state.history, exercise.exerciseId === lead, exercise.setup)) down[exercise.exerciseId] = true;
+    }
+    return down;
   }, [profile, current, state.history]);
   const recap = recapId ? state.history.find((workout) => workout.id === recapId) ?? null : null;
 
@@ -2220,7 +2232,14 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         rests={current ? sessionRests(current.exercises.map((item) => item.exerciseId), profile?.goal, current.durationMin) : []}
         pairs={currentPairs}
         goHeavier={goHeavier}
+        stepDowns={stepDowns}
+        sore={override?.skip ?? []}
         unit={unit}
+        onSkipRest={() =>
+          act((currentState) =>
+            currentState.current ? { ...currentState, current: endRest(currentState.current) } : currentState,
+          )
+        }
         onMinimize={() => {
           setView('tabs');
           setTab('today');

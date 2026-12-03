@@ -75,7 +75,7 @@ const skippedNames = async (page) => {
   if ((await section.count()) === 0) return [];
   return (await section.locator('.context-row > span').allInnerTexts()).map((text) => text.split(' · ')[0].trim());
 };
-const more = (page) => page.locator('.lg-acts').getByRole('button', { name: 'More', exact: true });
+const more = (page) => page.locator('button.flow-more');
 const sheetRows = (page) => page.getByRole('dialog').locator('.sheet-menu__row');
 /** (#380) More, then the sheet's Later row; null (sheet closed again) when the sheet has no Later. */
 async function later(page) {
@@ -88,13 +88,14 @@ async function later(page) {
   return null;
 }
 
-/** The chip row: every chip's top, whether any chip or the row scrolls sideways, and the page's width. */
+/** (#522) The chip row moved into the header: Ask, More, Finish. Every action's top, whether any runs
+ *  past the row or the row scrolls sideways, and the page's width. */
 async function chipRow(page) {
-  return page.locator('.lg-acts').evaluate((row) => {
-    const chips = [...row.querySelectorAll('.lg-act')].map((chip) => {
+  return page.locator('.flow-header__right').evaluate((row) => {
+    const chips = [...row.querySelectorAll('button')].map((chip) => {
       const box = chip.getBoundingClientRect();
       const icon = chip.querySelector('.ms, svg')?.getBoundingClientRect();
-      return { text: chip.textContent, top: box.top, right: box.right, height: box.height, icon: icon?.width ?? 0 };
+      return { text: chip.getAttribute('aria-label') ?? chip.textContent.trim(), top: box.top, right: box.right, height: box.height, icon: icon?.width ?? null };
     });
     return {
       chips,
@@ -120,16 +121,16 @@ try {
 
     const first = await current(page);
     const row = await chipRow(page);
-    const labels = row.chips.map((chip) => chip.text.replace(/^[a-z_]+/, ''));
-    check(JSON.stringify(labels) === JSON.stringify(['History', 'Replace', 'More']), `${where}: chip row reads ${JSON.stringify(labels)}`);
+    const labels = row.chips.map((chip) => chip.text);
+    check(labels.slice(-2).join() === 'More,Finish', `${where}: header actions read ${JSON.stringify(labels)}`);
     const tops = row.chips.map((chip) => chip.top);
-    check(Math.max(...tops) - Math.min(...tops) <= 1, `${where}: chips not on one line (tops ${tops.join(', ')})`);
-    check(!row.rowScrolls, `${where}: chip row scrolls sideways`);
-    check(row.chips.every((chip) => chip.right <= row.rowRight + 0.5), `${where}: a chip runs past the row (${row.chips.map((c) => c.right).join(', ')} > ${row.rowRight})`);
+    check(Math.max(...tops) - Math.min(...tops) <= 1, `${where}: header actions not on one line (tops ${tops.join(', ')})`);
+    check(!row.rowScrolls, `${where}: header actions scroll sideways`);
+    check(row.chips.every((chip) => chip.right <= row.rowRight + 0.5), `${where}: an action runs past the row (${row.chips.map((c) => c.right).join(', ')} > ${row.rowRight})`);
     check(!row.pageScrolls, `${where}: the page scrolls sideways`);
-    check(row.chips.every((chip) => chip.height >= 44), `${where}: a chip is under 44px tall`);
-    // A ligature missing from the subset font renders as its name, far wider than 16px.
-    check(row.chips.every((chip) => chip.icon > 0 && chip.icon <= 20), `${where}: a chip icon did not render as a glyph (${row.chips.map((c) => c.icon).join(', ')})`);
+    check(row.chips.every((chip) => chip.height >= 44), `${where}: a header action is under 44px tall (${row.chips.map((c) => c.height).join(', ')})`);
+    // A ligature missing from the subset font renders as its name, far wider than its box.
+    check(row.chips.every((chip) => chip.icon === null || (chip.icon > 0 && chip.icon <= 24)), `${where}: an icon did not render as a glyph (${row.chips.map((c) => c.icon).join(', ')})`);
     await shot(page, `${width}-before`);
 
     // More, then Later: the sheet's first row.

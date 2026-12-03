@@ -68,7 +68,7 @@ async function onboard(page, unit = 'lb') {
 async function rows(page) {
   const out = [];
   for (const row of await page.locator('.lg-list button.lg-li').all()) {
-    const line = (await row.getAttribute('aria-label')).match(/^Set \d+, (.*) × (\d+)s?, (?:logged, edit|now|edit)$/);
+    const line = (await row.getAttribute('aria-label')).match(/^Set \d+, (.*) × (\d+)s?, (?:logged, edit|now|next|edit)$/ /* (#522) next: the set up while rest runs */);
     const weight = line?.[1] === '—' ? '' : (line?.[1] ?? '').replace(/ (lb|kg)$/, '');
     out.push({ weight, reps: line?.[2] ?? '', logged: (await row.locator('[aria-label$=" logged"]').count()) === 1 });
   }
@@ -77,9 +77,12 @@ async function rows(page) {
 
 /** (#380) Put set `n` on the focus card (tap its row) unless it is already there. */
 async function onCard(page, n) {
-  const label = (await page.locator('section.lg-focus').getAttribute('aria-label')) ?? '';
+  const label = ((await page.locator('section.lg-focus').count()) ? await page.locator('section.lg-focus').getAttribute('aria-label') : '') ?? '' /* (#522) none during rest */;
   if (new RegExp(`(^|, )set ${n} of`, 'i').test(label)) return;
-  await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, edit$`) }).click();
+  // (#522) Past 4 rows the table folds to "+N sets": open it first.
+  const fold = page.locator('.lg-li--more');
+  if (await fold.count()) await fold.click();
+  await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, (edit|next)$`) }).click(); // (#522) next: up while rest runs
 }
 
 const weightCell = (page, n) => page.getByLabel(new RegExp(`^Set ${n} weight, pounds`));
@@ -148,7 +151,7 @@ try {
       check(lines, `${where}: set ${n} weight cell overflows`);
     }
     const head = (await page.locator('.lg-focus .lg-field--w small').innerText()).replace(/\s+/g, ' ');
-    check(/^lb( · bar| each)?$/.test(head), `${where}: the card names the unit under the number (${head})`);
+    check(/^lb( · bar| each)?( · [\d.]+ lb steps)?$/.test(head), `${where}: the card names the unit under the number (${head})`); // (#522) + the step
     await shot(page, `after-logger-${width}`);
 
     // Tap set 1's weight, type 135, tap ✓: logged at 135 × reps; sets 2+ show 135.
@@ -213,8 +216,13 @@ try {
     // Keyboard open: the last set's weight is edited; its row and ✓ sit in the visible band.
     const last = r.length;
     const headerBottom = (await page.locator('.flow-header').boundingBox()).height;
-    for (const shift of [0, 344 - 60, 344]) {
+    for (const asked of [0, 344 - 60, 344]) {
       await page.evaluate(() => window.scrollTo(0, 0));
+      // (#522) A phone pans the view up only as far as it takes to show the focused field above the keyboard.
+      // The focus card now sits high on the page (no chip row above it), so set 4's field is already above a
+      // 344 px keyboard and the full pans can no longer happen there: the pan is capped at what the field needs.
+      const fieldBottom = await (await cardCell(page, last)).evaluate((el) => el.getBoundingClientRect().bottom);
+      const shift = Math.min(asked, Math.max(0, Math.ceil(fieldBottom - (height - 344) + 8)));
       await (await cardCell(page, last)).focus();
       await page.evaluate(([h, o]) => window.__fakeKeyboard(h, o), [height - 344, shift]);
       await page.waitForTimeout(50);
@@ -409,8 +417,8 @@ try {
   }
 
   // (#380 review 1) While rest runs: log set 1, then tap set 2's weight. The field and "Log set 2" sit fully
-  // above the rest dock (R1; it covered Log at 390x500); the dock spans the screen (D1); scrolled to the
-  // bottom, Up next clears the dock (D2); the sticky top is opaque (D3).
+  // on screen (R1; the old dock covered Log at 390x500); the rest panel spans the screen (D1); scrolled to the
+  // bottom, Up next is on screen (D2); the sticky top is opaque (D3). (#522: rest is in the page, no dock.)
   for (const [width, height] of [[390, 500], [390, 650], [360, 780], [390, 844]]) {
     const where = `${width}x${height} rest (#380 review 1)`;
     const page = await browser.newPage({ viewport: { width, height } });
@@ -418,34 +426,34 @@ try {
     await startWorkout(page);
     await page.waitForSelector('.lg-ex');
     await logButton(page, 1).click();
-    const dock = page.locator('.lg-dock');
-    await dock.waitFor({ timeout: 3000 }).catch(() => {});
-    check(await dock.count() === 1, `${where}: no rest dock after logging set 1`);
-    if (await dock.count() === 1) {
-      const rest = await page.locator('.lg-rest').boundingBox();
-      check(rest.width >= width - 26, `${where}: the rest pill is ${Math.round(rest.width)}px of ${width} (D1)`);
-      // The case review 1 found: set 2's field in view, its Log half under the dock. A tap on a field the
-      // screen already shows scrolls nothing by itself, so focus it without Playwright's scroll-into-view.
+    // (#522) Rest takes the card's place in the page: no dock, nothing fixed over the logger.
+    const rest = page.locator('.lg-rest[role="timer"]');
+    await rest.waitFor({ timeout: 3000 }).catch(() => {});
+    check(await rest.count() === 1, `${where}: no rest panel after logging set 1`);
+    check(await page.locator('.lg-dock').count() === 0, `${where}: a rest dock is back`);
+    if (await rest.count() === 1) {
+      const box = await rest.boundingBox();
+      check(box.width >= width - 40, `${where}: the rest panel is ${Math.round(box.width)}px of ${width} (D1)`);
+      // R1: set 2 opened during rest (its "Next" row), the field focused without Playwright's scroll-into-view:
+      // the field and "Log set 2" sit fully between the sticky top and the screen's bottom.
+      await page.getByRole('button', { name: /^Set 2, .*, next$/ }).click();
       {
-        const dockY = (await dock.boundingBox()).y;
         const log = await logButton(page, 2).boundingBox();
-        await page.evaluate((dy) => { const screen = document.querySelector('.flow-screen'); if (screen) screen.scrollTop += dy; }, log.y - (dockY - 28));
+        await page.evaluate((dy) => { const screen = document.querySelector('.flow-screen'); if (screen) screen.scrollTop += dy; }, log.y - (height - 28));
         await page.waitForTimeout(50);
       }
       await weightCell(page, 2).focus();
       await page.waitForTimeout(150);
-      const dockTop = (await dock.boundingBox()).y;
       const headerBottom = (await page.locator('.flow-header').boundingBox()).height;
       for (const [label, loc] of [['set 2 weight field', weightCell(page, 2)], ['Log set 2', logButton(page, 2)]]) {
-        const seen = await inBand(page, loc, headerBottom, dockTop);
-        check(seen.ok, `${where}: ${label} not fully above the dock at ${dockTop} (${JSON.stringify(seen.box)}) (R1)`);
+        const seen = await inBand(page, loc, headerBottom, height);
+        check(seen.ok, `${where}: ${label} not fully on screen during rest (${JSON.stringify(seen.box)}) (R1)`);
       }
       await weightCell(page, 2).blur();
       await page.evaluate(() => { document.querySelector('.flow-screen').scrollTop = 1e6; window.scrollTo(0, 1e6); });
       await page.waitForTimeout(100);
       const next = await page.locator('.lg-next').boundingBox();
-      const dockAfter = (await dock.boundingBox()).y;
-      check(next && next.y + next.height <= dockAfter + 0.5, `${where}: scrolled to the end, Up next (${next && next.y + next.height}) still under the dock (${dockAfter}) (D2)`);
+      check(next && next.y + next.height <= height + 0.5, `${where}: scrolled to the end, Up next (${next && next.y + next.height}) is below the screen (D2)`);
       const bg = await page.locator('.flow-header').evaluate((el) => getComputedStyle(el).backgroundColor);
       check(!/rgba\(.*,\s*0?\.\d+\)$/.test(bg), `${where}: the sticky top is see-through (${bg}) (D3)`);
     }

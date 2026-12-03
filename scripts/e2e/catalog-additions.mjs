@@ -171,7 +171,9 @@ try {
     await startWorkout(page);
     await page.waitForSelector('.lg-ex');
     const lead = (await page.locator('.lg-ex .lg-name, .lg-ex h2').first().innerText().catch(() => '')).trim();
-    await page.locator('.lg-acts').getByRole('button', { name: 'Replace' }).click();
+    // (#522) Replace moved from the card's chip row into the header's More.
+    await page.locator('button.flow-more').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Replace for the remaining sets/ }).click();
     const sheet = page.locator('[role="dialog"]');
     const option = sheet.locator('button.context-row', { hasText: 'Landmine Press' });
     check(await option.count() === 1, `${where}: Replace for ${lead || 'the lead'} offers Landmine Press`);

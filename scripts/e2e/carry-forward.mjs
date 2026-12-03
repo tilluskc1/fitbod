@@ -63,9 +63,12 @@ async function onboard(page, unit) {
  * which follows the card's inputs keystroke by keystroke, and its "Set N logged" tick.
  */
 async function rows(page) {
+  // (#522) Past 4 rows the table folds to "+N sets": open it to read every set.
+  const fold = page.locator('.lg-li--more');
+  if (await fold.count()) await fold.click();
   const out = [];
   for (const row of await page.locator('.lg-list button.lg-li').all()) {
-    const line = (await row.getAttribute('aria-label')).match(/^Set \d+, (.*) × (\d+)s?, (?:logged, edit|now|edit)$/);
+    const line = (await row.getAttribute('aria-label')).match(/^Set \d+, (.*) × (\d+)s?, (?:logged, edit|now|next|edit)$/ /* (#522) next: the set up while rest runs */);
     const weight = line?.[1] === '—' ? '' : (line?.[1] ?? '').replace(/ (lb|kg)$/, '');
     out.push({ weight, reps: line?.[2] ?? '', logged: (await row.locator('[aria-label$=" logged"]').count()) === 1 });
   }
@@ -74,9 +77,11 @@ async function rows(page) {
 
 /** (#380) Put set `n` on the focus card (tap its row) unless it is already there. */
 async function onCard(page, n) {
-  const label = (await page.locator('section.lg-focus').getAttribute('aria-label')) ?? '';
+  const label = ((await page.locator('section.lg-focus').count()) ? await page.locator('section.lg-focus').getAttribute('aria-label') : '') ?? '' /* (#522) none during rest */;
   if (new RegExp(`(^|, )set ${n} of`, 'i').test(label)) return;
-  await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, edit$`) }).click();
+  const fold = page.locator('.lg-li--more');
+  if (await fold.count()) await fold.click();
+  await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, (edit|next)$`) }).click(); // (#522) next: up while rest runs
 }
 
 /** Tap a set's weight cell, type one key at a time as a phone keyboard does, then leave the cell. */
@@ -158,7 +163,7 @@ try {
     check(after[0].logged, `${where}: set 1 is logged after the reload`);
 
     // More → Set all remaining sets to… heavy × 6: every unlogged set reads it; the logged set 1 stays.
-    await page.locator('.lg-acts').getByRole('button', { name: 'More', exact: true }).click();
+    await page.locator('button.flow-more').click();
     await page.getByRole('button', { name: /Set all remaining sets to/ }).click();
     await page.getByLabel(/^Weight \(/).fill(heavy);
     const reps = page.locator('[aria-label="Set all remaining sets"] output');

@@ -124,12 +124,13 @@ test('D3: every set logged reads as logged, with no skipped count', async () => 
     const day = session([slot('dumbbell-row', 2, 20, 10), slot('lateral-raise', 1, 8, 12)]);
     const full = render(logAll(logAll(day, 0), 1));
     assert.doesNotMatch(full, /skipped/i);
-    assert.match(full, /Every set is logged 3 of 3 sets completed\. Finish saves only completed sets\./);
+    // (S15) The all-logged state: its heading, the big "3 of 3 sets logged" with the time, then the same truth line.
+    assert.match(full, /Every set is logged 3 of 3 sets logged 30:00 total time Finish saves only completed sets\./);
     assert.match(full, /Lateral Raise 1 of 1 set /, 'one set is singular');
 
     const set = render(skipExercise(logAll(day, 0), 1));
     assert.match(set, /All remaining work is skipped/);
-    assert.match(set, /2 of 3 sets completed · 1 skipped\. Skipping records nothing, and Finish saves only completed sets\./);
+    assert.match(set, /2 of 3 sets logged 30:00 total time 1 skipped · Skipping records nothing, and Finish saves only completed sets\./);
   } finally {
     await server.close();
   }
