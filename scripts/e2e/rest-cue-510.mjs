@@ -137,6 +137,13 @@ async function runOne(browserType, engine, width, height) {
     check(await tones(set) - t0 === 2, `${tag}: choosing Sound did not play a test chime`);
     await set.clock.runFor(1500);
     check(await tones(set) - t0 === 2, `${tag}: the test chime repeated (${await tones(set) - t0} notes)`);
+    // (#511) Vibrate (offered only where the phone can vibrate, e.g. Chromium/Android) never promises a chime.
+    const vibrate = group.getByRole('button', { name: 'Vibrate' });
+    if (await vibrate.count()) {
+      await vibrate.click();
+      const buzz = squash(await set.locator('#rest-cue-note').innerText());
+      check(buzz === 'A vibration and a "Rest over" bar.', `${tag}: Vibrate note reads "${buzz}"`);
+    }
     await group.getByRole('button', { name: 'Off' }).click();
     const note = squash(await set.locator('#rest-cue-note').innerText());
     check(note === 'Rest ends with a "Rest over" bar only.', `${tag}: Off note reads "${note}"`);
