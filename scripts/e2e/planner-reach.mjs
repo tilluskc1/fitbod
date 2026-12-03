@@ -3,7 +3,7 @@
 // at 390x844, 360x780 and 390x650 (iPhone Chrome's visible area), with and without the backup
 // reminder, and with the keyboard open on the text box. The entry also clears the dock by at least
 // 8px (#276), including right after Finish while the "Workout saved." toast shows.
-// (#279) The dock's primary label ("Preview workout", or "Resume workout" with a session running,
+// (#279) The dock's primary label ("Preview workout"; #512 hides the dock while a session runs,
 // #486) is one line high; "Short on time or gear?" keeps its whole text and a 44px target; no sideways scroll.
 // A message floats only on Today: on Train it never covers Finish or Minimize, and with a save
 // error showing, Retry and Data stay tappable.
@@ -115,11 +115,14 @@ async function settled(page) {
   });
 }
 
-/** (#276) The entry's bottom sits at least 8px above the dock's top, so it never brushes it. */
+/**
+ * (#276) The entry's bottom sits at least 8px above the dock's top, so it never brushes it. (#512) With
+ * the dock hidden (today's workout done), the tab bar is what it must clear.
+ */
 async function clearsDock(page, where) {
   const gap = await page.evaluate(() => {
     const entry = document.querySelector('.tt-open')?.getBoundingClientRect();
-    const dock = document.querySelector('.flow-dock')?.getBoundingClientRect();
+    const dock = (document.querySelector('.flow-dock:not([hidden])') ?? document.querySelector('nav.tabbar'))?.getBoundingClientRect();
     return entry && dock ? { entry: Math.round(entry.bottom), dock: Math.round(dock.top) } : null;
   });
   check(gap && gap.entry <= gap.dock - 8, `${where}: entry bottom ${gap?.entry} not 8px above dock top ${gap?.dock}`);
@@ -260,6 +263,7 @@ try {
       await settled(page);
       const where = `${width}x${height}-finish-toast`;
       check(await page.getByText('Workout saved.').isVisible(), `${where}: finish message not showing`);
+      check(await page.locator('.flow-dock').isHidden(), `${where}: (#512) the dock shows after today's workout is done`);
       await reachable(page, page.locator('.tt-open'), 'Plan today with me', where);
       await clearsDock(page, where);
       await shot(page, `${where}-entry`);
@@ -289,12 +293,10 @@ try {
     await startWorkout(train);
     await train.waitForSelector('.lg-ex');
     await train.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
-    // (#279) A running session (no planner entry then): Today's dock label stays on one line.
-    // (#486) The dock now reads Resume workout while a session is open, agreeing with the resume row
-    // above it (#430's "Preview workout stays" was the bug: it disagreed with that same row).
+    // (#512, D3) A running session: Today's dock steps aside; the resume row above is the one Resume control.
     await train.getByRole('button', { name: 'Minimize workout' }).click();
     await train.waitForSelector('.t7-hero');
-    await dockLabels(train, `${width}x${height}-running`, 'Resume workout');
+    check(await train.locator('.flow-dock').isHidden(), `${width}x${height}-running: the dock shows while a workout is open`);
     await shot(train, `${width}x${height}-running`);
     await train.locator('.rrow__go').click();
     await train.waitForSelector('.lg-ex');
