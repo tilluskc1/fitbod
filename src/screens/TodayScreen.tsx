@@ -51,6 +51,8 @@ interface Props {
    * keeps the backup and install notes away, since a backup taken now would miss the open sets.
    */
   workoutOpen?: boolean;
+  /** (#519) The Sunday weekly review card, above the This week card; App decides when it shows. */
+  weeklyReview?: ReactNode;
   /** (#520) The Weekly check-in card, under the This week cards; App decides when it shows. */
   bodyCheckIn?: ReactNode;
   /** (#430) Sets logged in the open workout: the week and session cards fill them in. */
@@ -222,6 +224,7 @@ export default function TodayScreen({
   history,
   now,
   week: weekPlan = null,
+  weeklyReview,
   bodyCheckIn,
   nextNames,
   workoutOpen = false,
@@ -604,6 +607,8 @@ export default function TodayScreen({
             )}
           </div>
         </section>
+
+        {weeklyReview}
 
         <WeeklyStreakCards model={weekModel} />
 
