@@ -60,6 +60,8 @@ interface Props {
   onWhy: () => void;
   onRestore: () => void;
   onOpenSettings: () => void;
+  /** (#292) The name opens the Start over sheet directly (the honest log out); the avatar still opens Settings. */
+  onStartOver?: () => void;
   onOpenExercise: (exerciseId: string, exerciseIndex: number) => void;
   /** "Day 2 of 3" when the program has more than one day. */
   slotLabel?: string;
@@ -252,6 +254,7 @@ export default function TodayScreen({
   onWhy,
   onRestore,
   onOpenSettings,
+  onStartOver,
   onOpenExercise,
   slotLabel,
   onSkipSlot,
@@ -347,8 +350,8 @@ export default function TodayScreen({
           <div>
             <p className="today__hello">{greeting(now)}</p>
             <h1 className="today__name">
-              {/* (#292) The name opens the same profile and settings as the avatar. */}
-              <button type="button" className="today__name-btn" onClick={onOpenSettings}>
+              {/* (#292) The name opens the Start over sheet (backup first, two taps to erase); the avatar opens Settings. */}
+              <button type="button" className="today__name-btn" onClick={onStartOver ?? onOpenSettings} aria-label={onStartOver ? `${name}: start over on this device` : undefined}>
                 {name}.
               </button>
             </h1>

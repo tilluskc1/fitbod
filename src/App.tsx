@@ -233,7 +233,8 @@ type SheetState =
   | { kind: 'gym' }
   | { kind: 'switch' }
   | { kind: 'settings' }
-  | { kind: 'startOver' }
+  /** (#292) from 'today' when the name on Today opened it: closing returns to Today, not Settings. */
+  | { kind: 'startOver'; from?: 'today' }
   | { kind: 'backup' }
   | { kind: 'install'; from: 'today' | 'settings' }
   | { kind: 'feedback'; from: 'settings' | 'recap' }
@@ -2254,6 +2255,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             todayDiff={todayDiff(state, today)}
             onUndo={() => restoreOriginal(undoToast(profile))}
             onOpenSettings={() => setSheet({ kind: 'settings' })}
+            onStartOver={() => setSheet({ kind: 'startOver', from: 'today' })}
             onOpenExercise={(exerciseId, exerciseIndex) => setSheet({ kind: 'actions', exerciseId, exerciseIndex })}
             onReviewChange={(change) => setSheet({ kind: 'confirm', change })}
             backup={backupReminder(state, today)}
@@ -2580,7 +2582,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           lastBackupAt={state.lastBackupAt}
           onBackup={backupNow}
           onErase={startOver}
-          onClose={() => setSheet({ kind: 'settings' })}
+          onClose={() => setSheet(sheet.from === 'today' ? { kind: 'none' } : { kind: 'settings' })}
         />
       )}
 

@@ -1,0 +1,31 @@
+name: push-reminders
+
+# (S10) Hourly trigger for the push reminder sender. Vercel Hobby crons run at most once a day, which
+# cannot reach every phone at its own morning hour; GitHub's scheduler is free for this public repo.
+# Each phone still gets at most one push a day: api/push/send.ts picks who is due this hour.
+# The secret PUSH_CRON_SECRET equals CRON_SECRET in the Vercel project's env. Neither is in the repo.
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: push-reminders
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send due reminders
+        env:
+          SECRET: ${{ secrets.PUSH_CRON_SECRET }}
+        run: |
+          # No retries: a retry could overlap a slow run and double-send; the next hourly run picks up anything missed.
+          curl --fail-with-body --silent --show-error --max-time 90 \
+            -X POST -H "Authorization: Bearer ${SECRET}" \
+            https://fitbod-chi.vercel.app/api/push/send

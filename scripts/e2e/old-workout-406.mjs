@@ -152,8 +152,8 @@ try {
     await toToday(page);
     await start(page);
     await toToday(page);
-    await page.locator('.today__name').click();
-    await page.getByRole('button', { name: /Start over on this device/ }).click();
+    // (#292) The name on Today opens the Start over sheet directly.
+    await page.locator('.today__name-btn').click();
     await page.locator('.sheet-title', { hasText: 'Save your progress first?' }).waitFor();
     const note = squash(await page.locator('.sheet .note-card, .note-card').first().innerText());
     check(note === 'A workout is in progress. Finish or discard it first, then start over.', `${where}: Start over reads "${note}"`);
