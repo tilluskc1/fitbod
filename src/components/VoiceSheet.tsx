@@ -3,7 +3,7 @@ import type { Profile } from '../types';
 import { cardioNotice, composeTalk, gearLabel, talkParse, tapsAfterEdit } from '../lib/todayTalk';
 import type { TalkState, Taps } from '../lib/todayTalk';
 import type { Question } from '../lib/planToday';
-import { armRecognition } from '../lib/speech';
+import { armRecognition, hasStarted } from '../lib/speech';
 import type { SpeechRecognitionLike } from '../lib/speech';
 import Sheet from './ui/Sheet';
 import Icon from './ui/Icon';
@@ -39,16 +39,20 @@ interface Props {
   askTitle?: string;
 }
 
-/** (#426) No new result for this long auto-stops listening, same as the approved mockup. */
+/** (#426) After the first words, this long with no new result auto-stops listening. */
 const SILENCE_MS = 2000;
 /**
- * (iOS Home Screen voice fix) No event at all — not even a single `onresult`, `onerror` or `onend`
- * — within this long means the recognizer itself never came alive, the known WebKit restriction on
- * speech recognition in iOS Home Screen apps (bugs.webkit.org #225298). `SILENCE_MS` already covers
- * a live recognizer hearing nothing; this is the backstop for a dead one, so the sheet never sits on
- * "Listening…" forever.
+ * (#506) Once the recognizer reports it is listening, the lifter gets this long to start talking.
+ * The old 2 s window started when the sheet opened, so it ran out behind the iPhone permission
+ * prompt (and again before most people started talking), which is why voice took 2–3 taps.
  */
-const STALL_MS = 5000;
+const FIRST_SPEECH_MS = 8000;
+/**
+ * No event at all (`onstart`, `onaudiostart`, `onresult`, `onerror`, `onend`) within this long means
+ * the recognizer never came alive. Long enough to cover a first-time permission prompt. (#506) It
+ * now offers Try again instead of hiding the mic for the session.
+ */
+const STALL_MS = 12000;
 
 /**
  * The mic's own sheet: listens, shows the transcript, then one of three outcomes — the existing
@@ -62,6 +66,8 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
   const [finalText, setFinalText] = useState('');
   const [retryMessage, setRetryMessage] = useState("Didn't catch that.");
   const [attempt, setAttempt] = useState(0);
+  // (#506) False until the recognizer says it is listening, so a permission prompt never reads as "Listening…".
+  const [listening, setListening] = useState(false);
   const liveRef = useRef('');
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   // The caller's already-started recognizer, for this mount only; a retry always arms its own.
@@ -89,12 +95,25 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
     const recognition = active; // local alias, shadowing the prop on purpose: the prop is spent after mount.
     recognitionRef.current = recognition;
 
-    const resetSilence = () => {
+    const waitFor = (ms: number) => {
       if (silenceRef.current) clearTimeout(silenceRef.current);
-      silenceRef.current = setTimeout(() => recognition.stop(), SILENCE_MS);
+      silenceRef.current = setTimeout(() => recognition.stop(), ms);
     };
+    const resetSilence = () => waitFor(SILENCE_MS);
+    // (#506) The pre-speech window starts only once the recognizer is actually listening, never
+    // while a permission prompt is still up.
+    const onListening = () => {
+      if (stallRef.current) clearTimeout(stallRef.current);
+      stallRef.current = undefined;
+      if (liveRef.current) return; // already hearing words: the 2 s silence window is in charge
+      setListening(true);
+      waitFor(FIRST_SPEECH_MS);
+    };
+    recognition.onstart = onListening;
+    recognition.onaudiostart = onListening;
     recognition.onresult = (event) => {
       if (stallRef.current) clearTimeout(stallRef.current);
+      setListening(true);
       let text = '';
       for (let i = 0; i < event.results.length; i += 1) text += event.results[i][0].transcript;
       liveRef.current = text;
@@ -137,14 +156,21 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
       }
       setStage('heard');
     };
-    resetSilence();
-    stallRef.current = setTimeout(() => {
-      recognition.onresult = null;
-      recognition.onerror = null;
-      recognition.onend = null;
-      recognition.abort();
-      onBlocked('stalled');
-    }, STALL_MS);
+    // (#506) A recognizer that reported "listening" before this effect ran gets its window now.
+    if (hasStarted(recognition)) onListening();
+    else {
+      stallRef.current = setTimeout(() => {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        recognition.onstart = null;
+        recognition.onaudiostart = null;
+        recognition.abort();
+        // (#506) Keep the mic: a slow start is not a broken mic. Try again re-arms in a real tap.
+        setRetryMessage("Voice didn't start. Try again, or type it instead.");
+        setStage('retry');
+      }, STALL_MS);
+    }
 
     // (#440) The tab losing focus mid-listen (a call, another app, the lock screen) stops the mic
     // cleanly through the same `onend` path a silence timeout already takes, instead of leaving
@@ -159,6 +185,8 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
       recognition.onresult = null;
       recognition.onerror = null;
       recognition.onend = null;
+      recognition.onstart = null;
+      recognition.onaudiostart = null;
       recognition.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,6 +209,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
     armedRef.current = fresh;
     liveRef.current = '';
     setLive('');
+    setListening(false);
     setStage('listening');
     setAttempt((count) => count + 1);
   };
@@ -194,12 +223,13 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
             <span className="tt-voice-eq"><i /><i /><i /></span>
           </div>
           <p className="tt-voice-transcript" aria-live="polite">
-            {live || 'Say how long, what’s sore, and what to train.'}
+            {live || (listening ? 'Say how long, what’s sore, and what to train.' : 'Starting the mic… allow it if asked.')}
           </p>
           <button type="button" className="tt-voice-stop" onClick={() => recognitionRef.current?.stop()}>
             <span className="tt-stopsq" aria-hidden="true" />
             Stop
           </button>
+          <p className="tt-hint">Voice uses your browser's speech service.</p>
         </div>
       </Sheet>
     );

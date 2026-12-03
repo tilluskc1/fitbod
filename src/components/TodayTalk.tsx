@@ -16,7 +16,7 @@ import type { Question } from '../lib/planToday';
 import Icon from './ui/Icon';
 import VoiceSheet from './VoiceSheet';
 import type { BlockedReason } from './VoiceSheet';
-import { armRecognition, voiceSupported } from '../lib/speech';
+import { armRecognition, voiceHeldBack, voiceSupported } from '../lib/speech';
 import type { SpeechRecognitionLike } from '../lib/speech';
 import { currentDevice } from '../lib/install';
 import { ASK_TITLE } from './OpenWorkout';
@@ -266,7 +266,11 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
             </button>
           )}
         </div>
-        {micAvailable && <p className="tt-hint">Voice uses your browser's speech service.</p>}
+        {/* (#506) The iOS Home Screen app never answers speech recognition: say so once, type first.
+            Not an "open in Safari" link: Safari keeps separate storage, so it opens an empty app. */}
+        {!micBlocked && voiceHeldBack() && (
+          <p className="tt-hint">Voice isn't available in the Home Screen app. Type your answers instead.</p>
+        )}
         {micBlocked && (
           <p className="tt-hint">
             {standalone

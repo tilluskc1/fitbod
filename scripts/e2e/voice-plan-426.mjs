@@ -66,6 +66,7 @@ function installFakeRecognition(ctorName) {
     window.__voiceLive.onresult?.({ results: [{ 0: { transcript: text } }] });
   };
   window.__voiceEnd = () => { window.__voiceLive.onend?.(); };
+  window.__voiceStart = () => { window.__voiceLive.onstart?.(); };
   window.__voiceError = (error) => { window.__voiceLive.onerror?.({ error }); };
 }
 
@@ -107,11 +108,13 @@ async function voiceFlow(browser, where) {
   const openBox = await page.locator('.tt-open').boundingBox();
   check(micBox.width <= 44 && micBox.height <= 44, `${where}: mic is ${micBox.width}x${micBox.height}, want small (<=44px)`);
   check(Math.abs(micBox.y - openBox.y) < openBox.height, `${where}: mic not beside the main entry`);
-  check(await page.getByText("Voice uses your browser's speech service.").isVisible(), `${where}: R2 disclosure not shown near the mic`);
+  // (#506) The R2 disclosure moved off Today into the listening sheet itself.
+  check(!(await page.getByText("Voice uses your browser's speech service.").isVisible().catch(() => false)), `${where}: R2 disclosure still on Today`);
   await shot(page, `${where}-today`);
 
   // Heard: a sentence with sore (not pain) and a cardio word goes to the "heard you" card.
   await openListening(page, mic);
+  check(await page.getByText("Voice uses your browser's speech service.").isVisible(), `${where}: R2 disclosure not shown in the listening sheet`);
   await shot(page, `${where}-listening`);
   await page.evaluate(() => window.__voiceSay('thirty minutes, lower back is a bit sore, some biking and upper body'));
   await page.evaluate(() => window.__voiceEnd());
@@ -260,37 +263,95 @@ async function focusLoss(browser, where) {
   await page.close();
 }
 
-/** (iOS Home Screen voice fix) A dead recognizer — no event at all, even after `stop()` — hides
- * the mic through the stall watchdog instead of leaving the sheet on "Listening…" forever, with a
- * plain message (standalone-aware) and the typing fallback still reachable, same shape as a real
- * denial (#440). */
-async function deadRecognizer(browser, where, { standalone = false, width = 390, height = 844 } = {}) {
-  const page = await browser.newPage({ viewport: { width, height } });
+/** (#506) A dead recognizer (no event at all, even after `stop()`) in a normal browser tab: after
+ * the 12 s stall window the sheet offers Try again and the chips, and the mic stays on Today. */
+async function deadRecognizer(browser, where) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.addInitScript(installDeadRecognition, 'SpeechRecognition');
-  if (standalone) {
-    await page.addInitScript(() => {
-      Object.defineProperty(window.navigator, 'standalone', { value: true, configurable: true });
-    });
-  }
   await onboard(page);
   const mic = page.locator('.tt-mic');
-
   await openListening(page, mic);
-  await page.locator('.tt-open').waitFor(); // the stall watchdog closes the sheet back to Today
-  await mic.waitFor({ state: 'hidden' }).catch(() => {});
-  check(!(await mic.isVisible().catch(() => false)), `${where}: mic still shown after a dead recognizer`);
-  const expected = standalone
-    ? 'Voice needs Safari — type instead.'
-    : "Voice isn't working right now — type your answer instead.";
-  check(await page.getByText(expected).isVisible().catch(() => false), `${where}: no "${expected}" message after a dead recognizer`);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  check(!overflow, `${where} ${width}x${height}: sideways scroll with the standalone fallback message shown`);
+  check(await page.getByText('Starting the mic… allow it if asked.').isVisible(), `${where}: no "starting" line before the recognizer reports listening`);
+  await page.waitForTimeout(6000);
+  check(await page.locator('text=Listening…').isVisible(), `${where}: sheet gave up before the stall window (old 5 s watchdog)`);
+  await page.getByText("Voice didn't start. Try again, or type it instead.").waitFor({ timeout: 10000 });
   await shot(page, `${where}-stalled`);
-  await page.locator('.tt-open').click();
+  await page.getByRole('button', { name: 'Use the chips instead' }).click();
   await page.locator('.tt h2:has-text("How long do you have?")').waitFor();
-  check(true, `${where}: typing fallback unreachable after a dead recognizer`);
   await page.locator('.tt-nav .secondary').click();
   await page.locator('.tt-open').waitFor();
+  check(await mic.isVisible(), `${where}: mic hidden after a stall (should offer Try again, not hide)`);
+  await page.close();
+}
+
+/** (#506) The 2–3 tap bug: a recognizer that starts listening 3 s after the tap (the permission
+ * prompt, iOS opening its audio session) and a lifter who starts talking 4 s after that must still
+ * be heard on the first tap. The old 2 s silence timer from sheet-open stopped it first. */
+async function slowStart(browser, where) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript(installFakeRecognition, 'SpeechRecognition');
+  await onboard(page);
+  const mic = page.locator('.tt-mic');
+  await openListening(page, mic);
+  await page.waitForTimeout(3000);
+  check(await page.locator('text=Listening…').isVisible(), `${where}: sheet stopped while the mic was still starting`);
+  await page.evaluate(() => window.__voiceStart());
+  check(await page.getByText('Say how long, what’s sore, and what to train.').isVisible(), `${where}: no listening prompt after onstart`);
+  await page.waitForTimeout(4000);
+  check(!(await page.getByText("Didn't catch that").isVisible().catch(() => false)), `${where}: "Didn't catch that" before the lifter spoke`);
+  await page.evaluate(() => window.__voiceSay('thirty minutes, upper body'));
+  await page.evaluate(() => window.__voiceEnd());
+  await page.locator("text=Here's what I heard").waitFor();
+  await shot(page, `${where}-heard`);
+  await page.close();
+}
+
+/** (#506) The silence windows themselves, with a recognizer whose `stop()` ends the attempt: 8 s
+ * before the first word, then 2 s after it. */
+async function silenceWindows(browser, where) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript(installFakeRecognition, 'SpeechRecognition');
+  await onboard(page);
+  const mic = page.locator('.tt-mic');
+  await openListening(page, mic);
+  await page.evaluate(() => window.__voiceStart());
+  await page.waitForTimeout(6500);
+  check(await page.locator('text=Listening…').isVisible(), `${where}: pre-speech window shorter than 8 s`);
+  await page.getByRole('heading', { name: "Didn't catch that" }).waitFor({ timeout: 4000 });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.locator('text=Listening…').waitFor();
+  await page.evaluate(() => window.__voiceStart());
+  await page.evaluate(() => window.__voiceSay('thirty minutes, upper body'));
+  await page.locator("text=Here's what I heard").waitFor({ timeout: 4000 });
+  await page.close();
+}
+
+/** (#506) The installed iOS Home Screen app (WebKit, bugs.webkit.org #225298): no mic, one plain
+ * line, the typed planner in one tap, and the centre Ask opens the typed sheet straight away. */
+async function homeScreenApp(browser, where, { width = 390, height = 844 } = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  await page.addInitScript(installDeadRecognition, 'SpeechRecognition');
+  await page.addInitScript(() => {
+    Object.defineProperty(window.navigator, 'standalone', { value: true, configurable: true });
+  });
+  await onboard(page);
+  check(!(await page.locator('.tt-mic').isVisible().catch(() => false)), `${where}: mic shown in the Home Screen app`);
+  check(await page.getByText("Voice isn't available in the Home Screen app. Type your answers instead.").isVisible(),
+    `${where}: no Home Screen app voice line`);
+  check(!(await page.getByText("Voice uses your browser's speech service.").isVisible().catch(() => false)), `${where}: speech-service hint on Today`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  check(!overflow, `${where} ${width}x${height}: sideways scroll with the Home Screen app line shown`);
+  await shot(page, `${where}-${width}x${height}-today`);
+  await page.locator('.tt-open').click();
+  await page.locator('.tt h2:has-text("How long do you have?")').waitFor();
+  await page.locator('.tt-nav .secondary').click();
+  await page.locator('.tt-open').waitFor();
+  const started = Date.now();
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.getByRole('heading', { name: 'What do you want to do today?' }).waitFor({ timeout: 2000 });
+  check(Date.now() - started < 2000, `${where}: Ask waited before opening the typed sheet`);
+  check(!(await page.locator('text=Listening…').isVisible().catch(() => false)), `${where}: Ask opened listening in the Home Screen app`);
+  await shot(page, `${where}-${width}x${height}-ask`);
   await page.close();
 }
 
@@ -360,11 +421,10 @@ try {
   await errorThenEnd(chromiumBrowser, 'chromium-error-then-end');
   await focusLoss(chromiumBrowser, 'chromium-focus-loss');
   await deadRecognizer(chromiumBrowser, 'chromium-stalled');
-  await deadRecognizer(chromiumBrowser, 'chromium-stalled-standalone', { standalone: true });
-  // The longest copy (the standalone fallback) at every reviewed size, so a long line never
-  // overflows on a narrow phone.
+  await slowStart(chromiumBrowser, 'chromium-slow-start');
+  await silenceWindows(chromiumBrowser, 'chromium-silence-windows');
   for (const [width, height] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1280, 900]]) {
-    await deadRecognizer(chromiumBrowser, `chromium-stalled-standalone-${width}x${height}`, { standalone: true, width, height });
+    await homeScreenApp(chromiumBrowser, 'chromium-home-screen', { width, height });
   }
   await noSupport(chromiumBrowser, 'chromium-no-support');
   await retryOverlap(chromiumBrowser, 'chromium-retry-overlap');
@@ -373,7 +433,9 @@ try {
     await layoutShots(webkitBrowser, 'webkit');
     // The real-world failure (bugs.webkit.org #225298) is WebKit-specific, so the standalone
     // dead-recognizer case gets its own WebKit pass, not just Chromium's.
-    await deadRecognizer(webkitBrowser, 'webkit-stalled-standalone', { standalone: true });
+    await homeScreenApp(webkitBrowser, 'webkit-home-screen', { width: 390, height: 844 });
+    await homeScreenApp(webkitBrowser, 'webkit-home-screen', { width: 360, height: 780 });
+    await slowStart(webkitBrowser, 'webkit-slow-start');
     await retryOverlap(webkitBrowser, 'webkit-retry-overlap');
   }
 } finally {
@@ -386,4 +448,4 @@ if (failures.length) {
   console.error(`voice-plan-426: ${failures.length} failure(s)\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log('voice-plan-426: pass — mic entry, R2 disclosure, listening, heard-you slots, stale taps match the build, a network error surviving onend, pain bypass, silent timeout vs. real failure, a denied-permission message with the typing fallback still reachable, a focus loss stopping cleanly, a dead recognizer caught by the stall watchdog (standalone-aware message), no-support fallback, the "didn\'t catch that" bar never overlapping the hint text at 360/390/430/tablet/desktop, and layout at 360/390/430/tablet/desktop in Chromium and WebKit');
+console.log('voice-plan-426: pass — mic entry, R2 disclosure, listening, heard-you slots, stale taps match the build, a network error surviving onend, pain bypass, silent timeout vs. real failure, a denied-permission message with the typing fallback still reachable, a focus loss stopping cleanly, a dead recognizer offering Try again after 12 s with the mic kept, a slow start heard on the first tap, 8 s/2 s silence windows, the iOS Home Screen app typing-first with Ask straight to the typed sheet, no-support fallback, the "didn\'t catch that" bar never overlapping the hint text at 360/390/430/tablet/desktop, and layout at 360/390/430/tablet/desktop in Chromium and WebKit');
