@@ -48,7 +48,10 @@ const RATE_SCHEMA = `CREATE TABLE IF NOT EXISTS push_rate (key TEXT PRIMARY KEY,
 export const MAX_FAILURES = 5;
 /** A phone syncs whenever a workout finishes; a row untouched this long belongs to someone who left. */
 export const STALE_DAYS = 60;
-export const WRITES_PER_HOUR = 20;
+/** Generous: a gym's Wi-Fi or a carrier NAT puts many real phones behind one address. */
+export const WRITES_PER_HOUR = 120;
+/** A row that never got a push and has not synced for this long is not a real phone (or is long gone). */
+export const UNSENT_STALE_DAYS = 14;
 
 export function subscriptionId(endpoint: string): string {
   return createHash('sha256').update(endpoint).digest('base64url');
@@ -155,7 +158,10 @@ export async function markFailed(id: string): Promise<void> {
 /** Housekeeping on each scheduler run: stale rows and old rate counters. */
 export async function prune(now: number): Promise<number> {
   const [stale] = await run([
-    { sql: 'DELETE FROM push_subscriptions WHERE updated_at < ?', args: [now - STALE_DAYS * 86_400_000] },
+    {
+      sql: 'DELETE FROM push_subscriptions WHERE updated_at < ? OR (last_sent IS NULL AND updated_at < ?)',
+      args: [now - STALE_DAYS * 86_400_000, now - UNSENT_STALE_DAYS * 86_400_000],
+    },
     { sql: 'DELETE FROM push_rate WHERE bucket < ?', args: [Math.floor(now / 3_600_000) - 1] },
   ]);
   return stale.affected_row_count;
@@ -164,7 +170,9 @@ export async function prune(now: number): Promise<number> {
 /** Counts one write for this caller this hour. False once it is past WRITES_PER_HOUR. */
 export async function allowWrite(caller: string, now: number): Promise<boolean> {
   const bucket = Math.floor(now / 3_600_000);
-  const key = `${createHash('sha256').update(caller).digest('base64url')}:${bucket}`;
+  // IPv6 callers rotate within their /64, so count the /64 as one caller.
+  const who = caller.includes(':') ? caller.split(':').slice(0, 4).join(':') : caller;
+  const key = `${createHash('sha256').update(who).digest('base64url')}:${bucket}`;
   const [result] = await run([
     {
       sql: 'INSERT INTO push_rate (key, bucket, n) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET n = n + 1 RETURNING n',

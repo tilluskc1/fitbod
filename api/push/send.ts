@@ -52,6 +52,7 @@ export async function POST(request: Request): Promise<Response> {
   });
   counts.due = due.length;
 
+  const suspects: string[] = [];
   for (let i = 0; i < due.length; i += BATCH) {
     if (Date.now() - started > BUDGET_MS) {
       counts.deferred = due.length - i;
@@ -74,12 +75,18 @@ export async function POST(request: Request): Promise<Response> {
             counts.removed += 1;
           } else {
             console.error('push send failed', status ?? (error as Error).message);
-            await markFailed(sub.id).catch(() => undefined);
             counts.failed += 1;
+            // Only a refusal of this subscription counts against it; timeouts, 429 and 5xx are the service's problem.
+            if (status === 400 || status === 401 || status === 403 || status === 413) suspects.push(sub.id);
           }
         }
       }),
     );
+  }
+  // Most sends refused at once points at us (a bad VAPID key), not at the subscriptions: count nothing.
+  const attempted = counts.sent + counts.failed + counts.removed;
+  if (suspects.length && suspects.length * 2 <= attempted) {
+    await Promise.all(suspects.map((id) => markFailed(id).catch(() => undefined)));
   }
   return json(200, counts);
 }

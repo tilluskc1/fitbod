@@ -73,9 +73,13 @@ export async function enablePush(settings: PushSettings): Promise<'on' | 'denied
   try {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') return 'denied';
-    // `ready` never settles without a registered worker (dev builds): ask for the registration instead.
-    const registration = await navigator.serviceWorker.getRegistration();
-    if (!registration?.active) return 'unsupported';
+    // `ready` never settles without a registered worker (dev builds), so bound the wait; on a fresh
+    // install the worker may still be activating, which `ready` does wait for.
+    const registration = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
+    ]);
+    if (!registration) return 'unsupported';
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       const key = await fetch('/api/push/key').then((response) => (response.ok ? (response.json() as Promise<{ publicKey: string }>) : null));
@@ -88,7 +92,10 @@ export async function enablePush(settings: PushSettings): Promise<'on' | 'denied
   }
 }
 
-/** Safe to call often (plan changed, workout finished): does nothing unless reminders are on. */
+/**
+ * Safe to call often: call it on app open, when the plan changes and when a workout finishes. Does nothing
+ * unless reminders are on. The server drops a phone that has not synced for 60 days.
+ */
 export async function syncPushPlan(settings: PushSettings): Promise<boolean> {
   if (!supported() || Notification.permission !== 'granted') return false;
   try {

@@ -35,11 +35,13 @@ day after a missed one, at each person's own hour, for $0 on the Vercel Hobby pl
 
 ### Hardening after review (Shield, Finn · 2026-12-02)
 
-- Writes limited to 20 per caller IP per hour (`push_rate` table); rows dropped after 5 failed sends in a row
-  or 60 days without a sync; sender stops starting batches after 40 s (`maxDuration` 60) and serves
+- Writes limited to 120 per caller IP (IPv6: per /64) per hour (`push_rate` table); rows dropped after 5 failed sends in a row
+  or 60 days without a sync (14 days if it never got a push); only 400/401/403/413 count as failures,
+  and none count in a run where most sends failed (our key, not their subscription); sender stops starting batches after 40 s (`maxDuration` 60) and serves
   never-sent rows first. Workflow does not retry, so runs cannot overlap.
 - A plan sync without `hour` keeps the saved hour.
 - Accepted: if a send succeeds but saving `last_sent` fails, the next run inside the 2-hour window can
   repeat it; the notification `tag` collapses the repeat on the phone.
 - Rotating VAPID keys breaks every existing subscription (phones must subscribe again) and the public key
   is cached for up to an hour.
+- The app must call `syncPushPlan` on open as well as on plan changes, or a quiet phone ages out after 60 days.
