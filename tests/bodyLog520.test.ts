@@ -114,30 +114,44 @@ test('#520 backup round-trips the body log and the skip marker', () => {
   assert.deepEqual(loaded.state.bodyLog, log);
 });
 
-test('#520 validate refuses malformed body entries with a state.bodyLog path', () => {
+test('#520 a bad weigh-in never locks history: malformed body data is dropped, the rest loads', () => {
   const ok = entry('b1', '2026-11-30T08:00:00.000Z', 82.7);
-  const bad: unknown[] = [
-    'nope', 42, {},
-    [{ ...ok, id: '' }],
-    [{ ...ok, date: 'yesterday' }],
-    [{ ...ok, weightKg: '82' }],
-    [{ ...ok, weightKg: 29.9 }],
-    [{ ...ok, weightKg: 300.1 }],
-    [{ ...ok, weightKg: Number.NaN }],
-    [{ ...ok, waistCm: 9 }],
-    [{ ...ok, chestCm: 251 }],
-    [{ ...ok, armCm: null }],
-    [ok, { ...ok, date: '2026-12-01T08:00:00.000Z' }],
-  ];
-  for (const value of bad) {
-    const result = validateState({ ...EMPTY_STATE, bodyLog: value });
-    assert.equal(result.ok, false, `accepts ${JSON.stringify(value)}`);
-    if (!result.ok) assert.match(result.error, /state\.bodyLog/);
+  const base = plain(preS13State());
+  // One bad and one good entry: history intact, only the good entry kept.
+  for (const bad of [
+    'nope', 42, null, {}, { ...ok, id: '' }, { ...ok, id: 'x', date: 'yesterday' }, { ...ok, id: 'x', weightKg: '82' },
+    { ...ok, id: 'x', weightKg: 29.9 }, { ...ok, id: 'x', weightKg: 300.1 }, { ...ok, id: 'x', weightKg: Number.NaN }, { ...ok, date: '2026-12-01T08:00:00.000Z' },
+  ]) {
+    const result = validateState({ ...base, bodyLog: [ok, bad] });
+    assert.ok(result.ok, `refuses the state over ${JSON.stringify(bad)}`);
+    if (result.ok) {
+      assert.deepEqual(plain(result.state.history), base.history);
+      assert.deepEqual(result.state.bodyLog, [ok]);
+    }
   }
+  // The same through a real load: status ok, not Recovery.
+  installStorage({
+    [STORAGE_KEY]: JSON.stringify({ app: APP_MARKER, schemaVersion: SCHEMA_VERSION, revision: 2, savedAt: '2026-12-01T09:00:00.000Z', state: { ...base, bodyLog: [{ id: 'bad', weightKg: 900 }, ok] } }),
+  });
+  const loaded = loadState();
+  assert.equal(loaded.status, 'ok', loaded.error);
+  assert.deepEqual(plain(loaded.state.history), base.history);
+  assert.deepEqual(loaded.state.bodyLog, [ok]);
+  // A non-array body log loads as absent.
+  for (const value of ['nope', 42, {}, null]) {
+    const result = validateState({ ...base, bodyLog: value });
+    assert.ok(result.ok);
+    if (result.ok) assert.equal('bodyLog' in result.state, false);
+  }
+  // A bad optional measurement is dropped; its entry stays.
+  const measured = validateState({ ...base, bodyLog: [{ ...ok, waistCm: 9, chestCm: 102, armCm: null }] });
+  assert.ok(measured.ok);
+  if (measured.ok) assert.deepEqual(measured.state.bodyLog, [{ ...ok, chestCm: 102 }]);
+  // A bad skip marker is dropped: the check-in shows again.
   for (const value of ['30-11-2026', 'monday', 7]) {
-    const result = validateState({ ...EMPTY_STATE, bodyPromptSkippedWeek: value });
-    assert.equal(result.ok, false);
-    if (!result.ok) assert.match(result.error, /state\.bodyPromptSkippedWeek/);
+    const result = validateState({ ...base, bodyPromptSkippedWeek: value });
+    assert.ok(result.ok);
+    if (result.ok) assert.equal('bodyPromptSkippedWeek' in result.state, false);
   }
   // Bounds are inclusive; an absent measurement stays absent; entries come back oldest first.
   const edges = [entry('b2', '2026-12-01T08:00:00.000Z', 300, { waistCm: 250 }), entry('b1', '2026-11-30T08:00:00.000Z', 30, { armCm: 10 })];
