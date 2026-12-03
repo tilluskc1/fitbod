@@ -4846,7 +4846,14 @@ button.aw-exercise__name-btn {
   animation: lg-rest-over 3s ease-out 1;
 }
 .lg-rest--over .lg-rest__time { color: var(--on-primary); }
-.lg-rest--over .lg-rest__label { color: var(--on-primary); text-align: right; font-weight: 600; }
+.lg-rest--over .lg-rest__label {
+  color: var(--on-primary);
+  text-align: right;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @keyframes lg-rest-over {
   0%, 20%, 40%, 60% { background: var(--primary); transform: scale(1.02); }
   10%, 30%, 50% { background: var(--primary); transform: scale(1); }

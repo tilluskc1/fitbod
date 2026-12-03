@@ -338,7 +338,13 @@ export default function TrainScreen({
     root.setProperty('--lg-dock', `${dockRef.current?.offsetHeight ?? 0}px`);
     // A standing toast places itself above the dock on resize: the dock coming or going moves that floor.
     window.dispatchEvent(new Event('resize'));
-  }, [resting]);
+    // (#510 review) The countdown dock and the "Rest over" dock differ in height: measure on the swap too.
+  }, [resting, restOverShown]);
+  // (#510 review) The 1 s repeat never outlives the rest: it stops when rest is cleared or the logger closes.
+  useEffect(() => {
+    if (!restActive) cancelRestCue();
+  }, [restActive]);
+  useEffect(() => cancelRestCue, []);
 
   const header = (
     <header className="flow-header lg-header">
@@ -998,6 +1004,7 @@ export default function TrainScreen({
               aria-label="Mute rest cue"
               onClick={() => {
                 primeRestAudio();
+                if (!muted) cancelRestCue();
                 setRestMuted(session.id, !muted);
                 setMuted(!muted);
               }}

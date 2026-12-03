@@ -117,6 +117,18 @@ export function cancelRestCue(): void {
   repeatTimer = undefined;
 }
 
+/** (#510 review) Settings' test chime: one chime, no repeat, and it never touches a live rest's repeat. */
+export function previewRestCue(): void {
+  primeRestAudio();
+  if (!audio) return;
+  try {
+    void audio.resume();
+    chime(audio);
+  } catch {
+    // Best effort.
+  }
+}
+
 export function playRestCue(mode: RestCueMode = readRestCueMode()): void {
   cancelRestCue();
   if (mode === 'off') return;

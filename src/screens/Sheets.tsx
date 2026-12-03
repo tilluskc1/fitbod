@@ -40,7 +40,7 @@ import Icon from '../components/ui/Icon';
 import { CheckIcon, LockIcon, PhoneIcon, ShareIcon } from '../components/ui/Icons';
 import { currentDevice, installGuide, installSteps, type InstallGuide } from '../lib/install';
 import { START_OVER_BLOCKED } from '../lib/storage';
-import { canVibrate, playRestCue, primeRestAudio, readRestCueMode, writeRestCueMode, type RestCueMode } from '../lib/restCue';
+import { canVibrate, previewRestCue, readRestCueMode, writeRestCueMode, type RestCueMode } from '../lib/restCue';
 import { lastBackupLine, startOverBackupNote } from '../lib/backup';
 import { SAFETY_NOTICE } from '../lib/safety';
 import { clearReturnToAbout, markReturnToAbout, returnsToAbout } from '../lib/about';
@@ -1390,10 +1390,7 @@ export function SettingsSheet({
                       onClick={() => {
                         writeRestCueMode(mode);
                         setRestCue(mode);
-                        if (mode === 'sound') {
-                          primeRestAudio();
-                          playRestCue('sound');
-                        }
+                        if (mode === 'sound') previewRestCue();
                       }}>
                       {label}
                     </button>

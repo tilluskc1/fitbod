@@ -2,7 +2,7 @@
 // oscillator the app starts is counted (one chime = 2 notes). Checks at 390x844 and 360x780, Chromium and WebKit:
 // A. Sound (default): when rest hits zero the dock turns into "Rest over · Set N · <exercise>" and one chime
 //    plays; it plays once more 1 s later. Tapping the bar first stops that repeat. Logging the next set clears it.
-// B. Settings > Rest-over cue: Sound plays a test chime; Off is kept after a reload and ends rest with the
+// B. Settings > Rest-over cue: Sound plays one test chime (no repeat); Off is kept after a reload and ends rest with the
 //    "Rest over" bar only, no tone.
 // Screenshots only when E2E_SHOTS is set.
 import { execSync } from 'node:child_process';
@@ -99,6 +99,12 @@ async function runOne(browserType, engine, width, height) {
     const overText = squash(await over.innerText().catch(() => ''));
     check(/^Rest over Set \d+ · \S/.test(overText), `${tag}: bar reads "${overText}"`);
     check(await tones(page) - before === 2, `${tag}: expected one two-note chime at zero, got ${await tones(page) - before} notes`);
+    // The logger's floor follows the dock that is showing (review: the swap kept the countdown's height).
+    const dock = await page.evaluate(() => ({
+      published: getComputedStyle(document.documentElement).getPropertyValue('--lg-dock').trim(),
+      actual: document.querySelector('.lg-dock')?.offsetHeight,
+    }));
+    check(dock.published === `${dock.actual}px`, `${tag}: --lg-dock is ${dock.published}, the Rest over dock is ${dock.actual}px`);
     await shot(page, 'rest-over', where, engine);
     await page.clock.runFor(1100);
     check(await tones(page) - before === 4, `${tag}: expected the chime to repeat once after 1 s, got ${await tones(page) - before} notes`);
@@ -129,6 +135,8 @@ async function runOne(browserType, engine, width, height) {
     const t0 = await tones(set);
     await group.getByRole('button', { name: 'Sound' }).click();
     check(await tones(set) - t0 === 2, `${tag}: choosing Sound did not play a test chime`);
+    await set.clock.runFor(1500);
+    check(await tones(set) - t0 === 2, `${tag}: the test chime repeated (${await tones(set) - t0} notes)`);
     await group.getByRole('button', { name: 'Off' }).click();
     const note = squash(await set.locator('#rest-cue-note').innerText());
     check(note === 'Rest ends with a "Rest over" bar only.', `${tag}: Off note reads "${note}"`);
