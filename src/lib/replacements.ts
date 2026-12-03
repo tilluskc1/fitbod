@@ -4,6 +4,11 @@ import { canPerform, capabilitiesFor } from './capabilities.ts';
 import { patternsOf } from './feasibility.ts';
 
 const CORE_PATTERNS = new Set(['core_flexion', 'core_stability']);
+/** (#489) A jump's landing load is not a squat's: a plyometric move only ever swaps for another. */
+const plyometric = (exercise: Exercise) => exercise.pattern === 'plyometric';
+/** (#489) One way: a pullover (a chest/lat stretch) is never offered for anything but a pullover, but a
+ *  pullover may swap to a real pull or row (safe, and it trains more). */
+const offersPullover = (candidate: Exercise, exercise: Exercise) => candidate.pattern !== 'pullover' || exercise.pattern === 'pullover';
 
 /**
  * Swap candidates for one exercise, best match first. Same primary muscle,
@@ -37,6 +42,8 @@ export function rankedReplacements(
     (candidate) =>
       candidate.id !== exercise.id &&
       samePrimaryMuscle(candidate, exercise) &&
+      plyometric(candidate) === plyometric(exercise) &&
+      offersPullover(candidate, exercise) &&
       canPerform(profile, candidate, caps) &&
       !excluded.has(candidate.id) &&
       !others.some((item) => item.id === candidate.id || areIncompatible(item.id, candidate.id)) &&

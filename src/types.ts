@@ -72,7 +72,11 @@ export type MovementPattern =
   | 'shoulder_abduction'
   | 'shoulder_horizontal_abduction'
   | 'core_flexion'
-  | 'core_stability';
+  | 'core_stability'
+  /** (#489) A chest/lat stretch, not a pull: a vertical pull's stand-in only where the kit has none (generator). */
+  | 'pullover'
+  /** (#489) Jumps and landings: never a main lift, never a squat's swap. */
+  | 'plyometric';
 
 /**
  * (#357) One station or piece of kit on the "My gym" list (`src/data/gymItems.ts`). Machine and cable
