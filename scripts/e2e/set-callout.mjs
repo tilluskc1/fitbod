@@ -93,6 +93,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await startWorkout(page);
       await page.waitForSelector('.lg-ex');
       await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
+      await page.waitForTimeout(300);
       check(await page.locator('.lg-callout').count() === 0, `${where}: no callout on a first-ever exercise`);
       for (let guard = 0; guard < 120; guard += 1) {
         const log = page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first();
@@ -106,7 +107,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         await page.clock.setFixedTime(day(offset));
         await finishWorkout(page);
       }
-      // Six days after day 0's set: the weekday reads.
+      // Six days after day 0's same workout: its weekday reads.
       await page.clock.setFixedTime(day(6));
       await page.reload();
       await page.waitForSelector('.t7-hero');
@@ -117,6 +118,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await callout.waitFor({ timeout: 300 }).catch(() => {});
       const text = (await callout.count()) ? (await callout.innerText()).trim() : '';
       check(/^New best on |· last (Mon|Tue|Wed|Thu|Fri|Sat|Sun|time) |· same as last /.test(text), `${where}: callout after set 1 (${text})`);
+      check(await callout.getAttribute('role') === 'status', `${where}: callout is a status line`);
       const box = await callout.boundingBox();
       check(box !== null && box.x >= 0 && box.x + box.width <= width, `${where}: callout inside the screen`);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -125,7 +127,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       // Set 2 at the same load is no longer a best: it compares with last time's set 2.
       await page.getByRole('button', { name: 'Log set 2' }).first().click();
       const delta = (await callout.innerText()).trim();
-      check(/ · last (Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(delta), `${where}: set 2 compares with last time (${delta})`);
+      check(/ · (last|same as last) (Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(delta), `${where}: set 2 compares with last time (${delta})`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/s9-delta-${engineName}-${width}x${height}.png` });
       // A heavier set 3 is a new best.
       const weight = page.locator('.lg-focus input.lg-cell').first();

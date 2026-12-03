@@ -4618,6 +4618,7 @@ button.aw-exercise__name-btn {
 /* (S9) The logged-set comparison under Log: muted, tabular, one line; a new best reads in ink. */
 .lg-focus .lg-callout {
   text-align: center;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 

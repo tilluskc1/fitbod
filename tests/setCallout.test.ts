@@ -75,3 +75,32 @@ test('bodyweight and timed holds compare reps or seconds', () => {
 test('the last set of an exercise names it on the next card', () => {
   assert.equal(setCallout(input({ prefix: true }))?.text, 'Bench Press · 45 × 6 · last Sat 40 × 6 · +5 lb');
 });
+
+test('two stored loads that read the same are the same load, never below', () => {
+  // 20.41 kg and 20.0 kg both read 45 lb.
+  const sessions = [session(SAT, [{ weight: 20.41, reps: 6 }]), session('2026-11-01T18:00:00', [{ weight: 22.68, reps: 5 }])];
+  assert.equal(setCallout(input({ sessions, set: { weight: 20.0, reps: 6 } }))?.kind, 'same');
+  assert.equal(setCallout(input({ sessions, set: { weight: 20.0, reps: 7 } }))?.kind, 'reps');
+});
+
+test('kilograms read in kilograms', () => {
+  const kg = (value: number) => String(Math.round(value * 2) / 2);
+  const out = setCallout(input({ showLoad: kg, unitLabel: 'kg', set: { weight: 20, reps: 6 } }));
+  assert.equal(out?.text, '20 × 6 · last Sat 18 × 6 · +2 kg');
+});
+
+test('six days reads the weekday, seven says last time', () => {
+  const at = (date: string) => setCallout(input({ sessions: [session(date, [{ weight: 18.14, reps: 6 }]), session('2026-11-01T18:00:00', [{ weight: 22.68, reps: 5 }])] }))?.text;
+  assert.equal(at('2026-11-26T09:00:00'), '45 × 6 · last Thu 40 × 6 · +5 lb');
+  assert.equal(at('2026-11-25T09:00:00'), '45 × 6 · last time 40 × 6 · +5 lb');
+});
+
+test('a heavier set earlier today blocks a new best', () => {
+  const out = setCallout(input({ set: { weight: 22.68, reps: 6 }, ordinal: 1, earlierToday: [{ weight: 24.95, reps: 5 }] }));
+  assert.equal(out?.kind, 'load');
+});
+
+test('prefix on same and below lines', () => {
+  assert.equal(setCallout(input({ prefix: true, set: { weight: 18.14, reps: 6 } }))?.text, 'Bench Press · 40 × 6 · same as last Sat, good');
+  assert.equal(setCallout(input({ prefix: true, set: { weight: 15.88, reps: 6 } }))?.text, 'Bench Press · 35 × 6 · last Sat 40 × 6');
+});

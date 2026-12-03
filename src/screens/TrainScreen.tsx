@@ -621,8 +621,9 @@ export default function TrainScreen({
   const pair = round && partner !== undefined ? pairs.find(([a, b]) => a === index || b === index) : undefined;
   const letterOf = (entryIndex: number) => (pair ? (entryIndex === Math.min(...pair) ? 'A' : 'B') : '');
   const letter = letterOf(index);
-  // (S9) The set logged last in this session, compared with this exercise's history, under Log.
-  const latest = session.exercises.flatMap((entry) => entry.performed
+  // (S9) The set logged last in this session, compared with this exercise's history, under Log. Built only
+  // while the card offers Log; Undo or an edit to a logged set recomputes it from the record.
+  const latest = set.done ? null : session.exercises.flatMap((entry) => entry.performed
     .filter((row) => row.done && row.completedAt)
     .map((row) => ({ entry, row, at: Date.parse(row.completedAt ?? '') })))
     .reduce<{ entry: WorkoutExercise; row: PerformedSet; at: number } | null>((best, item) => (best === null || item.at >= best.at ? item : best), null);
@@ -630,7 +631,7 @@ export default function TrainScreen({
     ? (exerciseInWorkout(session, latest.entry.exerciseId)?.done ?? [])
       .filter((row) => row !== latest.row && Date.parse(row.completedAt ?? '') <= latest.at)
     : [];
-  const callout = latest && !set.done ? setCallout({
+  const callout = latest ? setCallout({
     name: latest.entry.name,
     set: latest.row,
     ordinal: earlierToday.length,
@@ -643,7 +644,7 @@ export default function TrainScreen({
     // The day it was logged, not render time: a pure render (lint react/purity).
     now: new Date(latest.at),
   }) : null;
-  const tail = 132 + (reason ? 40 : 0) + (refused ? 40 : 0) + (callout ? 24 : 0);
+  const tail = 132 + (reason ? 40 : 0) + (refused ? 40 : 0) + (callout ? 40 : 0);
 
   // (#327) A held jump's Heads-up: on the card while it shows the held set, else under that set's row.
   const heldNotice = held !== null && (

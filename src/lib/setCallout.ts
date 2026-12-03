@@ -60,26 +60,31 @@ export function setCallout(input: CalloutInput): SetCallout | null {
   };
   const lead = input.prefix ? `${input.name} · ` : '';
 
+  // Loads compare as the lifter reads them: two stored loads that both show "45" are the same load.
+  const read = (kg: number) => {
+    const shown = Number(showLoad(kg));
+    return Number.isFinite(shown) ? shown : kg;
+  };
+  const now = { weight: read(set.weight), reps: set.reps };
   const before = bestCompletedSet(
     [...sessions.flatMap((session) => session.done), ...input.earlierToday]
-      .map((row) => ({ ...row, done: true, completedAt: null })),
+      .map((row) => ({ weight: read(row.weight), reps: row.reps, done: true, completedAt: null })),
   );
-  if (before && (set.weight > before.weight + SAME
-    || (Math.abs(set.weight - before.weight) < SAME && set.reps > before.reps))) {
+  if (before && (now.weight > before.weight + SAME
+    || (Math.abs(now.weight - before.weight) < SAME && now.reps > before.reps))) {
     return { kind: 'best', text: `New best on ${input.name} · ${what(set)}` };
   }
 
   const then = last.done[Math.min(input.ordinal, last.done.length - 1)];
+  const thenWeight = read(then.weight);
   const ago = when(last.date, input.now);
-  const sameLoad = Math.abs(set.weight - then.weight) < SAME;
+  const sameLoad = Math.abs(now.weight - thenWeight) < SAME;
   if (sameLoad && set.reps === then.reps) {
     return { kind: 'same', text: `${lead}${what(set)} · same as ${ago}, good` };
   }
   const was = `${ago} ${what(then)}`;
-  if (set.weight > then.weight + SAME) {
-    const gain = Number(showLoad(set.weight)) - Number(showLoad(then.weight));
-    const by = Number.isFinite(gain) && gain > 0 ? ` · +${trim(gain)} ${input.unitLabel}` : '';
-    return { kind: 'load', text: `${lead}${what(set)} · ${was}${by}` };
+  if (now.weight > thenWeight + SAME) {
+    return { kind: 'load', text: `${lead}${what(set)} · ${was} · +${trim(now.weight - thenWeight)} ${input.unitLabel}` };
   }
   if (sameLoad && set.reps > then.reps) {
     return { kind: 'reps', text: `${lead}${what(set)} · ${was} · +${set.reps - then.reps} ${holds ? 'sec' : 'reps'}` };
