@@ -414,8 +414,10 @@ export function generateWorkout(
   // day's required movement families can be performed, this is infeasible and
   // the caller must not start a workout. A described day (#211) only picks its asked muscles, so it
   // keeps what it found: curls and extensions are an Arms day with Chest skipped (#216).
-  // (#504, Coach 2026-12-02) An accessory-only move (the prone Y-T-W raise) never keeps a day alive on its own.
-  const onlyAccessory = picked.length > 0 && picked.every((exercise) => ACCESSORY_ONLY.has(exercise.id));
+  // (#504, Coach 2026-12-02) An accessory-only move (the prone Y-T-W raise) never keeps a day alive: a day
+  // whose only non-core work is accessory-only is Not enough, core beside it or not.
+  const nonCore = picked.filter((exercise) => !CORE_PATTERNS.has(exercise.pattern));
+  const onlyAccessory = nonCore.length > 0 && nonCore.every((exercise) => ACCESSORY_ONLY.has(exercise.id));
   if (onlyAccessory || (requirements.length > 0 && coveredRequirements === 0 && !(day.everyMuscle && picked.length > 0))) {
     const targetCount = fixed ?? max;
     return {
@@ -454,9 +456,14 @@ export function generateWorkout(
   const heaviness = (exercise: Exercise) => (exercise.pattern === 'lunge' ? 3
     : exercise.equipment !== 'Barbell' ? 2
     : exercise.pattern === 'squat' || exercise.pattern === 'hinge' ? 0 : 1);
-  const showOrder = (items: Exercise[]) => items.map((_, index) => index)
+  // (#504, Coach 2026-12-02) An accessory-only move never opens a day: it steps behind the next exercise.
+  const notFirst = (order: number[], items: Exercise[]) => {
+    const next = order.findIndex((index) => !ACCESSORY_ONLY.has(items[index].id));
+    return next > 0 ? [order[next], ...order.filter((_, at) => at !== next)] : order;
+  };
+  const showOrder = (items: Exercise[]) => notFirst(items.map((_, index) => index)
     .sort((a, b) => showTier(items[a]) - showTier(items[b])
-      || (showTier(items[a]) === 1 ? heaviness(items[a]) - heaviness(items[b]) : 0) || a - b);
+      || (showTier(items[a]) === 1 ? heaviness(items[a]) - heaviness(items[b]) : 0) || a - b), items);
   // (#88) With pairing on, compatible accessories sit side by side and the day is timed as it will
   // run: pairs share their rest. Off, the straight-set model below is untouched.
   const pairing = pairingOn(profile, profile.sessionMinutes ?? 35);

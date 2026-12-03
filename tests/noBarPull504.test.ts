@@ -10,7 +10,7 @@ import { canLead, describePrescription, isCompound, repRangeFor } from '../src/l
 import type { Prescription } from '../src/lib/progression.ts';
 import { rankedReplacements } from '../src/lib/replacements.ts';
 import { planSlots, todayProgram } from '../src/lib/sequence.ts';
-import { NO_PICKS, pickConstraints, pickPreview, togglePart } from '../src/lib/switchPick.ts';
+import { NO_PICKS, pickConstraints, pickPreview, pickedMuscles, togglePart } from '../src/lib/switchPick.ts';
 import type { MuscleGroup, Profile } from '../src/types.ts';
 
 // #504 (Coach, 2026-12-02): the two pulls that need no bar. The door-frame row fills the row slot
@@ -112,7 +112,7 @@ test('#504: the Y-T-W raise alone never keeps a day alive: without the door-fram
   const slot = planSlots(buildPlan(noRow))[0];
   const cases: [string, Profile, Constraints['equipment']][] = [['bodyweight kit', noRow, 'home'], ['bodyweight setup', onGym, 'bodyweight'], ['bands setup', onGym, 'bands']];
   for (const [where, profile, equipment] of cases) {
-    for (const focus of [['Back'], ['Back', 'Biceps'], ['Back', 'Shoulders']] as MuscleGroup[][]) {
+    for (const focus of [['Back'], ['Back', 'Biceps'], ['Back', 'Shoulders'], ['Back', 'Core'], ['Back', 'Shoulders', 'Core']] as MuscleGroup[][]) {
       const extra = { equipment, focus };
       const program = todayProgram(profile, planSlots(buildPlan(profile))[0], [], extra);
       const adapted = adaptWorkout(program, { ...defaultConstraints(profile), ...extra }, profile.exclusions, profile.goal, profile);
@@ -120,12 +120,15 @@ test('#504: the Y-T-W raise alone never keeps a day alive: without the door-fram
       assert.equal(program.feasibility?.status, 'infeasible', label);
       assert.equal(adapted.totalSets, 0, label);
     }
-    const today = { ...defaultConstraints(profile), equipment };
-    const next = pickConstraints(togglePart(NO_PICKS, 'Back'), today, slot.focus, profile.sessionMinutes ?? 35);
-    const program = todayProgram(profile, slot, [], next);
-    const live = liveAdapted(adaptWorkout(program, next, profile.exclusions, profile.goal, profile), profile, []);
-    assert.equal(live.exercises.length, 0, `${where} Switch Back`);
-    assert.equal(pickPreview(togglePart(NO_PICKS, 'Back'), next, program, live, profile).status, 'none', `${where} Switch Back`);
+    for (const picks of [togglePart(NO_PICKS, 'Back'), togglePart(togglePart(NO_PICKS, 'Back'), 'Core')]) {
+      const today = { ...defaultConstraints(profile), equipment };
+      const next = pickConstraints(picks, today, slot.focus, profile.sessionMinutes ?? 35);
+      const program = todayProgram(profile, slot, [], next);
+      const live = liveAdapted(adaptWorkout(program, next, profile.exclusions, profile.goal, profile), profile, []);
+      const label = `${where} Switch ${pickedMuscles(picks).join('+')}`;
+      assert.equal(live.exercises.length, 0, label);
+      assert.equal(pickPreview(picks, next, program, live, profile).status, 'none', label);
+    }
   }
 });
 
@@ -152,4 +155,30 @@ test('#504: a no-gear Pull day says the vertical pull is missing, not only the b
   buildPlan(profile).forEach((day, at) => {
     if (day.name !== 'Pull') assert.doesNotMatch(generateWorkout(profile, day, at, []).feasibility?.reason ?? '', /vertical pull/, day.name);
   });
+});
+
+test('#504: no day anywhere starts with the Y-T-W raise, with or without the door-frame row', () => {
+  const FOCUSES: MuscleGroup[][] = [['Back'], ['Back', 'Core'], ['Back', 'Triceps'], ['Back', 'Shoulders'], ['Back', 'Chest'], ['Back', 'Quads'], ['Shoulders', 'Back']];
+  let days = 0;
+  let withYtw = 0;
+  for (const kit of ['bodyweight', 'bar', 'home'] as const) for (const exclusions of [[], [door.id]]) {
+    for (const experience of ['Beginner', 'Advanced'] as const) for (const daysPerWeek of [2, 3, 4, 5, 6]) for (const sessionMinutes of [15, 30, 60]) {
+      const profile = profileOf(kit, { experience, daysPerWeek, sessionMinutes, exclusions });
+      const slots = planSlots(buildPlan(profile));
+      const builds: [string, typeof slots[number], { focus?: MuscleGroup[] }][] = slots.map((slot) => [slot.name, slot, {}]);
+      if (daysPerWeek === 4) for (const focus of FOCUSES) builds.push([focus.join('+'), slots[0], { focus }]);
+      for (const [name, slot, extra] of builds) for (const equipment of ['home', 'bodyweight', 'bands'] as const) {
+        const program = todayProgram(profile, slot, [], { ...extra, equipment });
+        const adapted = adaptWorkout(program, { ...defaultConstraints(profile), ...extra, equipment }, profile.exclusions, profile.goal, profile);
+        const label = `${kit} ${exclusions.join()} ${experience} ${daysPerWeek}d ${sessionMinutes}m ${name} ${equipment}`;
+        days += 1;
+        if (adapted.exercises.some((e) => e.exerciseId === ytw.id)) withYtw += 1;
+        assert.notEqual(program.exercises[0]?.exerciseId, ytw.id, label);
+        assert.notEqual(adapted.exercises[0]?.exerciseId, ytw.id, label);
+        assert.ok(adapted.exercises.some((e) => e.exerciseId !== ytw.id && !['core_flexion', 'core_stability'].includes(exerciseById(e.exerciseId)!.pattern))
+          || adapted.exercises.every((e) => e.exerciseId !== ytw.id), `the Y-T-W never carries a day: ${label}`);
+      }
+    }
+  }
+  assert.ok(days > 1000 && withYtw > 100, `${days} days, ${withYtw} with the Y-T-W`);
 });
