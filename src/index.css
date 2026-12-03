@@ -5632,6 +5632,9 @@ button.aw-exercise__name-btn {
   padding-block: 5px;
   margin-block: -5px;
   box-sizing: border-box;
+  /* Above the goal line under it (#536), which is plain text, so the box's bottom edge still takes the tap. */
+  position: relative;
+  z-index: 1;
 }
 
 .today__name-btn:focus-visible {
