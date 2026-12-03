@@ -9,7 +9,7 @@ import { dayCounter } from '../src/lib/sequence.ts';
 test('the counter speaks in days, and a single-day plan shows none', () => {
   assert.equal(dayCounter(0, 4), 'Day 1 of 4');
   assert.equal(dayCounter(4, 5), 'Day 5 of 5');
-  // Plan position, not the calendar: never a "this week" claim (the Weekly goal card counts weeks).
+  // Plan position, not the calendar: never a "this week" claim (the This week card counts weeks).
   assert.doesNotMatch(dayCounter(1, 4) ?? '', /week/i);
   assert.equal(dayCounter(0, 1), undefined);
   assert.equal(dayCounter(0, 0), undefined);

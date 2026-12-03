@@ -3,8 +3,10 @@ import type { MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { INSTALL_NOTE } from '../lib/install';
 import type { ReactNode } from 'react';
-import type { Profile, Unit, WorkoutRecord } from '../types';
-import { lastPerformance, workoutsThisWeek } from '../lib/plan';
+import type { Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
+import { lastPerformance } from '../lib/plan';
+import { weekCard } from '../lib/weeklyStreak';
+import WeeklyStreakCards from '../components/WeeklyStreakCards';
 import { rowKind } from '../lib/openWorkout';
 import { sessionProgress } from '../lib/session';
 import type { LastPerformance } from '../lib/plan';
@@ -38,6 +40,10 @@ interface Props {
   adjusted: boolean;
   history: WorkoutRecord[];
   now: Date;
+  /** (#518) This week's rotation (Plan's week strip): Today's planned days are an even pick of its training days. */
+  week?: WeekPlan | null;
+  /** (#518) The plan's day names in order from the day up next, for the This week card's planned line. */
+  nextNames?: string[];
   /**
    * (#430, ruling 4a) A workout is open. Today still shows the plan (hero, list, composer, dock); this only
    * keeps the backup and install notes away, since a backup taken now would miss the open sets.
@@ -180,39 +186,6 @@ function oneDecimal(value: number): string {
   return String(Math.round(value * 10) / 10);
 }
 
-/** Blue week card: today's sets as blocks, or this week's sessions. Holds its own toggle state. */
-function WeekCard({ progress, total, week, targetDays }: { progress: number; total: number; week: number; targetDays: number }) {
-  const [range, setRange] = useState<'today' | 'week'>('today');
-  const blocks = range === 'today' ? total : targetDays;
-  const filled = range === 'today' ? progress : week;
-  return (
-    <section className="t7-card t7-week" aria-label="This week">
-      <div className="t7-week__copy">
-        <h2>This week</h2>
-        <p>Weekly goal: {week} of {targetDays} this week</p>
-        {range === 'today' && <p>Each block is one set planned for today. Logged sets fill in.</p>}
-      </div>
-      <div
-        className={`t7-blocks ${range === 'week' ? 't7-blocks--big' : ''}`}
-        role="img"
-        aria-label={range === 'today' ? `${filled} of ${blocks} sets logged today` : `${filled} sessions completed of the weekly goal`}
-      >
-        {Array.from({ length: blocks }).map((_, index) => (
-          <i key={index} className={index < filled ? 'on' : ''} />
-        ))}
-      </div>
-      <div className="t7-week__toggle" role="group" aria-label="Range">
-        <button type="button" aria-pressed={range === 'today'} onClick={() => setRange('today')}>Today</button>
-        <button type="button" aria-pressed={range === 'week'} onClick={() => setRange('week')}>Week</button>
-      </div>
-      <p className="t7-week__big">
-        <b>{filled}/{blocks}</b>
-        <span>{range === 'today' ? 'sets today' : 'sessions'}</span>
-      </p>
-    </section>
-  );
-}
-
 const stop = (event: MouseEvent) => event.stopPropagation();
 
 /**
@@ -244,6 +217,8 @@ export default function TodayScreen({
   adjusted,
   history,
   now,
+  week: weekPlan = null,
+  nextNames,
   workoutOpen = false,
   logged = 0,
   openRow,
@@ -286,8 +261,8 @@ export default function TodayScreen({
   const adapted = proposedWorkout;
   const unit = unitOf(profile);
   const name = profile.name?.trim() || 'Athlete';
-  const week = workoutsThisWeek(history, now);
-  const targetDays = profile.daysPerWeek;
+  // (#518) The This week and Recent weeks cards: one pure model, Monday-start local weeks.
+  const weekModel = weekCard({ history, now, daysPerWeek: profile.daysPerWeek, week: weekPlan, nextNames });
   const setup = setupFor(equipment, profile);
   // Equipment or exclusions can leave far less work than the requested time.
   const { minutes, approx } = todayGlance(proposedWorkout, null, false, profile.goal, profile);
@@ -614,7 +589,7 @@ export default function TodayScreen({
           </div>
         </section>
 
-        <WeekCard progress={progress} total={total} week={week} targetDays={targetDays} />
+        <WeeklyStreakCards model={weekModel} />
 
         {timed && (
           <section className="t7-card t7-session" aria-label="Session">

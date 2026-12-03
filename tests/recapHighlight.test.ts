@@ -117,7 +117,7 @@ test('the weekly count follows the local Sunday-start week across the boundary',
   assert.equal(workoutsThisWeek(history, new Date('2026-10-31T12:00:00.000Z')), 1);
 });
 
-test('rendered recap leads with the highlight and Today shows N of daysPerWeek', async () => {
+test('rendered recap leads with the highlight and Today shows N of daysPerWeek days', async () => {
   const run = finishPress([], 'a', '2026-11-02', 15, 10);
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });
   try {
@@ -135,7 +135,9 @@ test('rendered recap leads with the highlight and Today shows N of daysPerWeek',
       equipment: 'home', adjusted: false, history: run.history, current: null,
       now: new Date('2026-11-04T12:00:00.000Z'), onPreview: noop, onAdjust: noop,
       onWhy: noop, onRestore: noop, onOpenSettings: noop, onOpenExercise: noop })));
-    assert.match(today, /Weekly goal: 1 of 3 this week/);
-    assert.equal(today.match(/of 3/g)?.length, 1, 'one weekly indicator');
+    // (#518) The This week card: one trained day of three planned, in the ring and in words.
+    assert.match(today, /1\/3 kept/);
+    assert.match(today, /1 of 3 days done\./);
+    assert.equal(today.match(/\d\/3 kept/g)?.length, 1, 'one weekly ring');
   } finally { await server.close(); }
 });

@@ -132,7 +132,7 @@ Use tabular numerals (`font-variant-numeric: tabular-nums`) anywhere numbers upd
 
 **Dark chip.** `--btn` fill, white 12px/500, 5px 12px padding. For tags such as "Adjusted for today".
 
-**Blue card.** The single `--sky` card per screen, navy text, a 7-column grid of 16px squares (radius 5px): empty `#e4f2f8`, filled `#2f6f88`. A segmented toggle (Today / Week) sits bottom-right in 44px translucent white pills.
+**Blue card (#518).** The single `--sky` card per screen, navy text: "This week" label, a streak chip, a 92px ring of kept vs planned days, a headline and line of copy, a Mon–Sun row of 32px day markers that differ by shape (filled check done, outlined planned, dashed missed, tinted rest; today underlined), and a "Planned:" line. A white "Recent weeks" card follows (first week: "How it works"). Today's sets live in the Session card.
 
 **Progress ticks.** A row of equal bars 36px tall, 3px gap, radius 3px: empty `#e6eeec`, done `#c5dd3c`. One bar per planned unit.
 
