@@ -40,6 +40,7 @@ import Icon from '../components/ui/Icon';
 import { CheckIcon, LockIcon, PhoneIcon, ShareIcon } from '../components/ui/Icons';
 import { currentDevice, installGuide, installSteps, type InstallGuide } from '../lib/install';
 import { START_OVER_BLOCKED } from '../lib/storage';
+import { canVibrate, playRestCue, primeRestAudio, readRestCueMode, writeRestCueMode, type RestCueMode } from '../lib/restCue';
 import { lastBackupLine, startOverBackupNote } from '../lib/backup';
 import { SAFETY_NOTICE } from '../lib/safety';
 import { clearReturnToAbout, markReturnToAbout, returnsToAbout } from '../lib/about';
@@ -1198,6 +1199,14 @@ export function SettingsSheet({
   const [textUnit, setTextUnit] = useState(unit);
   const [loadsRefused, setLoadsRefused] = useState(false);
   const minutes = profile.sessionMinutes ?? 35;
+  // (#510) Device-local, like the install note: never in the profile, backup or a sync.
+  const [restCue, setRestCue] = useState<RestCueMode>(() => readRestCueMode());
+  const vibrates = typeof navigator !== 'undefined' && canVibrate();
+  const cueModes: { mode: RestCueMode; label: string }[] = [
+    { mode: 'sound', label: 'Sound' },
+    ...(vibrates || restCue === 'vibrate' ? [{ mode: 'vibrate' as const, label: 'Vibrate' }] : []),
+    { mode: 'off', label: 'Off' },
+  ];
   // (#253) About opens over Settings in place; back from Send feedback it opens again (lib/about).
   const [aboutOpen, setAboutOpen] = useState(returnsToAbout);
   // (#357) My gym opens over Settings in place, like About; back returns here.
@@ -1369,6 +1378,32 @@ export function SettingsSheet({
                 {profile.experience === 'Beginner'
                   ? 'Starts once you move past Beginner: straight sets build technique first.'
                   : 'On days of 45 min or less, two accessories alternate set by set with a short switch.'}
+              </p>
+            </div>
+            {/* (#510) How rest ends on this phone. Sound plays a test chime so the level can be checked. */}
+            <div className="settings-row settings-row--stack">
+              <div className="settings-row__line settings-row__line--wrap">
+                <span id="rest-cue-label">Rest-over cue</span>
+                <div className="unit-toggle" role="group" aria-labelledby="rest-cue-label" aria-describedby="rest-cue-note">
+                  {cueModes.map(({ mode, label }) => (
+                    <button key={mode} className={restCue === mode ? 'on' : ''} aria-pressed={restCue === mode}
+                      onClick={() => {
+                        writeRestCueMode(mode);
+                        setRestCue(mode);
+                        if (mode === 'sound') {
+                          primeRestAudio();
+                          playRestCue('sound');
+                        }
+                      }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="settings-row__note" id="rest-cue-note">
+                {restCue === 'off'
+                  ? 'Rest ends with a "Rest over" bar only.'
+                  : 'A two-note chime and a "Rest over" bar. Your music keeps playing.'}
               </p>
             </div>
           </div>

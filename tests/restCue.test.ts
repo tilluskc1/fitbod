@@ -59,3 +59,27 @@ test('mute belongs to the open workout and resets for a new session id', () => {
   assert.equal(isRestMuted('a'), true);
   assert.equal(isRestMuted('b'), false);
 });
+
+import { CUE_GAIN, CUE_TONES, REST_CUE_KEY, readRestCueMode, writeRestCueMode } from '../src/lib/restCue.ts';
+
+test('(#510) rest cue mode is device-local, defaults to sound, and ignores junk', () => {
+  const map = new Map<string, string>();
+  const kv = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+  assert.equal(readRestCueMode(kv), 'sound');
+  writeRestCueMode('off', kv);
+  assert.equal(map.get(REST_CUE_KEY), 'off');
+  assert.equal(readRestCueMode(kv), 'off');
+  writeRestCueMode('vibrate', kv);
+  assert.equal(readRestCueMode(kv), 'vibrate');
+  map.set(REST_CUE_KEY, 'loud');
+  assert.equal(readRestCueMode(kv), 'sound');
+  assert.equal(readRestCueMode(null), 'sound');
+  const throwing = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+  assert.equal(readRestCueMode(throwing), 'sound');
+  assert.doesNotThrow(() => writeRestCueMode('off', throwing));
+});
+
+test('(#510) the chime is two rising notes, three times louder than before', () => {
+  assert.deepEqual([...CUE_TONES], [880, 1175]);
+  assert.ok(CUE_GAIN >= 0.6);
+});
