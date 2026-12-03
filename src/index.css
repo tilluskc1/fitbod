@@ -2572,6 +2572,19 @@ body {
   color: var(--on-surface-variant);
 }
 
+.today__goal {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+@media (max-height: 800px) {
+  /* (S8) The goal line's height comes out of Today's gaps on shorter phones, so "Plan today with me"
+     still clears the dock by 8px+ (#256, #276) at 360x780 and 390x650. */
+  .today { gap: 14px; }
+}
+
 .today__name {
   font-size: 28px;
   line-height: 34px;
@@ -4000,6 +4013,17 @@ body {
   gap: 12px;
 }
 
+/* (#510) Three choices do not fit beside the label on a phone: the toggle drops below, label kept whole. */
+.settings-row__line--wrap {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 8px;
+}
+
+.settings-row__line--wrap > span {
+  white-space: nowrap;
+}
+
 .settings-row__value {
   color: var(--accent-text);
   font-weight: 600;
@@ -4834,6 +4858,36 @@ button.aw-exercise__name-btn {
   backdrop-filter: var(--glass-blur);
 }
 
+/* (#510) Rest over: seen as well as heard. A full accent flash for 3 s, then a calm accent pill. */
+.lg-rest--over {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--on-primary);
+  border-color: var(--accent-edge);
+  background: color-mix(in srgb, var(--primary) 55%, var(--surface-container-high));
+  animation: lg-rest-over 3s ease-out 1;
+}
+.lg-rest--over .lg-rest__time { color: var(--on-primary); }
+.lg-rest--over .lg-rest__label {
+  color: var(--on-primary);
+  text-align: right;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes lg-rest-over {
+  0%, 20%, 40%, 60% { background: var(--primary); transform: scale(1.02); }
+  10%, 30%, 50% { background: var(--primary); transform: scale(1); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-rest--over { animation: none; background: var(--primary); }
+}
+
 .lg-rest__time {
   font-size: 22px;
   font-weight: 700;
@@ -5051,34 +5105,112 @@ button.aw-exercise__name-btn {
   background: var(--surface-container-high);
 }
 
-.t7-week {
-  background: var(--sky);
-  color: var(--on-sky);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px;
-}
-.t7-week__copy h2 { font-size: 15px; font-weight: 600; letter-spacing: 0; }
-.t7-week__copy p { font-size: 13px; margin-top: 6px; line-height: 1.45; max-width: 22ch; }
-.t7-blocks { display: grid; grid-template-columns: repeat(7, 16px); gap: 5px; align-content: start; }
-.t7-blocks i { width: 16px; height: 16px; border-radius: 5px; background: #e4f2f8; }
-.t7-blocks i.on { background: #2f6f88; }
-.t7-blocks--big { grid-template-columns: repeat(3, 40px); }
-.t7-blocks--big i { width: 40px; height: 40px; border-radius: 12px; }
-.t7-week__toggle { display: flex; gap: 8px; align-self: end; }
-.t7-week__toggle button {
-  min-width: 64px;
-  min-height: 44px;
-  padding: 0 14px;
+/* (#518, S11) This week: the commitment ring, the Mon–Sun row and the planned line on the one sky card.
+   Markers differ by shape, not only colour: filled check, outlined plan, dashed miss, tinted rest. */
+.wk-card { background: var(--sky); color: var(--on-sky); border-radius: var(--radius-card); padding: 18px; }
+.wk-card__h { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 30px; }
+.wk-card__eb { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.2; }
+.wk-card__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--on-sky);
+  color: var(--sky);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.5);
-  color: var(--on-sky);
-  font-weight: 500;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.t7-week__toggle button[aria-pressed='true'] { background: #ffffff; }
-.t7-week__big { text-align: right; align-self: end; line-height: 1; }
-.t7-week__big b { display: block; font-size: 40px; font-weight: 200; letter-spacing: -0.03em; }
-.t7-week__big span { font-size: 14px; }
+.wk-card__chip--soft { background: color-mix(in srgb, var(--on-sky) 14%, transparent); color: var(--on-sky); }
+.wk-card__mid { display: flex; gap: 16px; align-items: center; margin: 10px 0 12px; }
+.wk-ring { position: relative; width: 92px; height: 92px; flex: none; }
+.wk-ring svg { width: 92px; height: 92px; transform: rotate(-90deg); display: block; }
+.wk-ring__track { stroke: color-mix(in srgb, var(--on-sky) 18%, transparent); }
+.wk-ring__fill { stroke: var(--on-sky); animation: wk-ring-in 0.6s ease-out; }
+@keyframes wk-ring-in { from { stroke-dasharray: 0 251.3; } }
+.wk-ring__c {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.wk-ring__c b { font-size: 30px; font-weight: 300; letter-spacing: -0.03em; }
+.wk-ring__c small { font-size: 11px; font-weight: 500; margin-top: 2px; }
+.wk-card__tx { min-width: 0; }
+.wk-card__tx > b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.wk-card__tx > span { display: block; font-size: 14px; margin-top: 4px; line-height: 1.35; text-wrap: pretty; }
+.wk-nowrap { white-space: nowrap; }
+.wk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wk-day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; }
+.wk-day i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  border: 2px solid transparent;
+  color: var(--sky);
+}
+.wk-day--rest i { background: color-mix(in srgb, var(--on-sky) 10%, transparent); }
+.wk-day--plan i { border-color: var(--on-sky); }
+.wk-day--done i { background: var(--on-sky); border-color: var(--on-sky); }
+.wk-day--miss i { border: 2px dashed var(--on-sky); opacity: 0.7; }
+.wk-day--today span { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.wk-card__plans {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  border-top: 1px solid color-mix(in srgb, var(--on-sky) 25%, transparent);
+  padding-top: 10px;
+}
+.wk-card__plans b { font-weight: 600; }
+.wk-card__rule { font-size: 12px; margin-top: 6px; opacity: 0.9; text-wrap: balance; }
+
+/* (#518) Recent weeks: kept = filled check, missed = open grey ring, Now = a solid 3px ring. */
+.wk-hist, .wk-how { margin-top: -8px; }
+.wk-hist { border-radius: var(--radius-card); background: var(--surface-container); padding: 14px 18px; }
+.wk-hist__h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--on-surface-variant); }
+.wk-hist__h h2,
+.wk-how h2 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  line-height: 1.2;
+}
+.wk-hist__h span { white-space: nowrap; }
+.wk-hist__weeks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.wk-hist__weeks div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--on-surface-variant); }
+.wk-hist__weeks i,
+.wk-hist__key i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  border: 2px solid var(--outline);
+}
+.wk-hist__weeks i.is-kept,
+.wk-hist__key i.is-kept { background: var(--on-surface); border-color: var(--on-surface); color: var(--surface); }
+.wk-hist__weeks i.is-now { border: 3px solid var(--on-surface); }
+.wk-hist__now span { font-weight: 700; color: var(--on-surface); }
+.wk-hist__key { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--on-surface-variant); }
+.wk-hist__key i { width: 14px; height: 14px; border-width: 1.5px; }
+.wk-hist__dot { margin: 0 2px; }
+.wk-how { border-radius: var(--radius-card); background: var(--surface-container); padding: 14px 18px; font-size: 14px; line-height: 1.4; color: var(--on-surface-variant); }
+.wk-how h2 { margin-bottom: 6px; }
+.wk-how p { margin: 2px 0; }
+.wk-how p span { color: var(--on-surface); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) {
+  .wk-ring__fill { animation: none; }
+}
 
 .t7-lead { margin: 14px 0 10px; font-size: 38px; font-weight: 200; letter-spacing: -0.03em; line-height: 1; }
 .t7-lead small { font-size: 14px; font-weight: 300; color: var(--muted); letter-spacing: 0; }

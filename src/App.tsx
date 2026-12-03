@@ -742,6 +742,11 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     () => todayFresher(profile, state, plainConstraints, keptFresher, today),
     [profile, state, plainConstraints, keptFresher, today],
   );
+  /** (#518) The plan's day names from the day up next, in order: the This week card names its upcoming days with them. */
+  const nextNames = useMemo(() => {
+    const slots = planSlots(state.plan);
+    return slot ? slots.map((_, offset) => slots[(slot.index + offset) % slots.length].name) : [];
+  }, [slot, state.plan]);
   const slotLabel = useMemo(() => {
     const slots = planSlots(state.plan);
     return slot ? dayCounter(slot.index, slots.length) : undefined;
@@ -2294,6 +2299,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             adjusted={Boolean(override)}
             history={state.history}
             now={today}
+            week={weekPlan}
+            nextNames={nextNames}
             workoutOpen={Boolean(current)}
             logged={openDone}
             openRow={openRow}
