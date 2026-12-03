@@ -20,6 +20,8 @@ import type { Goal, Profile } from '../src/types.ts';
 // one-time reshuffle of every generated day, Beginners included (Krishna, 2026-12-02 8:07 AM PT).
 // Rebaselined for #489's review fix under that approval: a feasible real vertical pull goes ahead of a
 // pullover, so some Upper and Full Body days take the pulldown or pull-up the pullover used to displace.
+// Rebaselined for #504: the door-frame row and prone Y-T-W stand in where a kit has no loaded row, so every
+// bodyweight and bands setup (each key holds them) changes; home and hotel setups on loaded kits do not.
 
 const KITS = {
   gym: { equipment: ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell'], support: ['Bench', 'Rack', 'Pull-up bar', 'Dip bars', 'Box', 'Ab wheel'] },

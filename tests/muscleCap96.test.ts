@@ -100,6 +100,8 @@ type Stored = { lists: string[]; cases: number[]; hashes: Record<string, string>
 // (Dumbbell, Bent-Arm Dumbbell, Bent-Arm Barbell) is pattern `pullover` and no longer listed as
 // covering Pulling; and (#489 review) a feasible real vertical pull goes ahead of a pullover, so some
 // Upper and Full Body days take the pulldown or pull-up the bent-arm pullover used to displace.
+// Rebaselined for #504: only bodyweight-kit days change (door-frame row and prone Y-T-W join no-gear
+// Pull, Upper and Full Body days); every other kit's generated output hashes the same as before.
 if (process.env.WRITE_FIXTURE) {
   const { cases, hashes } = sweep();
   const lists = [...new Set(Object.values(cases))];

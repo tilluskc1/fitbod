@@ -42,8 +42,8 @@ test('coverage: muscle by kit lists what each kit can train, and the gym covers 
   assert.deepEqual(grid.rows, [...MUSCLE_GROUPS]);
   assert.deepEqual(grid.kits, STUDIO_KITS.map((kit) => kit.id));
   for (const muscle of MUSCLE_GROUPS) assert.ok(grid.cell(muscle, 'gym').length > 0, `gym trains ${muscle}`);
-  // A bodyweight kit cannot pull without a bar: the gap the grid exists to show.
-  assert.deepEqual(grid.cell('Back', 'bodyweight'), []);
+  // A bodyweight kit pulls without a bar only with the no-load back moves (#504): no vertical pull.
+  assert.deepEqual(grid.cell('Back', 'bodyweight'), ['Door-Frame Row', 'Prone Y-T-W Raise']);
   assert.ok(grid.cell('Chest', 'bodyweight').includes('Push-Up'));
 });
 

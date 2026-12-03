@@ -300,6 +300,12 @@ export function evaluateFeasibility(
     open.length > 0
       ? ` No ${joinLabels(open.map((muscle) => muscle.toLowerCase()))} exercise is possible with these constraints.`
       : '';
+  // (#504, Coach 2026-12-02) A back day with no bar: the door-frame row fills the row slot, never the
+  // vertical pull, so the reason names that gap too.
+  const noVerticalPull = requirements.includes(PULL) && !requirements.includes(PRESS) && day.focus[0] === 'Back'
+    && !selected.some((exercise) => exercise.pattern === 'vertical_pull')
+    && !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && canPerform(profile, exercise, caps));
+  const pullNote = noVerticalPull ? ' No vertical pull is possible without a pull-up bar.' : '';
   const alternatives = buildAlternatives(
     profile,
     day,
@@ -324,7 +330,7 @@ export function evaluateFeasibility(
   if (unsatisfied.length > 0) {
     return {
       status: 'limited',
-      reason: `Limited session: no ${joinLabels(unsatisfied.map((item) => item.label.toLowerCase().replace(/ work$/, '')))} work is available with these constraints.${openNote}`,
+      reason: `Limited session: no ${joinLabels(unsatisfied.map((item) => item.label.toLowerCase().replace(/ work$/, '')))} work is available with these constraints.${openNote}${pullNote}`,
       targetCount,
       selectedCount: availableCount,
       coverage,
@@ -335,7 +341,7 @@ export function evaluateFeasibility(
   if (availableCount < targetCount) {
     return {
       status: 'limited',
-      reason: `Limited session: ${availableCount} of ${targetCount} exercises are possible without repeating movement patterns.${openNote}`,
+      reason: `Limited session: ${availableCount} of ${targetCount} exercises are possible without repeating movement patterns.${openNote}${pullNote}`,
       targetCount,
       selectedCount: availableCount,
       coverage,
@@ -348,7 +354,7 @@ export function evaluateFeasibility(
   if (open.length > 0) {
     return {
       status: 'limited',
-      reason: `Limited session: ${availableCount} exercises fit.${openNote}`,
+      reason: `Limited session: ${availableCount} exercises fit.${openNote}${pullNote}`,
       targetCount,
       selectedCount: availableCount,
       coverage,

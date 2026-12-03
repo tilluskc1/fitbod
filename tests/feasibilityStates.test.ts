@@ -18,6 +18,10 @@ const dumbbells = { ...base, daysPerWeek: 3 };
 // Dumbbells now have a calf raise (#174); a kettlebell-only Legs day still has no calf work.
 const kettlebell: Profile = { ...base, daysPerWeek: 3, equipment: ['Kettlebell'], loads: {} };
 const bodyweight = { ...base, equipment: [], loads: {} };
+// #504: a bodyweight Pull day rows in a door frame now. With both no-bar back moves excluded it has no
+// pull at all, the catalog's one remaining Not enough Pull day.
+const NO_BAR_PULLS = ['door-frame-row', 'prone-y-t-w-raise'];
+const noBarPulls = { ...bodyweight, exclusions: NO_BAR_PULLS };
 const barbell: Profile = { ...base, equipment: ['Barbell'], loads: {} };
 const fullGear: Profile = { ...base, equipment: ['Dumbbell', 'Barbell', 'Cable', 'Machine'], support: ['Bench', 'Rack', 'Pull-up bar'] };
 // Every curl excluded: Pull loses its biceps exercises, and Allow offers each curl back.
@@ -44,9 +48,15 @@ test('slotProgram carries the slot feasibility without padding the session', () 
   assert.ok(legs.feasibility?.coverage.some((item) => item.id === 'calf' && !item.satisfied));
   assert.ok(legs.feasibility?.alternatives.some((item) => item.label === 'Add Machine'));
 
-  const pull = programFor(bodyweight, 'Pull');
+  const pull = programFor(noBarPulls, 'Pull');
   assert.equal(pull.feasibility?.status, 'infeasible');
   assert.equal(pull.exercises.length, 0, 'never invents a workout');
+
+  // #504: no bar is a door-frame row, never a faked vertical pull, and the day says it is Limited.
+  const noBar = programFor(bodyweight, 'Pull');
+  assert.equal(noBar.feasibility?.status, 'limited');
+  assert.equal(noBar.exercises[0].exerciseId, 'door-frame-row');
+  assert.ok(!noBar.exercises.some((exercise) => EXERCISES.find((e) => e.id === exercise.exerciseId)?.pattern === 'vertical_pull'));
 
   const curls = programFor(noCurls, 'Pull');
   assert.ok(curls.feasibility?.alternatives.some((item) => item.kind === 'allow-exercise'));
@@ -92,12 +102,12 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
     assert.doesNotMatch(limited.plan, /Add Machine|feasibility__alt/, 'Plan shows no alternatives');
     assert.match(plain(limited.plan), /12 sets? · 34 min/);
 
-    const none = screens(Today, Plan, bodyweight, 'Pull');
+    const none = screens(Today, Plan, noBarPulls, 'Pull');
     assert.match(plain(none.today), /Not enough equipment · no pulling or biceps curls/);
     assert.match(plain(none.today), /No pull exercise can be performed with the selected equipment and exclusions\./, 'reason is visible');
-    assert.match(none.today, /<button[^>]*>Add Pull-up bar<\/button>/);
+    assert.match(none.today, /<button[^>]*>Allow Door-Frame Row<\/button>/);
     assert.deepEqual([...(planChipOf(none.plan) ?? [])].slice(1), ['none', 'Not enough equipment'], 'Plan chip');
-    assert.doesNotMatch(none.plan, /Add Pull-up bar|feasibility__alt/, 'Plan shows no alternatives');
+    assert.doesNotMatch(none.plan, /Allow Door-Frame Row|Add Pull-up bar|feasibility__alt/, 'Plan shows no alternatives');
     // The empty day's own row states no minutes (#200); the header's "usual" line still may.
     assert.equal(rowStats(none.plan)?.[3], undefined, 'no minutes in an empty day row');
     // (#430) The centre button is Ask in every state; Preview is the start, and it is off for an empty day.
@@ -114,8 +124,11 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
     // round 1 re-tagged it Shoulders-first like every other upright row (it is a shoulder lift, not
     // a back pull), so a Machine-only Pull day has no pulling or biceps exercise at all: infeasible
     // again, as it was under #472's hold-out, though it still offers the same five alternatives
-    // (docs/review/490-content-safety-pass.md, "Review round 1 fixes").
-    const thinPush: Profile = { ...base, daysPerWeek: 3, equipment: ['Machine'], loads: {}, sessionMinutes: 60 };
+    // (docs/review/490-content-safety-pass.md, "Review round 1 fixes"). #504: a Machine-only kit has no
+    // Back-first loaded row, so the door-frame row fills its Pull day; with both no-bar back moves
+    // excluded it is infeasible again and offers them back beside the gear.
+    const thinPush: Profile = { ...base, daysPerWeek: 3, equipment: ['Machine'], loads: {}, sessionMinutes: 60, exclusions: NO_BAR_PULLS };
+    assert.equal(programFor({ ...thinPush, exclusions: [] }, 'Pull').feasibility?.status, 'limited');
     const push = screens(Today, Plan, thinPush, 'Pull');
     assert.equal(programFor(thinPush, 'Pull').feasibility?.status, 'infeasible');
     assert.equal(programFor(thinPush, 'Pull').feasibility?.alternatives.length, 5);
@@ -183,7 +196,7 @@ test('an empty Not enough day points to equipment, not Adjust today', async () =
   await withServer(async (load) => {
     const { default: Today } = await load('/src/screens/TodayScreen.tsx');
     const { default: Plan } = await load('/src/screens/PlanScreen.tsx');
-    const { today } = screens(Today, Plan, bodyweight, 'Pull');
+    const { today } = screens(Today, Plan, noBarPulls, 'Pull');
     const empty = today.match(/<div class="empty-state"[\s\S]*?<\/div>/)?.[0] ?? '';
     assert.doesNotMatch(empty, /Adjust today/);
     assert.match(plain(empty), /Your equipment can’t cover pulling or biceps curls yet\. Add gear to fill this day\./);

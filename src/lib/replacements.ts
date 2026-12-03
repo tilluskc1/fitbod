@@ -1,4 +1,4 @@
-import { EXERCISES, areIncompatible, samePrimaryMuscle } from '../data/exercises.ts';
+import { ACCESSORY_ONLY, EXERCISES, areIncompatible, samePrimaryMuscle } from '../data/exercises.ts';
 import type { Exercise, Profile } from '../types.ts';
 import { canPerform, capabilitiesFor } from './capabilities.ts';
 import { patternsOf } from './feasibility.ts';
@@ -9,6 +9,16 @@ const plyometric = (exercise: Exercise) => exercise.pattern === 'plyometric';
 /** (#489) One way: a pullover (a chest/lat stretch) is never offered for anything but a pullover, but a
  *  pullover may swap to a real pull or row (safe, and it trains more). */
 const offersPullover = (candidate: Exercise, exercise: Exercise) => candidate.pattern !== 'pullover' || exercise.pattern === 'pullover';
+/** (#504, Coach 2026-12-02) An accessory only: never offered for a main lift (a row, pulldown, pull-up,
+ *  pullover, press, squat or hinge), though replacing it may offer a real row. */
+const MAIN_PATTERNS: ReadonlySet<string> = new Set(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull',
+  'pullover', 'squat', 'lunge', 'hinge', 'hip_extension']);
+const offersAccessory = (candidate: Exercise, exercise: Exercise) => !ACCESSORY_ONLY.has(candidate.id) || !MAIN_PATTERNS.has(exercise.pattern);
+/** (#504, Coach 2026-12-02) The no-bar pulls fill the row slot only: never offered for a pull-up, pulldown
+ *  or pullover. One way: replacing them may still offer a real row or pull. */
+const NO_BAR_PULLS: ReadonlySet<string> = new Set(['door-frame-row', 'prone-y-t-w-raise']);
+const offersNoBarPull = (candidate: Exercise, exercise: Exercise) =>
+  !NO_BAR_PULLS.has(candidate.id) || (exercise.pattern !== 'vertical_pull' && exercise.pattern !== 'pullover');
 
 /**
  * Swap candidates for one exercise, best match first. Same primary muscle,
@@ -44,6 +54,8 @@ export function rankedReplacements(
       samePrimaryMuscle(candidate, exercise) &&
       plyometric(candidate) === plyometric(exercise) &&
       offersPullover(candidate, exercise) &&
+      offersAccessory(candidate, exercise) &&
+      offersNoBarPull(candidate, exercise) &&
       canPerform(profile, candidate, caps) &&
       !excluded.has(candidate.id) &&
       !others.some((item) => item.id === candidate.id || areIncompatible(item.id, candidate.id)) &&
