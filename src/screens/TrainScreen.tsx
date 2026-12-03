@@ -11,7 +11,7 @@ import { elapsedMs, idleState, restRemaining, sessionProgress } from '../lib/ses
 import { lastNote } from '../lib/notes';
 import { canMoveLater, pairRound, pairedPendingIndex, partnerOf, restAfterLog } from '../lib/supersets';
 import './supersets.css';
-import { isRestMuted, playRestCue, primeRestAudio, restEnded, setRestMuted, shouldCue } from '../lib/restCue';
+import { cancelRestCue, isRestMuted, playRestCue, primeRestAudio, restEnded, setRestMuted, shouldCue } from '../lib/restCue';
 import { exerciseInWorkout, lastPerformance } from '../lib/plan';
 import { firstTimeLoaded, plannedLoad } from '../lib/liveProgression';
 import { nearestLoad, suggestedFirstLoad } from '../lib/firstLoad';
@@ -311,6 +311,9 @@ export default function TrainScreen({
   const partner = index === -1 ? undefined : partnerOf(pairs, index);
   /** The rest this set starts: 30 s to the partner, the pair's rest after a round (#88), else the role's. */
   const restAfter = index === -1 || rests[index] === undefined ? undefined : restAfterLog(session, index, rests, pairs);
+  // (#510) What the "Rest over" dock points to: the set that is up now.
+  const upSet = exercise ? exercise.performed.findIndex((set) => !set.done) : -1;
+  const nextSetLabel = exercise && upSet >= 0 ? `Set ${upSet + 1} · ${exercise.name}` : 'All sets logged';
   const skippedToday = session.exercises
     .map((entry, entryIndex) => ({ entry, entryIndex }))
     .filter(({ entry }) => entry.skipped);
@@ -328,13 +331,21 @@ export default function TrainScreen({
    * Measured when rest starts or ends; a later mount measures again, so no cleanup is needed.
    */
   const dockRef = useRef<HTMLDivElement>(null);
-  const resting = rest > 0;
+  // (#510) After rest runs out the dock stays as a visible "Rest over" until the next set is logged.
+  const restOverShown = rest === 0 && restOver && restActive;
+  const resting = rest > 0 || restOverShown;
   useLayoutEffect(() => {
     const root = document.documentElement.style;
     root.setProperty('--lg-dock', `${dockRef.current?.offsetHeight ?? 0}px`);
     // A standing toast places itself above the dock on resize: the dock coming or going moves that floor.
     window.dispatchEvent(new Event('resize'));
-  }, [resting]);
+    // (#510 review) The countdown dock and the "Rest over" dock differ in height: measure on the swap too.
+  }, [resting, restOverShown]);
+  // (#510 review) The 1 s repeat never outlives the rest: it stops when rest is cleared or the logger closes.
+  useEffect(() => {
+    if (!restActive) cancelRestCue();
+  }, [restActive]);
+  useEffect(() => cancelRestCue, []);
 
   const header = (
     <header className="flow-header lg-header">
@@ -748,6 +759,7 @@ export default function TrainScreen({
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
             primeRestAudio();
+            cancelRestCue();
             setRefusal(null);
             setFocus(null);
             focusNext.current = 'log';
@@ -997,6 +1009,16 @@ export default function TrainScreen({
         )}
       </div>
 
+      {restOverShown && (
+        <div className="flow-dock lg-dock" ref={dockRef}>
+          {/* (#510) Seen as well as heard: an accent flash for 3 s, then a calm accent pill until the next log. */}
+          <button type="button" className="lg-rest lg-rest--over" onClick={cancelRestCue}>
+            <span className="lg-rest__time">Rest over</span>
+            <span className="lg-rest__label">{nextSetLabel}</span>
+          </button>
+        </div>
+      )}
+
       {rest > 0 && (
         <div className="flow-dock lg-dock" ref={dockRef}>
           <div className="lg-rest" role="timer" aria-label={`Rest, ${rest} seconds remaining`}>
@@ -1009,6 +1031,7 @@ export default function TrainScreen({
               aria-label="Mute rest cue"
               onClick={() => {
                 primeRestAudio();
+                if (!muted) cancelRestCue();
                 setRestMuted(session.id, !muted);
                 setMuted(!muted);
               }}

@@ -2577,6 +2577,19 @@ body {
   color: var(--on-surface-variant);
 }
 
+.today__goal {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+@media (max-height: 800px) {
+  /* (S8) The goal line's height comes out of Today's gaps on shorter phones, so "Plan today with me"
+     still clears the dock by 8px+ (#256, #276) at 360x780 and 390x650. */
+  .today { gap: 14px; }
+}
+
 .today__name {
   font-size: 28px;
   line-height: 34px;
@@ -4005,6 +4018,17 @@ body {
   gap: 12px;
 }
 
+/* (#510) Three choices do not fit beside the label on a phone: the toggle drops below, label kept whole. */
+.settings-row__line--wrap {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 8px;
+}
+
+.settings-row__line--wrap > span {
+  white-space: nowrap;
+}
+
 .settings-row__value {
   color: var(--accent-text);
   font-weight: 600;
@@ -4838,6 +4862,36 @@ button.aw-exercise__name-btn {
   box-shadow: var(--glass-shine);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+}
+
+/* (#510) Rest over: seen as well as heard. A full accent flash for 3 s, then a calm accent pill. */
+.lg-rest--over {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--on-primary);
+  border-color: var(--accent-edge);
+  background: color-mix(in srgb, var(--primary) 55%, var(--surface-container-high));
+  animation: lg-rest-over 3s ease-out 1;
+}
+.lg-rest--over .lg-rest__time { color: var(--on-primary); }
+.lg-rest--over .lg-rest__label {
+  color: var(--on-primary);
+  text-align: right;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes lg-rest-over {
+  0%, 20%, 40%, 60% { background: var(--primary); transform: scale(1.02); }
+  10%, 30%, 50% { background: var(--primary); transform: scale(1); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-rest--over { animation: none; background: var(--primary); }
 }
 
 .lg-rest__time {
