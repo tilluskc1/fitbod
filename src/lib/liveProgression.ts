@@ -198,7 +198,7 @@ export function targetReason(
   setup: SetupChoice = 'home',
 ): string | null {
   const prescription = livePrescription(exerciseId, profile, history, lead, setup);
-  return prescription && describePrescription(prescription, unit);
+  return prescription && describePrescription(prescription, unit, exerciseId);
 }
 
 /** Today's short coach line from the same prescription, or null where none applies. */
@@ -327,7 +327,7 @@ export function progressionLines(
       next: prescription.basis === 'go-heavier'
         ? `${setText(exerciseId, prescription.reps)} @ your next ${definition.equipment.toLowerCase()} up`
         : `${setText(exerciseId, prescription.reps)}${atLoad(prescription.weight, exerciseId, unit, nextLoad(prescription.weight))}`,
-      reason: describePrescription(prescription, unit),
+      reason: describePrescription(prescription, unit, exerciseId),
       earnedLoad:
         prescription.basis === 'load-increase' && prescription.last?.workoutId === workout.id
           ? loadText(prescription.weight, exerciseId, unit, nextLoad(prescription.weight))

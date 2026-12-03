@@ -4,8 +4,11 @@ import type { MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { INSTALL_NOTE } from '../lib/install';
 import type { ReactNode } from 'react';
-import type { Profile, Unit, WorkoutRecord } from '../types';
-import { lastPerformance, workoutsThisWeek } from '../lib/plan';
+import type { Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
+import { lastPerformance } from '../lib/plan';
+import { weekCard } from '../lib/weeklyStreak';
+import { doneToday } from '../lib/todayDone';
+import WeeklyStreakCards from '../components/WeeklyStreakCards';
 import { rowKind } from '../lib/openWorkout';
 import { sessionProgress } from '../lib/session';
 import type { LastPerformance } from '../lib/plan';
@@ -39,11 +42,19 @@ interface Props {
   adjusted: boolean;
   history: WorkoutRecord[];
   now: Date;
+  /** (#518) This week's rotation (Plan's week strip): Today's planned days are an even pick of its training days. */
+  week?: WeekPlan | null;
+  /** (#518) The plan's day names in order from the day up next, for the This week card's planned line. */
+  nextNames?: string[];
   /**
    * (#430, ruling 4a) A workout is open. Today still shows the plan (hero, list, composer, dock); this only
    * keeps the backup and install notes away, since a backup taken now would miss the open sets.
    */
   workoutOpen?: boolean;
+  /** (#519) The Sunday weekly review card, above the This week card; App decides when it shows. */
+  weeklyReview?: ReactNode;
+  /** (#520) The Weekly check-in card, under the This week cards; App decides when it shows. */
+  bodyCheckIn?: ReactNode;
   /** (#430) Sets logged in the open workout: the week and session cards fill them in. */
   logged?: number;
   /** (#430) The slight resume row, or the one-time expiry note, under the greeting. */
@@ -53,8 +64,6 @@ interface Props {
    * them (same `rowKind` the row reads) instead of reading "Ready"/"Preview" while a session is open.
    */
   current?: WorkoutRecord | null;
-  /** (#486) Resume the open workout: the dock's action while one is open, same handler as the row and Plan. */
-  onResume?: () => void;
   /** Opens today's preview, where Start is the only way to start (#430). */
   onPreview: () => void;
   onAdjust: () => void;
@@ -107,6 +116,8 @@ interface Props {
   onInstall?: () => void;
   /** (#307) ×: hide the note for 7 days; after two it lives only in Settings. */
   onDismissInstall?: () => void;
+  /** (S10, #517) The Allow reminders card, when the ask policy says ask; shown in Today's one card slot. */
+  reminders?: ReactNode;
   /** (#295) A passing Heads-up message raised by App, shown in Today's one card slot. */
   message?: string | null;
   onDismissMessage?: () => void;
@@ -181,39 +192,6 @@ function oneDecimal(value: number): string {
   return String(Math.round(value * 10) / 10);
 }
 
-/** Blue week card: today's sets as blocks, or this week's sessions. Holds its own toggle state. */
-function WeekCard({ progress, total, week, targetDays }: { progress: number; total: number; week: number; targetDays: number }) {
-  const [range, setRange] = useState<'today' | 'week'>('today');
-  const blocks = range === 'today' ? total : targetDays;
-  const filled = range === 'today' ? progress : week;
-  return (
-    <section className="t7-card t7-week" aria-label="This week">
-      <div className="t7-week__copy">
-        <h2>This week</h2>
-        <p>Weekly goal: {week} of {targetDays} this week</p>
-        {range === 'today' && <p>Each block is one set planned for today. Logged sets fill in.</p>}
-      </div>
-      <div
-        className={`t7-blocks ${range === 'week' ? 't7-blocks--big' : ''}`}
-        role="img"
-        aria-label={range === 'today' ? `${filled} of ${blocks} sets logged today` : `${filled} sessions completed of the weekly goal`}
-      >
-        {Array.from({ length: blocks }).map((_, index) => (
-          <i key={index} className={index < filled ? 'on' : ''} />
-        ))}
-      </div>
-      <div className="t7-week__toggle" role="group" aria-label="Range">
-        <button type="button" aria-pressed={range === 'today'} onClick={() => setRange('today')}>Today</button>
-        <button type="button" aria-pressed={range === 'week'} onClick={() => setRange('week')}>Week</button>
-      </div>
-      <p className="t7-week__big">
-        <b>{filled}/{blocks}</b>
-        <span>{range === 'today' ? 'sets today' : 'sessions'}</span>
-      </p>
-    </section>
-  );
-}
-
 const stop = (event: MouseEvent) => event.stopPropagation();
 
 /**
@@ -245,11 +223,14 @@ export default function TodayScreen({
   adjusted,
   history,
   now,
+  week: weekPlan = null,
+  weeklyReview,
+  bodyCheckIn,
+  nextNames,
   workoutOpen = false,
   logged = 0,
   openRow,
   current = null,
-  onResume,
   onPreview,
   onAdjust,
   onWhy,
@@ -277,6 +258,7 @@ export default function TodayScreen({
   install = false,
   onInstall,
   onDismissInstall,
+  reminders,
   message = null,
   onDismissMessage,
   fresher,
@@ -287,8 +269,8 @@ export default function TodayScreen({
   const adapted = proposedWorkout;
   const unit = unitOf(profile);
   const name = profile.name?.trim() || 'Athlete';
-  const week = workoutsThisWeek(history, now);
-  const targetDays = profile.daysPerWeek;
+  // (#518) The This week and Recent weeks cards: one pure model, Monday-start local weeks.
+  const weekModel = weekCard({ history, now, daysPerWeek: profile.daysPerWeek, week: weekPlan, nextNames });
   const setup = setupFor(equipment, profile);
   // Equipment or exclusions can leave far less work than the requested time.
   const { minutes, approx } = todayGlance(proposedWorkout, null, false, profile.goal, profile);
@@ -304,9 +286,15 @@ export default function TodayScreen({
   // reads this workout's own `rowKind`, so the hero chip reads the same function, never "Ready".
   const openProgress = current ? sessionProgress(current) : null;
   const openKind = current ? rowKind(current, now.getTime()) : null;
+  // (#512, D3) Today's workout is finished and none is open: the chip says so and names what is next.
+  // (#512, D3) Done today: a Done chip and no dock. A described day built since ("Plan today with me",
+  // Switch's "train something else", Ask) is extra work the person asked for, so its dock comes back.
+  const done = described ? null : doneToday({ history, now, daysPerWeek: profile.daysPerWeek, week: weekPlan, nextName: program.name, open: Boolean(current || workoutOpen) });
   // A described day reads as its preview did (#219): Limited only for a gap it names.
-  const status: { tone: 'ready' | 'limited' | 'none' | 'progress'; label: string; icon: string } =
-    openProgress && openKind
+  const status: { tone: 'ready' | 'limited' | 'none' | 'progress' | 'done'; label: string; icon: string } =
+    done
+      ? { tone: 'done', label: done.label, icon: 'check' }
+      : openProgress && openKind
       ? {
           tone: 'progress',
           label: `${openKind === 'paused' ? 'Paused' : openKind === 'in-progress' ? 'In progress' : 'Open'} · ${openProgress.done} of ${openProgress.total}`,
@@ -329,6 +317,7 @@ export default function TodayScreen({
               }
             : { tone: 'ready', label: 'Ready', icon: 'check' };
   const chip = status;
+  const docked = !done && !current && !workoutOpen;
   const heroName = program.name;
   const heroSlot = slotLabel;
   const leadId = leadCompoundId(adapted.exercises.map((exercise) => exercise.exerciseId));
@@ -337,6 +326,7 @@ export default function TodayScreen({
 
   // (#295) At most one Heads-up card, never mid-session: install, then backup, then the rest.
   const card = todayCard({
+    reminders: Boolean(reminders && !workoutOpen),
     install: Boolean(install && onInstall && onDismissInstall && !workoutOpen),
     backup: Boolean(backup && onBackup && !workoutOpen),
     message: Boolean(message),
@@ -346,7 +336,7 @@ export default function TodayScreen({
 
   return (
     <div className="screen flow-screen">
-      <div className="today">
+      <div className={docked ? 'today' : 'today today--undocked'}>
         <header className="today__greeting">
           <div>
             <p className="today__hello">{greeting(now)}</p>
@@ -453,6 +443,7 @@ export default function TodayScreen({
         {composer}
         {/* (#225) Not mid-session: a backup taken now would miss the open session. */}
         {/* (#295) One Heads-up card at a time on Today: install, then backup, then the rest. */}
+        {card === 'reminders' && reminders}
         {card === 'install' && onInstall && (
           <NoticeCard
             kind="headsUp"
@@ -617,7 +608,11 @@ export default function TodayScreen({
           </div>
         </section>
 
-        <WeekCard progress={progress} total={total} week={week} targetDays={targetDays} />
+        {weeklyReview}
+
+        <WeeklyStreakCards model={weekModel} />
+
+        {bodyCheckIn}
 
         {timed && (
           <section className="t7-card t7-session" aria-label="Session">
@@ -674,19 +669,17 @@ export default function TodayScreen({
         )}
       </div>
 
-      {/* (#430) The dock never changes for an open workout: Start lives only behind Preview workout. */}
-      <div className="flow-dock" hidden={composing}>
+      {/* (#512, D3 · Krishna 2026-12-02, replacing #430's "the dock never changes"): the dock steps aside
+          once today's workout is done (the hero chip says Done) and while a workout is open (the resume row
+          above is the one Resume control). Start still lives only behind Preview workout. */}
+      <div className="flow-dock" hidden={docked ? composing : true}>
         <button className="text-action" onClick={onAdjust}>
           <Icon name="tune" size={16} />
           Short on time or gear?
         </button>
-        {/* (#486) A session is open: resume it, the same action as the row and Plan, not Preview. */}
-        <button
-          className="pill-primary"
-          onClick={current && onResume ? onResume : onPreview}
-          disabled={!current && adapted.exercises.length === 0}
-        >
-          {current ? 'Resume workout' : 'Preview workout'}
+        {/* (#512) Shown only with no workout open, so its one action is Preview (#486's Resume moved to the row). */}
+        <button className="pill-primary" onClick={onPreview} disabled={adapted.exercises.length === 0}>
+          Preview workout
           <Icon name="arrow_forward" size={20} />
         </button>
       </div>

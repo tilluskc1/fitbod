@@ -2,7 +2,9 @@ import { EXERCISES } from '../data/exercises.ts';
 import { GYM_ITEM_IDS, orderedItems } from '../data/gymItems.ts';
 import { isAdditionId } from './additionId.ts';
 import { readNote } from './notes.ts';
+import { BODY_LIMITS, MAX_BODY_ENTRIES } from './bodyLimits.ts';
 import type {
+  BodyEntry,
   AppState,
   Equipment,
   ExercisePreference,
@@ -417,6 +419,50 @@ function muscleList(value: unknown, path: string): MuscleGroup[] {
 
 const MAX_SEQ = 1_000_000;
 
+/** (#520) A finite number in range, or undefined. */
+function bodyNumber(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : undefined;
+}
+
+/** (#520) One well-formed body entry, or undefined. A bad optional measurement is dropped; the entry stays. */
+function readBodyEntry(value: unknown): BodyEntry | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const weightKg = bodyNumber(raw.weightKg, BODY_LIMITS.weightKg.min, BODY_LIMITS.weightKg.max);
+  if (typeof raw.id !== 'string' || raw.id.trim() === '' || typeof raw.date !== 'string') return undefined;
+  if (!Number.isFinite(Date.parse(raw.date)) || weightKg === undefined) return undefined;
+  const entry: BodyEntry = { id: raw.id, date: raw.date, weightKg };
+  for (const key of ['waistCm', 'chestCm', 'armCm'] as const) {
+    const cm = bodyNumber(raw[key], BODY_LIMITS.lengthCm.min, BODY_LIMITS.lengthCm.max);
+    if (cm !== undefined) entry[key] = cm;
+  }
+  return entry;
+}
+
+/**
+ * (#520) The body log, forgiving like the other optional fields: a weigh-in must never lock workout history behind
+ * Recovery. A non-array reads as absent; a malformed entry or a repeated id is dropped and the rest load, oldest
+ * first. One entry per day is kept by the save, not checked here: a phone that changed time zone may see two saves
+ * on one local day, and that must still load.
+ */
+function readBodyLog(value: unknown): BodyEntry[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const ids = new Set<string>();
+  const entries: BodyEntry[] = [];
+  for (const item of value.slice(0, MAX_BODY_ENTRIES)) {
+    const entry = readBodyEntry(item);
+    if (!entry || ids.has(entry.id)) continue;
+    ids.add(entry.id);
+    entries.push(entry);
+  }
+  return entries.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+
+/** (#520) A skip marker that is not a `YYYY-MM-DD` day is dropped: the check-in simply shows again. */
+function readSkippedWeek(value: unknown): string | undefined {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined;
+}
+
 /** A cursor with no revision is the first slot of the current plan. */
 function validateCursor(value: unknown, revision: number): { revision: number; seq: number } {
   if (value === null || value === undefined) return { revision, seq: 0 };
@@ -586,6 +632,10 @@ function normaliseState(value: unknown): AppState {
       : raw.weekPlan === null
         ? null
         : validateWeekPlan(raw.weekPlan, 'state.weekPlan');
+  // (#520) Optional and written only when present: absent until the first weigh-in or skip.
+  // Forgiving: anything malformed is dropped and the rest of the state loads.
+  const bodyLog = readBodyLog(raw.bodyLog);
+  const bodyPromptSkippedWeek = readSkippedWeek(raw.bodyPromptSkippedWeek);
 
   const ids = new Set<string>();
   for (const workout of [...history, ...(current ? [current] : [])]) {
@@ -605,6 +655,8 @@ function normaliseState(value: unknown): AppState {
     ...(lastBackupAt === undefined ? {} : { lastBackupAt }),
     ...(installNoteDismissals === undefined ? {} : { installNoteDismissals }),
     ...(weekPlan === undefined ? {} : { weekPlan }),
+    ...(bodyLog === undefined ? {} : { bodyLog }),
+    ...(bodyPromptSkippedWeek === undefined ? {} : { bodyPromptSkippedWeek }),
   };
 }
 

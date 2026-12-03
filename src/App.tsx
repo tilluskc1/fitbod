@@ -46,6 +46,7 @@ import {
   recapHighlight,
   targetReason,
   goHeavierFloor,
+  plannedLoad,
 } from './lib/liveProgression';
 import { sessionRests } from './lib/sessionTime';
 import { canMoveLater, pairedPendingIndex, restAfterLog, sessionPairs, startPairs, storedPairs, type PairSource } from './lib/supersets';
@@ -88,6 +89,10 @@ import
   type SlotLink,
 } from './lib/session';
 import { readHiddenResume, writeHiddenResume } from './lib/hiddenResume';
+import { readReviewedWeeks, withReviewedWeek, writeReviewedWeeks } from './lib/reviewedWeeks';
+import { nextWeekPreview, reviewWeeks, showsReviewCard, weekReview } from './lib/weeklyReview';
+import type { ShowLoadFor } from './lib/weeklyReview';
+import { ReviewWeeks, WeeklyReviewCard } from './components/WeeklyReview';
 import { armRecognition, voiceSupported } from './lib/speech';
 import type { SpeechRecognitionLike } from './lib/speech';
 import {
@@ -128,6 +133,7 @@ import
 import
  type {
   AppState,
+  BodyEntry,
   PerformedSet,
   WorkoutRecord,
   Profile,
@@ -172,6 +178,11 @@ import
 import ExercisesScreen from './screens/ExercisesScreen';
 import SplitScreen from './screens/SplitScreen';
 import { currentWeekPlan } from './lib/weekRotation';
+import { disablePush, enablePush, pushAvailability, syncPushPlan, type PushAvailability } from './lib/push';
+import { DEFAULT_HOUR, blockedNote, hourLabel, normalizeAskState, readAskState, recordDenied, recordNotNow, shouldAsk, writeAskState, type PushAskState } from './lib/pushAsk';
+import { plannedWeekdayNames, reminderExample, reminderPlan } from './lib/reminderPlan';
+import RemindersCard from './components/RemindersCard';
+import RemindersSettings from './components/RemindersSettings';
 import { isLibraryId, libraryExerciseById, loadLibraryIndex, prefetchLibraryAtIdle } from './data/library';
 import { addLibraryExercise } from './lib/addFromLibrary';
 import AddExerciseSheet from './components/AddExerciseSheet';
@@ -190,6 +201,11 @@ import type { Picks } from './lib/switchPick';
 import { opensOnSplash, splashAfterAdopt } from './lib/firstScreen';
 import { done, headsUp, problem, toastShows, claimsSave, dropSaveClaim, TOAST_MS, type Notice } from './lib/notices';
 import { DoneToast, MessageCard, NoticeCard } from './components/ui/Notices';
+import BodyCheckIn from './components/BodyCheckIn';
+import BodyEntrySheet from './components/BodyEntrySheet';
+import BodyTrendCard, { AddBodyButton } from './components/BodyTrendCard';
+import { checkInCopy, showCheckIn, upsertEntry } from './lib/bodyLog';
+import { weekKeyOf } from './lib/weeklyStreak';
 import
  Onboarding from './components/Onboarding';
 import
@@ -252,7 +268,9 @@ type SheetState =
   // (#432) Ask's Add exercise: a library row joins the open workout only.
   | { kind: 'add' }
   | { kind: 'confirm'; change: ProfileChange }
-  | { kind: 'delete-workout'; workoutId: string };
+  | { kind: 'delete-workout'; workoutId: string }
+  // (#520) This week's numbers: weight and optional measurements.
+  | { kind: 'body' };
 
 interface SaveUi {
   kind: 'idle' | 'saved' | 'error';
@@ -382,6 +400,10 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   const [startIntent, setStartIntent] = useState<StartIntent | null>(null);
   /** (#430) The workout id whose resume row is hidden on this device (`hiddenResume.ts`). */
   const [hiddenResume, setHiddenResume] = useState<string | null>(() => readHiddenResume());
+  /** (#519) The weeks whose Sunday review was dismissed on this device (`reviewedWeeks.ts`). */
+  const [reviewedWeeks, setReviewedWeeks] = useState<string[]>(() => readReviewedWeeks());
+  /** (#519) The review a "Saved to Progress › Weeks" toast's Undo brings back; offered only while that toast shows. */
+  const [reviewUndo, setReviewUndo] = useState<{ message: string; week: string } | null>(null);
   /** (#430) The one-time note after an expiry; in memory only, so it shows once. */
   const [expiryNote, setExpiryNote] = useState<{ kind: ExpiryNoteKind; sets: number } | null>(null);
   /** (#430) A centre Ask handed to Today's planner: voice opens the mic, text builds the day. */
@@ -628,6 +650,99 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
    */
   const weekPlan = useMemo(() => currentWeekPlan(state.weekPlan, state.history, today), [state.weekPlan, state.history, today]);
 
+  /**
+   * (S10, #517) Push reminders. `pushState` is what this browser can do now (null until read, after the
+   * first render: browser APIs never run at render, lesson 45). The ask record and the reminder hour and
+   * nudge choices live in one small device-local key (lib/pushAsk).
+   */
+  const [pushState, setPushState] = useState<PushAvailability | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [askState, setAskState] = useState<PushAskState>(() => readAskState());
+  // Every change is stored from here, so updates can be functional (a prompt's late answer must not
+  // undo an hour or nudge picked while it was open).
+  // Only a real change is written: Start over erases every app key and remounts, and an untouched
+  // record must not come back (name-start-over e2e).
+  const askStored = useRef(JSON.stringify(askState));
+  useEffect(() => {
+    const json = JSON.stringify(askState);
+    if (json === askStored.current) return;
+    askStored.current = json;
+    writeAskState(askState);
+  }, [askState]);
+  const completedWorkouts = backupCount(state.history);
+  // (review) A future ask date or a baseline above the history (Start over, restore) is fixed against
+  // today, so the snooze can run out. Same object when sound, so this settles in one pass.
+  const soundAsk = normalizeAskState(askState, today, completedWorkouts);
+  if (soundAsk !== askState) setAskState(soundAsk);
+  useEffect(() => {
+    let live = true;
+    const read = () => void pushAvailability().then((value) => live && setPushState(value), () => live && setPushState('unsupported'));
+    read();
+    // Back from the phone's Settings (a block lifted, or set): read it again.
+    const onVisible = () => document.visibilityState === 'visible' && read();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+  const todayKey = dayKey(today);
+  const reminderMinutes = profile?.sessionMinutes ?? 35;
+  const reminderDays = profile?.daysPerWeek ?? 3;
+  const pushHour = askState.hour ?? DEFAULT_HOUR;
+  // Keyed by the day, not `now`: mid-session `now` ticks every second, and the plan only changes daily.
+  // Names come from the slot Today's header shows (`slotAt`), so the plan follows the cursor too.
+  const pushPlan = useMemo(() => {
+    const noon = new Date(`${todayKey}T12:00:00`);
+    const source = { plan: state.plan, planRevision: state.planRevision, programCursor: state.programCursor, history: state.history, weekPlan: state.weekPlan };
+    return reminderPlan({ state: source, now: noon, minutes: reminderMinutes, daysPerWeek: reminderDays, nudge: askState.nudge !== false });
+  }, [state.plan, state.planRevision, state.programCursor, state.weekPlan, state.history, todayKey, reminderMinutes, reminderDays, askState.nudge]);
+  const pushPlanKey = JSON.stringify(pushPlan);
+  // On app open (once reminders read as on), when the plan changes and when a workout finishes.
+  useEffect(() => {
+    if (pushState !== 'on') return;
+    void syncPushPlan({ plan: JSON.parse(pushPlanKey), ...(askState.hour === undefined ? {} : { hour: askState.hour }) });
+  }, [pushState, pushPlanKey, askState.hour]);
+  const pushSettings = () => ({ plan: pushPlan, ...(askState.hour === undefined ? {} : { hour: askState.hour }) });
+  /** Straight from the tap: iOS shows the permission prompt only for a user gesture. */
+  const turnOnReminders = (from: 'card' | 'settings') => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    const asking = enablePush(pushSettings());
+    void asking.then(async (result) => {
+      setPushBusy(false);
+      if (result === 'on') {
+        setPushState('on');
+        setNotice(done('Reminders on.'));
+        return;
+      }
+      if (result === 'denied') setAskState((prev) => recordDenied(prev));
+      // A prompt closed without an answer is a Not now from the card (one ask, snoozed), never a refusal.
+      else if (result === 'dismissed') {
+        if (from === 'card') setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
+      } else if (result === 'error') {
+        if (from === 'card') setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
+        setNotice(headsUp('Reminders did not turn on. Try again in Settings.'));
+      }
+      setPushState(await pushAvailability().catch(() => 'unsupported' as const));
+    });
+  };
+  const turnOffReminders = () => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    void disablePush().then(async () => {
+      setPushBusy(false);
+      setPushState(await pushAvailability().catch(() => 'unsupported' as const));
+    });
+  };
+  const notNowReminders = (toast: boolean) => {
+    setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
+    if (toast) setNotice(done('No problem. Turn reminders on in Settings.'));
+  };
+  const askReminders = shouldAsk({ availability: pushState, completedWorkouts, state: soundAsk, now: today });
+  // Nudge off drops only past days, so the example (today on) reads the same plan.
+  const reminderCardExample = reminderExample(pushPlan, todayKey);
+
   /** Today's constraints, a described day's focus and skip included (#193); see `todayConstraints`. */
   const constraints: Constraints = useMemo(() => todayConstraints(profile, override), [override, profile]);
   /** Today's gear and time without a described day: what the planned days are rated with. */
@@ -660,6 +775,11 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     () => todayFresher(profile, state, plainConstraints, keptFresher, today),
     [profile, state, plainConstraints, keptFresher, today],
   );
+  /** (#518) The plan's day names from the day up next, in order: the This week card names its upcoming days with them. */
+  const nextNames = useMemo(() => {
+    const slots = planSlots(state.plan);
+    return slot ? slots.map((_, offset) => slots[(slot.index + offset) % slots.length].name) : [];
+  }, [slot, state.plan]);
   const slotLabel = useMemo(() => {
     const slots = planSlots(state.plan);
     return slot ? dayCounter(slot.index, slots.length) : undefined;
@@ -712,6 +832,35 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   );
 
   const current = state.current;
+  // (#520) Today's Weekly check-in: no weigh-in this Monday–Sunday week, not skipped, no workout open.
+  const checkInShown = showCheckIn({
+    log: state.bodyLog,
+    skippedWeek: state.bodyPromptSkippedWeek,
+    now: today,
+    workoutOpen: Boolean(current),
+  });
+  /** (#519) Loads compare as the lifter reads them, the same reading S9's New best uses. */
+  const showLoadFor: ShowLoadFor = useCallback(
+    (exerciseId: string) => plannedLoad(profile?.loads ?? {}, state.history, exerciseId, unit),
+    [profile?.loads, state.history, unit],
+  );
+  const daysPerWeek = profile?.daysPerWeek ?? 3;
+  // (#519) Keyed on the calendar day, not the clock: `now` ticks every second during a workout, and the
+  // review only changes with the day, the history or the plan.
+  const reviewDay = dayKey(today);
+  const workoutOpen = Boolean(current);
+  // (#519) The Sunday review on Today: derived from history, hidden while a workout is open or once dismissed.
+  const todayReview = useMemo(() => {
+    const day = new Date(`${reviewDay}T12:00:00`);
+    return showsReviewCard(state.history, day, { workoutOpen, dismissed: reviewedWeeks })
+      ? weekReview(state.history, day, daysPerWeek, showLoadFor)
+      : null;
+  }, [state.history, reviewDay, workoutOpen, reviewedWeeks, daysPerWeek, showLoadFor]);
+  // (#519) Progress › Weeks, derived only while Progress shows.
+  const progressWeeks = useMemo(
+    () => (tab === 'progress' ? reviewWeeks(state.history, new Date(`${reviewDay}T12:00:00`), daysPerWeek, showLoadFor) : []),
+    [tab, state.history, reviewDay, daysPerWeek, showLoadFor],
+  );
   /** (#88) The running session's supersets: the pairs stored when it started, never re-derived. */
   const currentPairs = useMemo(() => (current ? storedPairs(current.exercises) : []), [current]);
   // (#432) The logger with an added library row needs the index now, not at idle, to log it as its family.
@@ -1804,6 +1953,22 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setNotice(done('Workout deleted.'));
   };
 
+  /** (#520) Save a weigh-in; a second save on the same local day replaces that day's entry. */
+  const saveBody = (entry: Omit<BodyEntry, 'id' | 'date'>) => {
+    const at = new Date();
+    closeSheet();
+    setState((currentState) => ({
+      ...currentState,
+      bodyLog: upsertEntry(currentState.bodyLog, { id: uid(), date: at.toISOString(), ...entry }),
+    }));
+  };
+
+  /** (#520) Skip this week's check-in: this Monday–Sunday week only. */
+  const skipBodyWeek = () => {
+    closeSheet();
+    setState((currentState) => ({ ...currentState, bodyPromptSkippedWeek: weekKeyOf(new Date()) }));
+  };
+
   /** (#307) × on Today's install note: this browser's choice, at most two dates. */
   const dismissInstall = () =>
     setState((currentState) => ({
@@ -1951,6 +2116,30 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       return restored === currentState.current ? currentState : { ...currentState, current: restored };
     });
     setLaterUndo(null);
+    setNotice(null);
+  };
+
+  // (#519) Got it or ×: the review leaves Today for the week and lives in Progress › Weeks; the toast offers Undo.
+  const dismissReview = (week: string) => {
+    const message = 'Saved to Progress › Weeks';
+    setReviewedWeeks((list) => {
+      const next = withReviewedWeek(list, week, true);
+      writeReviewedWeeks(next);
+      return next;
+    });
+    setReviewUndo({ message, week });
+    setNotice(done(message));
+  };
+
+  const undoReview = () => {
+    const undo = reviewUndo;
+    if (!undo) return;
+    setReviewedWeeks((list) => {
+      const next = withReviewedWeek(list, undo.week, false);
+      writeReviewedWeeks(next);
+      return next;
+    });
+    setReviewUndo(null);
     setNotice(null);
   };
 
@@ -2212,11 +2401,26 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             adjusted={Boolean(override)}
             history={state.history}
             now={today}
+            week={weekPlan}
+            nextNames={nextNames}
+            weeklyReview={todayReview ? (
+              <WeeklyReviewCard
+                review={todayReview}
+                next={nextWeekPreview(state.history, today, daysPerWeek, nextNames, profile.sessionMinutes ?? 35)}
+                onDismiss={() => dismissReview(todayReview.weekStart)}
+              />
+            ) : undefined}
+            bodyCheckIn={checkInShown ? (
+              <BodyCheckIn
+                copy={checkInCopy(state.bodyLog, today, unit)}
+                onAdd={() => setSheet({ kind: 'body' })}
+                onSkip={skipBodyWeek}
+              />
+            ) : undefined}
             workoutOpen={Boolean(current)}
             logged={openDone}
             openRow={openRow}
             current={current}
-            onResume={() => resumeWorkout()}
             onPreview={() => setSheet({ kind: 'preview' })}
             onAdjust={() => setSheet({ kind: 'adjust' })}
             onOpenLength={() => setSheet({ kind: 'length' })}
@@ -2272,6 +2476,17 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             }
             onInstall={() => setSheet({ kind: 'install', from: 'today' })}
             onDismissInstall={dismissInstall}
+            reminders={askReminders ? (
+              <RemindersCard
+                example={reminderCardExample ?? `Training today · ${reminderMinutes} min`}
+                time={hourLabel(pushHour)}
+                needsInstall={pushState === 'needs-install'}
+                busy={pushBusy}
+                onTurnOn={() => turnOnReminders('card')}
+                onNotNow={() => notNowReminders(true)}
+                onGotIt={() => notNowReminders(false)}
+              />
+            ) : undefined}
             message={notice?.kind === 'headsUp' ? notice.text : null}
             onDismissMessage={() => setNotice(null)}
             fresher={fresher}
@@ -2321,6 +2536,13 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             // (#294) The empty state's one action: today's preview, as Today's Preview button.
             onStartToday={() => setSheet({ kind: 'preview' })}
             startDisabled={liveProgram.exercises.length === 0}
+            weeks={<ReviewWeeks weeks={progressWeeks} reviewed={reviewedWeeks} />}
+            body={
+              <>
+                <BodyTrendCard log={state.bodyLog} unit={unit} />
+                <AddBodyButton onAdd={() => setSheet({ kind: 'body' })} />
+              </>
+            }
           />
         )}
         {tab === 'coach' && (
@@ -2394,10 +2616,22 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           screen={screen}
           top={onToday && !problemUp}
           action={liveCarry !== null && liveCarry.message === notice.text ? { label: 'Undo', onClick: undoLastCarry }
-            : laterUndo !== null && laterUndo.message === notice.text ? { label: 'Undo', onClick: undoLater } : undefined}
+            : laterUndo !== null && laterUndo.message === notice.text ? { label: 'Undo', onClick: undoLater }
+            : reviewUndo !== null && reviewUndo.message === notice.text ? { label: 'Undo', onClick: undoReview } : undefined}
         />
       )}
 
+      {sheet.kind === 'body' && profile && (
+        <BodyEntrySheet
+          log={state.bodyLog}
+          unit={unit}
+          now={today}
+          canSkip={checkInShown}
+          onSave={saveBody}
+          onSkip={skipBodyWeek}
+          onClose={closeSheet}
+        />
+      )}
       {sheet.kind === 'length' && profile && (
         <DurationSheet
           options={lengthOptions(defaultProgram, constraints, profile.exclusions ?? [], profile.sessionMinutes ?? 35, (minutes) => programFor({ ...constraints, minutes }), profile.goal, fitPairing)}
@@ -2494,6 +2728,20 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           onFeedback={() => openFeedback('settings')}
           onClose={closeSheet}
           storageNote={storageNote}
+          reminders={
+            <RemindersSettings
+              availability={pushState}
+              hour={pushHour}
+              nudge={askState.nudge !== false}
+              weekdays={plannedWeekdayNames(weekPlan, reminderDays)}
+              blocked={typeof navigator === 'undefined' ? blockedNote({ userAgent: '', touchPoints: 0 }) : blockedNote({ userAgent: navigator.userAgent, touchPoints: navigator.maxTouchPoints ?? 0 })}
+              busy={pushBusy}
+              onTurnOn={() => turnOnReminders('settings')}
+              onTurnOff={turnOffReminders}
+              onHour={(hour) => setAskState((prev) => ({ ...prev, hour }))}
+              onNudge={(nudge) => setAskState((prev) => ({ ...prev, nudge }))}
+            />
+          }
         />
       )}
 

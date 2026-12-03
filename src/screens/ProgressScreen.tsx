@@ -39,8 +39,12 @@ interface Props {
   onStartToday: () => void;
   /** Today has nothing to start, as Today's own Preview button is then disabled. */
   startDisabled?: boolean;
+  /** (#520) The body trend card and its Add button, at the top of Overview (and under the empty state). */
+  body?: ReactNode;
+  /** (#519) Progress › Weeks: the weekly reviews, derived from history. */
+  weeks?: ReactNode;
   /** Which view opens first; tests render Session history directly. */
-  initialTab?: 'overview' | 'history';
+  initialTab?: 'overview' | 'history' | 'weeks';
 }
 
 const minutesOf = (workout: WorkoutRecord) => trainedMinutes(workout).minutes;
@@ -69,9 +73,11 @@ export default function ProgressScreen({
   openWorkout = null,
   onStartToday,
   startDisabled = false,
+  body,
+  weeks,
   initialTab = 'overview',
 }: Props) {
-  const [tab, setTab] = useState<'overview' | 'history'>(initialTab);
+  const [tab, setTab] = useState<'overview' | 'history' | 'weeks'>(initialTab);
   const [openId, setOpenId] = useState<string | null>(null);
   /** The weight a history field held when focused; a refused load reverts to it (#101). */
   const focusedLoad = useRef<number | null>(null);
@@ -193,6 +199,16 @@ export default function ProgressScreen({
             >
               Session history
             </button>
+            {weeks && (
+              <button
+                role="tab"
+                aria-selected={tab === 'weeks'}
+                className={tab === 'weeks' ? 'on' : ''}
+                onClick={() => setTab('weeks')}
+              >
+                Weeks
+              </button>
+            )}
           </div>
         </>
       )}
@@ -219,8 +235,11 @@ export default function ProgressScreen({
             </>
           )}
         </section>
+      ) : tab === 'weeks' && weeks ? (
+        weeks
       ) : tab === 'overview' ? (
         <>
+          {body && <div className="body-pg">{body}</div>}
           <div className="stats-3">
             <div className="stat">
               <span className="stat-label">Workouts</span>
@@ -501,6 +520,7 @@ export default function ProgressScreen({
         </div>
       )}
 
+      {empty && body && <div className="body-pg body-pg--empty">{body}</div>}
       {!empty && (
         <p className="data-note">
           Records live in this browser only. Export a JSON backup before clearing site data.

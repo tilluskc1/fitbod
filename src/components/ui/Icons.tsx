@@ -238,3 +238,30 @@ export function PencilIcon({ size = 22 }: IconProps) {
     </svg>
   );
 }
+
+/** (S10) Filled glyphs for the reminders card, from the approved mockup. */
+const filled = (size: number) => ({ width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true });
+
+export function BellIcon({ size = 20 }: IconProps) {
+  return (
+    <svg {...filled(size)}>
+      <path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z" />
+    </svg>
+  );
+}
+
+export function CalendarIcon({ size = 16 }: IconProps) {
+  return (
+    <svg {...filled(size)}>
+      <path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10z" />
+    </svg>
+  );
+}
+
+export function FlameIcon({ size = 22 }: IconProps) {
+  return (
+    <svg {...filled(size)}>
+      <path d="M13.5.7s.7 2.7.7 4.9c0 2.1-1.4 3.8-3.5 3.8S7.4 7.9 7.4 6l.1-.4C5.5 7.8 4.4 10.7 4.4 13.4 4.4 18.1 8.2 22 13 22s8.6-3.9 8.6-8.6C21.6 8.1 18.4 3.7 13.5.7z" />
+    </svg>
+  );
+}

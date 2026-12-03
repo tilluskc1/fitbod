@@ -1,6 +1,7 @@
 import type { AppState, WorkoutRecord } from '../types.ts';
 import { APP_MARKER, SCHEMA_VERSION, isRecord, validateState } from './validate.ts';
 import { closeAsSaved, lastActiveMs } from './session.ts';
+import { mergeBodyLogs } from './bodyLog.ts';
 export { SCHEMA_VERSION } from './validate.ts';
 
 export const STORAGE_KEY = 'fitbod-clone-v1';
@@ -491,6 +492,7 @@ export function mergeImport(current: AppState, imported: AppState, nowMs: number
   // one. Skips follow whichever plan wins, never a union of both.
   const slotSkips = importPlan ? imported.slotSkips ?? [] : current.slotSkips ?? [];
   const importProfile = imported.profile !== null;
+  const bodyLog = mergeBodyLogs(current.bodyLog, imported.bodyLog);
 
   return {
     state: {
@@ -508,6 +510,10 @@ export function mergeImport(current: AppState, imported: AppState, nowMs: number
       ...(current.installNoteDismissals === undefined ? {} : { installNoteDismissals: current.installNoteDismissals }),
       // (#476) The composed week is this browser's current week, not training data a backup carries.
       ...(current.weekPlan === undefined ? {} : { weekPlan: current.weekPlan }),
+      // (#520) Weigh-ins are the lifter's data: the backup's join this browser's, the backup winning a shared day.
+      ...(bodyLog === undefined ? {} : { bodyLog }),
+      // (#520) Skipping this week's check-in is this browser's choice, like the install note.
+      ...(current.bodyPromptSkippedWeek === undefined ? {} : { bodyPromptSkippedWeek: current.bodyPromptSkippedWeek }),
     },
     summary: {
       newWorkouts: imported.history.length - duplicateWorkouts,

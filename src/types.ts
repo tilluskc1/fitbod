@@ -392,6 +392,25 @@ export interface AppState {
    * re-derived on every render once stored (lesson 33); a new Monday composes a fresh one.
    */
   weekPlan?: WeekPlan | null;
+  /**
+   * (#520, S13) Body weight and optional measurements, oldest first, at most one per local day (saving again
+   * the same day replaces that day's entry). Stored in kg and cm whatever the display unit. Absent until the
+   * first weigh-in; older data reads unchanged (no schemaVersion bump).
+   */
+  bodyLog?: BodyEntry[];
+  /** (#520) The Monday `dayKey` of the week whose Today check-in was skipped. Only that week stays quiet. */
+  bodyPromptSkippedWeek?: string;
+}
+
+/** (#520) One weigh-in. Measurements the lifter left empty are absent, never 0. */
+export interface BodyEntry {
+  id: string;
+  /** ISO timestamp of the save; its local calendar day is the entry's day. */
+  date: string;
+  weightKg: number;
+  waistCm?: number;
+  chestCm?: number;
+  armCm?: number;
 }
 
 export interface SlotSkip {

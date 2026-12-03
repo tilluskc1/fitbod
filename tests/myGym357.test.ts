@@ -152,6 +152,8 @@ test('#357 the row shows for gym kits and saved lists, not home or bodyweight', 
 });
 
 // `WRITE_FIXTURE=1` rewrites the fixture from the live generator (rebaseline after a catalog change).
+// Rebaselined for #504: bodyweight plans gain the door-frame row and prone Y-T-W; on gym, machines and home
+// kits only the swap lists move (the door-frame row is offered as a row swap; the Y-T-W never replaces a real pull).
 if (process.env.WRITE_FIXTURE === '1') {
   writeFileSync(FIXTURE, gzipSync(JSON.stringify(Object.fromEntries(sweep().map((item) => [item.key, item.text])))));
 }

@@ -64,7 +64,7 @@ test('5-day gym, 60 min: the freed Pull slot goes to the direction the day has l
   assert.ok(ids.filter((id) => pattern(id) === 'vertical_pull').length >= 1, label);
 });
 
-test('bodyweight and a pull-up bar, 60 min: Beginner gets two pull-up-bar back moves and a core move', () => {
+test('bodyweight and a pull-up bar, 60 min: Beginner gets a pull-up, a door-frame row, a chin-up, a back accessory and a core move (#504)', () => {
   // Shorter by owner decision (#190): the cap has no exceptions. #472 had briefly added V-Bar Pullup,
   // another bodyweight/pull-up-bar move for this kit, then held it out same-night (#472/#481, see
   // docs/review/472-promoted-exercises.md) along with 103 other promoted entries touched by any
@@ -74,10 +74,13 @@ test('bodyweight and a pull-up bar, 60 min: Beginner gets two pull-up-bar back m
   // every other #96-adjacent case the larger pool touches (see muscleCap96.test.ts) - same cap
   // (Beginner never gets a #96 third), same totals. #479 (owner-approved one-time reshuffle, 2026-12-02): the
   // per-exercise tie order picks Hanging Leg Raise for the core slot instead of Plank; same cap, same totals.
+  // #504 (Coach 2026-12-02): with no loaded row the door-frame row fills the row slot beside the
+  // pull-up, and the prone Y-T-W raise takes the freed core slot as a back accessory (#190's third for
+  // the day's first muscle). V-Bar Pullup gives way to a row: a new movement, not a second vertical pull.
+  // Beginner's day goes from Limited (3 of 6) to a full one.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Beginner'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Hanging Leg Raise 3');
-  assert.equal(session.feasibility.status, 'limited', label);
-  assert.match(session.feasibility.reason, /3 of 6 exercises/, label);
+  assert.equal(label, 'Pull: Pull-Up 4, Door-Frame Row 4, Chin-Up 4, Prone Y-T-W Raise 4, Hanging Leg Raise 3');
+  assert.equal(session.feasibility.status, 'ok', label);
 });
 
 test('bodyweight and a pull-up bar, 60 min, Intermediate: restoring V-Bar Pullup gives a #96 third again', () => {
@@ -87,8 +90,9 @@ test('bodyweight and a pull-up bar, 60 min, Intermediate: restoring V-Bar Pullup
   // (docs/review/490-content-safety-pass.md): with Pull-Up, V-Bar Pullup and Chin-Up all eligible
   // again, Intermediate gets its third back, same as before #472's hold-out. #479: the core slot is Hanging
   // Leg Raise under the per-exercise tie order, as for Beginner.
+  // #504: the door-frame row (a row) takes V-Bar Pullup's place, and the Y-T-W raise the freed core slot.
   const { session, label } = day(profileOf(BAR, 5, 60, 'Intermediate'), 'Pull');
-  assert.equal(label, 'Pull: Pull-Up 4, V-Bar Pullup 4, Chin-Up 4, Hanging Leg Raise 3');
+  assert.equal(label, 'Pull: Pull-Up 4, Door-Frame Row 4, Chin-Up 4, Prone Y-T-W Raise 4, Hanging Leg Raise 3');
   assert.equal(session.feasibility.status, 'ok', label);
 });
 
