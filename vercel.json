@@ -1,6 +1,17 @@
 {
   "rewrites": [
-    { "source": "/admin", "destination": "/index.html" },
-    { "source": "/admin/", "destination": "/index.html" }
-  ]
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/index.html"
+    }
+  ],
+  "functions": {
+    "api/push/send.ts": {
+      "maxDuration": 60
+    }
+  }
 }

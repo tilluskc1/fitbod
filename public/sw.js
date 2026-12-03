@@ -233,3 +233,75 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+
+// (S10) Push reminders. The server (api/push/send.ts) sends JSON { title, body, tag, url } built by
+// api/_lib/reminders.ts. A push with no readable payload still shows something: Safari revokes push
+// for a site whose push events show no notification.
+const PUSH_FALLBACK = { title: 'Home Strength', body: 'Your workout is ready when you are.', tag: 'reminder', url: '/' };
+
+function sameOriginPath(value) {
+  try {
+    const url = new URL(typeof value === 'string' ? value : '/', self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search : '/';
+  } catch {
+    return '/';
+  }
+}
+
+self.addEventListener('push', (event) => {
+  let message = PUSH_FALLBACK;
+  try {
+    const data = event.data ? event.data.json() : null;
+    if (data && typeof data.title === 'string' && data.title) {
+      message = {
+        title: data.title.slice(0, 80),
+        body: typeof data.body === 'string' ? data.body.slice(0, 200) : '',
+        tag: typeof data.tag === 'string' ? data.tag.slice(0, 64) : PUSH_FALLBACK.tag,
+        url: sameOriginPath(data.url),
+      };
+    }
+  } catch {
+    // Not JSON: keep the fallback.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title, {
+      body: message.body,
+      tag: message.tag,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: message.url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const path = sameOriginPath(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+      if (open) return open.focus();
+      return self.clients.openWindow(path);
+    }),
+  );
+});
+
+// The browser rotated the subscription (Chrome and Firefox; Safari does not fire this). Subscribe again
+// with the same key and let the server move the saved plan to the new endpoint.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const old = event.oldSubscription;
+  const key = old && old.options && old.options.applicationServerKey;
+  if (!old || !key) return;
+  event.waitUntil(
+    self.registration.pushManager
+      .subscribe({ userVisibleOnly: true, applicationServerKey: key })
+      .then((fresh) =>
+        fetch('/api/push/move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: old.endpoint, subscription: fresh.toJSON() }),
+        }),
+      )
+      .catch(() => undefined),
+  );
+});
