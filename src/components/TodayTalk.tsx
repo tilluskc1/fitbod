@@ -269,7 +269,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
         {/* (#506) The iOS Home Screen app never answers speech recognition: say so once, type first.
             Not an "open in Safari" link: Safari keeps separate storage, so it opens an empty app. */}
         {!micBlocked && voiceHeldBack() && (
-          <p className="tt-hint">Voice isn't available in the Home Screen app. Type your answers instead.</p>
+          <p className="tt-hint">Voice works in Safari, not the Home Screen app. Type here instead.</p>
         )}
         {micBlocked && (
           <p className="tt-hint">

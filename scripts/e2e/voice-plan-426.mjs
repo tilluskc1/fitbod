@@ -336,7 +336,7 @@ async function homeScreenApp(browser, where, { width = 390, height = 844 } = {})
   });
   await onboard(page);
   check(!(await page.locator('.tt-mic').isVisible().catch(() => false)), `${where}: mic shown in the Home Screen app`);
-  check(await page.getByText("Voice isn't available in the Home Screen app. Type your answers instead.").isVisible(),
+  check(await page.getByText("Voice works in Safari, not the Home Screen app. Type here instead.").isVisible(),
     `${where}: no Home Screen app voice line`);
   check(!(await page.getByText("Voice uses your browser's speech service.").isVisible().catch(() => false)), `${where}: speech-service hint on Today`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
