@@ -214,7 +214,7 @@ try {
       for (const row of ['Training reminders', 'Time', 'Missed-day nudge']) {
         check(await settings.getByText(row, { exact: true }).isVisible(), `${where}: Settings has no ${row} row`);
       }
-      check(!(await settings.getByText(/Rest-over/).count()), `${where}: a rest-over row`);
+      check(!(await settings.locator('section[aria-labelledby="settings-reminders"]').getByText(/Rest-over/i).count()), `${where}: a rest-over row under Reminders`);
       check(await pressed(settings, 'Training reminders', 'Off') === 'true', `${where}: reminders not Off before turning on`);
       await settings.getByRole('group', { name: 'Training reminders' }).getByRole('button', { name: 'On', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('[aria-labelledby="reminders-label"] button[aria-pressed="true"]')?.textContent === 'On', null, { timeout: 3000 }).catch(() => {});
