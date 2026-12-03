@@ -40,18 +40,21 @@ test('a first-time Bench: no weight field above the table; every set shows the s
   await withTrain((render) => {
     const html = render(bench());
     const text = plain(html);
-    const hint = text.match(/Suggested start (\d+) lb\. Do 5 easy reps with it, then adjust set 1\./);
+    const hint = text.match(/Suggested start (\d+) lb\. Do 5 easy reps with it, then adjust\./);
     assert.ok(hint, text);
     // (#380) The only inputs are the focus card's: set 1's weight and reps.
     const [card] = html.match(/<section class="lg-focus"[\s\S]*?<\/section>/) ?? [''];
     assert.equal(html.split('<input').length, card.split('<input').length, 'every input is a set cell');
     assert.equal(card.split('<input').length - 1, 2);
-    for (const n of [1, 2, 3, 4]) {
+    // (#513) Sets 3 and 4 fold into "+2 sets" until tapped; the visible ones read the suggestion.
+    for (const n of [1, 2]) {
       assert.equal(cell(html, `Set ${n} weight, pounds`), hint[1]);
       assert.equal(cell(html, `Set ${n} reps`), '8');
     }
     assert.match(html, /aria-label="Log set 1">/, 'the next set is one tap');
-    for (const n of [2, 3, 4]) assert.equal(rowLine(html, n), `${hint[1]} lb × 8`, `set ${n}'s row reads the suggestion`);
+    assert.equal(rowLine(html, 2), `${hint[1]} lb × 8`, 'the next set\'s row reads the suggestion');
+    // (#513) Later planned sets fold into one row until tapped.
+    assert.match(html, /aria-label="Show 2 more sets"/);
     assert.match(html, /<small>lb(?: · bar)?<\/small>/, 'the unit sits under the number');
     assert.match(html, /inputMode="decimal" enterKeyHint="next"[^>]*aria-label="Set 1 weight, pounds"/);
     assert.match(html, /inputMode="numeric" enterKeyHint="done"[^>]*aria-label="Set 1 reps"/);
@@ -74,9 +77,9 @@ test('an empty weight cannot be logged for a loaded lift, without a suggestion o
   await withTrain((render) => {
     const html = render(bench(), { experience: undefined });
     assert.doesNotMatch(plain(html), /Suggested start/);
-    for (const n of [1, 2, 3, 4]) assert.equal(cell(html, `Set ${n} weight, pounds`), '');
+    for (const n of [1, 2]) assert.equal(cell(html, `Set ${n} weight, pounds`), '');
     assert.match(html, /aria-label="Log set 1" disabled=""/);
-    for (const n of [2, 3, 4]) assert.equal(rowLine(html, n), '— × 8', `set ${n} shows no load`);
+    assert.equal(rowLine(html, 2), '— × 8', 'set 2 shows no load');
     const typed = render(updatePerformedSet(bench(), 0, 0, { weight: toKg(135, 'lb') }, at(1)), { experience: undefined });
     assert.equal(cell(typed, 'Set 1 weight, pounds'), '135');
     assert.match(typed, /aria-label="Log set 1">/);
@@ -122,14 +125,14 @@ test('firstTimeLoaded keeps the hint while set 1 is typed; needsCalibration stil
   assert.equal(firstTimeLoaded(logSet(bench(toKg(135, 'lb')), 0, 0, at(1)).exercises[0], []), false, 'a logged set ends it');
 });
 
-test('review 1: a set logged out of order keeps the suggestion on the empty cells; the hint goes', async () => {
+test('review 1: a set logged out of order keeps the suggestion on the empty cells; (#513) the hint stays', async () => {
   const second = logSet(updatePerformedSet(bench(), 0, 1, { weight: toKg(45, 'lb') }, at(1)), 0, 1, at(1));
   assert.equal(firstTimeLoaded(second.exercises[0], [], { evenIfLogged: true }), true);
   await withTrain((render) => {
     const html = render(second);
     assert.equal(cell(html, 'Set 1 weight, pounds'), '45', 'set 1 still offers the suggestion');
     assert.match(html, /aria-label="Log set 1">/, 'and logs in one tap');
-    assert.doesNotMatch(plain(html), /Suggested start/, 'the "adjust set 1" hint is over once a set is logged');
+    assert.match(plain(html), /Suggested start 45 lb\. Do 5 easy reps with it, then adjust\./, '(#513) one coach line per exercise: it does not flip once a set is logged');
   });
 });
 
@@ -155,7 +158,8 @@ test('#300 ramp rows sit above the working sets and stay tick-only; only working
     const body = html.match(/<section class="lg-list"[\s\S]*?<\/section>/)?.[0] ?? '';
     assert.ok(body.indexOf('lg-li--warm') >= 0 && body.indexOf('lg-li--warm') < body.indexOf('aria-label="Set 1, '), 'W rows come first');
     assert.equal(html.split('<input').length - 1, 2, 'weight and reps inputs for the working set on the card only');
-    for (const n of [1, 2, 3, 4]) assert.equal(cell(html, `Set ${n} weight, pounds`), '135');
+    for (const n of [1, 2]) assert.equal(cell(html, `Set ${n} weight, pounds`), '135');
+    assert.match(html, /aria-label="Show 2 more sets"/, '(#513) later planned sets fold');
     assert.doesNotMatch(render(logSet(bench(toKg(135, 'lb')), 0, 0, at(1))), /lg-li--warm/, 'W rows leave once set 1 is logged');
   });
 });
