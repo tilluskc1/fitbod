@@ -1,4 +1,4 @@
-// The name-tap Start over check (#292, #324): tapping the name (or avatar) on Today opens Settings on
+// The name-tap Start over check (#292, #324): the name on Today opens the Start over sheet directly; the avatar opens Settings on
 // the name and Profile; the red "Start over on this device" row is the last block, under "Danger zone".
 // Tapping the name in Settings, or the row, opens a sheet that leads with saving: a cancelled or failed backup erases nothing, a backup that left
 // the app is recorded in localStorage, and erasing takes two taps. Runs at 390x844, 360x780 and 390x650.
@@ -90,8 +90,8 @@ try {
     const page = await context.newPage();
     await onboard(page, 'Sam');
 
-    // 1. Tapping the name (not only the avatar) opens Settings on the name and Profile (#324).
-    await page.locator('.today__name').click();
+    // 1. The avatar opens Settings on the name and Profile (#324).
+    await page.getByRole('button', { name: 'Open profile and settings' }).click();
     const row = page.getByRole('button', { name: /Start over on this device/ });
     await row.waitFor({ state: 'attached', timeout: 3000 }).catch(() => {});
     check(await row.count() === 1, `${where}: Settings has ${await row.count()} Start over rows, want 1`);
@@ -109,10 +109,30 @@ try {
     await row.first().scrollIntoViewIfNeeded();
     await shot(page, `324-settings-bottom-${where}.png`);
 
-    // 2. Tapping the name in Settings opens the sheet that leads with saving (#292's flow, unchanged).
-    const before = await dump(page);
+    // 1b. Tapping the name in Settings opens the sheet; closing it goes back to Settings.
     await block.getByRole('button', { name: 'Sam' }).click();
     const sheet = page.locator('.sheet');
+    check(await page.getByRole('heading', { name: 'Save your progress first?' }).isVisible().catch(() => false), `${where}: the name in Settings does not open the sheet`);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await page.waitForTimeout(400);
+    check(await block.isVisible().catch(() => false), `${where}: closing the sheet opened from Settings did not return to Settings`);
+    await page.getByRole('button', { name: 'Close' }).first().click();
+    await page.waitForTimeout(400);
+
+    // 1c. (#292, 2026-12-02) The name on Today opens the Start over sheet directly, in one tap;
+    // closing it returns to Today, not Settings, and changes nothing stored.
+    const untouched = await dump(page);
+    await page.locator('.today__name-btn').click();
+    check(await page.getByRole('heading', { name: 'Save your progress first?' }).isVisible().catch(() => false), `${where}: the name on Today does not open the Start over sheet`);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await page.waitForTimeout(400);
+    check(await page.locator('.settings-profile').count() === 0, `${where}: closing the sheet opened from Today landed on Settings`);
+    check(await page.locator('.today__name-btn').isVisible(), `${where}: closing the sheet did not return to Today`);
+    check(JSON.stringify(await dump(page)) === JSON.stringify(untouched), `${where}: opening and closing the sheet changed localStorage`);
+
+    // 2. From the name on Today, the sheet leads with saving (#292's flow, unchanged below).
+    const before = await dump(page);
+    await page.locator('.today__name-btn').click();
     check(await page.getByRole('heading', { name: 'Save your progress first?' }).isVisible().catch(() => false), `${where}: sheet does not lead with "Save your progress first?"`);
     check((await sheet.innerText()).includes('Last backup: never'), `${where}: sheet does not say "Last backup: never"`);
     const backup = sheet.getByRole('button', { name: 'Back up now' });
