@@ -6,6 +6,9 @@ import { buildPlan, generateWorkout } from '../src/lib/generator.ts';
 import { requirementsForDay, matchesRequirement } from '../src/lib/feasibility.ts';
 import { canLead, isCompound } from '../src/lib/progression.ts';
 import { rankedReplacements } from '../src/lib/replacements.ts';
+import { canPerform, capabilitiesFor } from '../src/lib/capabilities.ts';
+
+const canPerformIn = (profile: Profile, exercise: Exercise) => canPerform(profile, exercise, capabilitiesFor(profile));
 import { EMPTY_STATE, serializeExport } from '../src/lib/storage.ts';
 import { parseState } from '../src/lib/validate.ts';
 import type { AppState, Exercise, Profile, WorkoutRecord } from '../src/types.ts';
@@ -174,4 +177,28 @@ test('#489: Replace is one way for a pullover: never offered for anything else, 
   assert.ok(pullsOffered > 0, 'replacing a pullover still lists real pulls and rows');
   // Never an empty sheet: the pullover has a swap even with a full gym.
   assert.ok(rankedReplacements(exerciseById('dumbbell-pullover')!, at(...GYM, 3)).length > 0);
+});
+
+test('#489 review: a pullover never takes a feasible real vertical pull\'s place', () => {
+  const kits = {
+    gym: GYM, machines: [['Machine', 'Cable'], []], dbMachines: [['Dumbbell', 'Machine', 'Cable'], ['Bench']],
+    homeBar: [['Dumbbell'], ['Bench', 'Pull-up bar']], gymNoBar: [GYM[0], GYM[1].filter((item) => item !== 'Pull-up bar')],
+  } as const;
+  let checked = 0;
+  for (const [kit, [equipment, support]] of Object.entries(kits)) for (const experience of ['Beginner', 'Intermediate', 'Advanced']) {
+    for (const days of [2, 3, 4, 5, 6]) for (const sessionMinutes of [15, 30, 45, 60, 90]) {
+      const profile = at([...equipment], [...support], days, { experience, sessionMinutes } as Partial<Profile>);
+      buildPlan(profile).forEach((day, index) => {
+        const picked = generateWorkout(profile, day, index).exercises.map((entry) => exerciseById(entry.exerciseId)!);
+        const realFeasible = EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && day.focus.includes(exercise.muscles[0])
+          && canPerformIn(profile, exercise));
+        if (!realFeasible) return;
+        checked += 1;
+        if (!picked.some((exercise) => exercise.pattern === 'pullover')) return;
+        assert.ok(picked.some((exercise) => exercise.pattern === 'vertical_pull'),
+          `${kit} ${experience} ${days}d ${sessionMinutes}m ${day.name}: ${picked.map((e) => e.id).join(', ')}`);
+      });
+    }
+  }
+  assert.ok(checked > 600, `swept ${checked} days with a feasible real vertical pull`);
 });

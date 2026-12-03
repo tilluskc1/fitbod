@@ -98,8 +98,8 @@ type Stored = { lists: string[]; cases: number[]; hashes: Record<string, string>
 // main's generator rewrites it.
 // Rebaselined for #489 under the owner's rebaseline approval (Krishna, 2026-12-02): every pullover
 // (Dumbbell, Bent-Arm Dumbbell, Bent-Arm Barbell) is pattern `pullover` and no longer listed as
-// covering Pulling, so only the coverage hashes moved; every case (exercises, sets, minutes) is
-// byte-identical to main 9bc864a.
+// covering Pulling; and (#489 review) a feasible real vertical pull goes ahead of a pullover, so some
+// Upper and Full Body days take the pulldown or pull-up the bent-arm pullover used to displace.
 if (process.env.WRITE_FIXTURE) {
   const { cases, hashes } = sweep();
   const lists = [...new Set(Object.values(cases))];

@@ -141,10 +141,9 @@ export interface GeneratedSession {
   thirds?: string[];
 }
 
-/** (#489) A pullover fills a day's slots as the vertical-pull-shaped move it was before its retag, so
- *  the slot counts (one of a pattern, a new movement for its muscle) treat it like one. It still never
- *  covers Pulling and never leads: coverage and the lead read its real pattern. */
-const slotPattern = (exercise: Exercise) => (exercise.pattern === 'pullover' ? 'vertical_pull' : exercise.pattern);
+/** (#489) When a day is cut short, a pullover goes as a second vertical-pull-shaped move would: after the
+ *  day's first move of each movement. Cut order only; coverage and the lead read its real pattern. */
+const cutPattern = (exercise: Exercise) => (exercise.pattern === 'pullover' ? 'vertical_pull' : exercise.pattern);
 
 /**
  * Coverage-first, seeded selection, up to `target` exercises in priority order.
@@ -171,6 +170,9 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   const available = (exercise: Exercise) => canPerform(profile, exercise, caps) && !exclusions.has(exercise.id);
   const pulloverStandsIn = requirements.some((requirement) => requirement.anyOf.includes('vertical_pull'))
     && !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && available(exercise));
+  // Slot counting reads a pullover as the vertical-pull-shaped move it was before its retag (one per day
+  // beside a pulldown, a new movement on a Push day). Coverage and the lead still read its real pattern.
+  const slotPattern = (exercise: Exercise) => (exercise.pattern === 'pullover' ? 'vertical_pull' : exercise.pattern);
   const eligible = EXERCISES.filter(
     (exercise) =>
       available(exercise) &&
@@ -207,8 +209,17 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   // A main movement pattern also outranks an accessory one, so a home Pull day takes a pullover
   // (standing in for the vertical pull it has none of) before a rear-delt fly (#174, #489).
   const MAIN_PATTERNS = new Set(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'squat', 'lunge', 'hinge', 'hip_extension']);
-  const mainPattern = (exercise: Exercise) => (MAIN_PATTERNS.has(exercise.pattern) || exercise.pattern === 'pullover' ? 0 : 1);
+  const mainPattern = (exercise: Exercise) => (MAIN_PATTERNS.has(exercise.pattern) || (exercise.pattern === 'pullover' && pulloverStandsIn) ? 0 : 1);
   const compoundFirst = [...shuffled].sort((a, b) => b.muscles.length - a.muscles.length || mainPattern(a) - mainPattern(b));
+  // (#489 review) Every feasible real vertical pull goes ahead of any pullover, so a chest-accessory
+  // pullover never takes the vertical-pull slot a pulldown or pull-up would fill.
+  const lastRealPull = compoundFirst.findLastIndex((exercise) => exercise.pattern === 'vertical_pull');
+  const pullovers = compoundFirst.filter((exercise, index) => exercise.pattern === 'pullover' && index < lastRealPull);
+  if (pullovers.length > 0) {
+    const rest = compoundFirst.filter((exercise) => !pullovers.includes(exercise));
+    compoundFirst.splice(0, compoundFirst.length, ...rest.slice(0, rest.lastIndexOf(compoundFirst[lastRealPull]) + 1), ...pullovers,
+      ...rest.slice(rest.lastIndexOf(compoundFirst[lastRealPull]) + 1));
+  }
   const picked: Exercise[] = [];
   const patternCounts = new Map<string, number>();
   const primaryMuscleCounts = new Map<MuscleGroup, number>();
@@ -396,7 +407,7 @@ export function generateWorkout(
   // isolation and second presses before a movement the day has only once.
   const leadFirst = lead ? [lead, ...picked.filter((exercise) => exercise !== lead)] : picked;
   const firstOfMovement = new Set(leadFirst.filter((exercise, index) => isCompound(exercise)
-    && leadFirst.findIndex((item) => isCompound(item) && slotPattern(item) === slotPattern(exercise)) === index));
+    && leadFirst.findIndex((item) => isCompound(item) && cutPattern(item) === cutPattern(exercise)) === index));
   const tier = (exercise: Exercise) => (exercise === lead ? 0 : firstOfMovement.has(exercise) ? 1 : 2);
   // Within a tier the day's first focus outlasts the rest when time runs short: a Pull day keeps
   // its second back movement before a curl (#155 under the honest time model, #132).
