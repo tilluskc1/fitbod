@@ -139,6 +139,9 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // Raise is Shoulders only); same line counts, new hashes.
   // Recomputed an eighth time after merging #479 (per-exercise tie order, owner-approved one-time reshuffle of
   // every generated day, 2026-12-02) with #490's catalog; same line counts, new hashes.
+  // Recomputed a ninth time for #504 (door-frame row and prone Y-T-W for kits with no loaded row): the
+  // gym and home lines are byte-identical to before; only bodyweight days change (Pull and Upper days gain
+  // back work). Same line counts, new hashes.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -150,7 +153,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 d8960f700103536a'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
-  assert.equal(fingerprint(60, 60), '720 c56dd00337edf53e'); // recomputed for #489 review (a real vertical pull goes ahead of a pullover)
-  assert.equal(fingerprint(60, 45), '240 9e353d990036b92e'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(45, 45), '240 50e1fae5b5c3600f'); // Beginners only (#88); recomputed for #504's no-bar pulls
+  assert.equal(fingerprint(60, 60), '720 3ca773de15c419a7'); // recomputed for #504's no-bar pulls (bodyweight lines only)
+  assert.equal(fingerprint(60, 45), '240 7884d0946a4dcf31'); // Beginners only (#88); recomputed for #504's no-bar pulls
 });

@@ -140,7 +140,9 @@ test('#296 a Pull pick on a Push day is a described Pull day; the plan cursor is
 });
 
 test('#296 bodyweight and Back: Not enough equipment with its gear reason, never padded', () => {
-  const { live, preview } = picked(bodyweight, parts('Back'));
+  // #504: plain bodyweight Back now builds the door-frame row; the gear gap shows once both no-bar pulls are excluded.
+  assert.ok(picked(bodyweight, parts('Back')).live.exercises.some((e) => e.exerciseId === 'door-frame-row'));
+  const { live, preview } = picked({ ...bodyweight, exclusions: ['door-frame-row', 'prone-y-t-w-raise'] }, parts('Back'));
   assert.equal(live.exercises.length, 0);
   assert.equal(preview.status, 'none');
   assert.ok(preview.gearGap, 'the sheet offers the gear fix');

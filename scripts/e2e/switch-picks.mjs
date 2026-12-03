@@ -249,7 +249,9 @@ try {
     await shot(page, 'limited', where);
     await chip(page, 'Arms').click();
     await chip(page, 'Back').click();
-    check(await page.locator('.sw-build').isDisabled(), `${where}: Build is enabled for a bodyweight Back day with nothing in it`);
+    // #504: the door-frame row trains back with no gear, so a bodyweight Back day builds and is never Not enough.
+    const back = squash(await page.locator('.sw-out').innerText());
+    check(!await page.locator('.sw-build').isDisabled() && !/Not enough/.test(back), `${where}: a bodyweight Back day does not build: "${back}"`);
 
     // The pain link opens Plan today with me; Switch never asks about pain itself.
     check(!/pain|hurt/i.test(squash(await page.locator('.sw-chips').first().innerText())), `${where}: Switch asks about pain`);

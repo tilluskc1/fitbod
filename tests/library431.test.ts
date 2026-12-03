@@ -146,10 +146,10 @@ test('#472 ids: the original 62 built-in ids stay first and unchanged; loading t
   resetLibrary();
   assert.equal(BUILT_IN_IDS.length, 62);
   assert.deepEqual(EXERCISES.slice(0, 62).map((exercise) => exercise.id), BUILT_IN_IDS);
-  assert.equal(EXERCISES.length, 188, "phase 2 (#472) promotes 44 more exercises into EXERCISES; of the 104 further candidates held out of that merge, #490's content-safety pass keeps 82 and drops 22 (see docs/review/472-promoted-exercises.md and docs/review/490-content-safety-pass.md)");
+  assert.equal(EXERCISES.length, 190, "phase 2 (#472) promotes 44 more exercises into EXERCISES; of the 104 further candidates held out of that merge, #490's content-safety pass keeps 82 and drops 22 (see docs/review/472-promoted-exercises.md and docs/review/490-content-safety-pass.md); #504 adds the two no-bar pulls (door-frame row, prone Y-T-W raise)");
   applyLibraryIndex(indexFile);
   assert.equal(LIBRARY.size, LIBRARY_ROWS);
-  assert.equal(EXERCISES.length, 188);
+  assert.equal(EXERCISES.length, 190);
   assert.deepEqual(EXERCISES.slice(0, 62).map((exercise) => exercise.id), BUILT_IN_IDS);
   const anyRow = indexFile.rows[0].id;
   assert.equal(exerciseById(anyRow), undefined, 'the planner lookup never returns a library row');

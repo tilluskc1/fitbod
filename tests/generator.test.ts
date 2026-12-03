@@ -90,7 +90,8 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
 });
 
 test('no feasible exercise: bodyweight-only Pull never starts a core-only workout', () => {
-  const profile = makeProfile({ equipment: [] });
+  // #504: bodyweight rows in a door frame; with both no-bar back moves excluded the day has no pull.
+  const profile = makeProfile({ equipment: [], exclusions: ['door-frame-row', 'prone-y-t-w-raise'] });
   const plan = buildPlan(profile);
   const pull = generateWorkout(profile, plan[1], 1);
 

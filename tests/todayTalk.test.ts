@@ -590,8 +590,12 @@ test('#193: an asked area with no exercise reads Limited and names the cause', (
   assert.equal(timed.preview.status, 'limited');
   assert.ok(timed.preview.gaps.every((gap) => gap.cause === 'time'));
   assert.ok(timed.preview.why.some((line) => line.label === 'Not enough time:' && new RegExp(`fit in ${timed.minutes} min\\.$`).test(line.text)), JSON.stringify(timed.preview.why));
-  // Gear: bodyweight has no back exercise without a bar.
-  const { preview: gear, adapted } = build('bodyweight, back and core, 30 min');
+  // Gear: since #504 bodyweight back gets the door-frame row (never a vertical pull) ...
+  const doorFrame = build('bodyweight, back and core, 30 min');
+  assert.ok(doorFrame.adapted.exercises.some((e) => e.exerciseId === 'door-frame-row'), 'the door-frame row trains back with no gear');
+  assert.ok(doorFrame.adapted.exercises.every((e) => exerciseById(e.exerciseId)!.pattern !== 'vertical_pull'));
+  // ... so the gear gap shows once the two no-bar pulls are excluded.
+  const { preview: gear, adapted } = build('bodyweight, back and core, 30 min', { ...gym, exclusions: ['door-frame-row', 'prone-y-t-w-raise'] });
   assert.ok(adapted.exercises.every((e) => primaryOf(e.exerciseId) === 'Core'), 'nothing pads the gap');
   assert.deepEqual(gear.gaps, [{ area: 'Back', muscle: 'Back', cause: 'gear' }]);
   assert.deepEqual(gear.why.find((line) => line.label === 'Not possible here:'), { label: 'Not possible here:', text: 'no back exercise with this gear.' });

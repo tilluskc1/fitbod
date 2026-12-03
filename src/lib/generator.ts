@@ -143,6 +143,9 @@ export interface GeneratedSession {
 
 /** (#489) When a day is cut short, a pullover goes as a second vertical-pull-shaped move would: after the
  *  day's first move of each movement. Cut order only; coverage and the lead read its real pattern. */
+/** (#504) The back moves that need nothing at all: a fallback for a kit with no loaded row. */
+export const NO_LOAD_BACK: ReadonlySet<string> = new Set(['door-frame-row', 'prone-y-t-w-raise']);
+
 const cutPattern = (exercise: Exercise) => (exercise.pattern === 'pullover' ? 'vertical_pull' : exercise.pattern);
 
 /**
@@ -177,10 +180,17 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   let accessoryPass = false;
   const slotPattern = (exercise: Exercise) => (exercise.pattern !== 'pullover' ? exercise.pattern
     : accessoryPass && exercise.muscles[0] === 'Chest' && picked.some((item) => item.pattern === 'vertical_pull') ? 'pullover' : 'vertical_pull');
+  // (#504, Coach 2026-12-02) The no-load back moves (door-frame row, prone Y-T-W raise) stand in only
+  // where the kit has no loaded row: they fill a bodyweight day's row slot and back accessory, and never
+  // take a dumbbell, kettlebell or cable row's place. Neither is a vertical pull, so with no bar that slot stays empty.
+  // A loaded row is Back-first: an upright row (Shoulders-first) does not count.
+  const noLoadBackStandsIn = !EXERCISES.some((exercise) => exercise.pattern === 'horizontal_pull'
+    && exercise.muscles[0] === 'Back' && exercise.equipment !== 'Bodyweight' && available(exercise));
   const eligible = EXERCISES.filter(
     (exercise) =>
       available(exercise) &&
       (exercise.pattern !== 'pullover' || pulloverStandsIn || (exercise.muscles[0] === 'Chest' && day.focus.includes('Chest'))) &&
+      (!NO_LOAD_BACK.has(exercise.id) || noLoadBackStandsIn) &&
       // A 'more' is the user asking for it, so it may go off the day's pattern (#120).
       (isRelevantToDay(exercise, day) ||
         (profile.preferences?.[exercise.id] === 'more' && day.focus.includes(exercise.muscles[0]))),

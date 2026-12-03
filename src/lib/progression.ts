@@ -80,6 +80,10 @@ const RANGE_BY_ID: Readonly<Record<string, RepRange>> = {
   'kettlebell-swing': { min: 12, max: 20 },
   // A pullover is a lat stretch under a single dumbbell: moderate reps, never a heavy set.
   'dumbbell-pullover': { min: 8, max: 12 },
+  // (#504, Coach 2026-12-02) The no-bar pulls: a door-frame row climbs in reps, 10-15; the prone
+  // Y-T-W raise is an unloaded shoulder-blade accessory, 12-20.
+  'door-frame-row': { min: 10, max: 15 },
+  'prone-y-t-w-raise': { min: 12, max: 20 },
   // A deadlift behind another lead still takes low reps: it is never a pump set (#174).
   deadlift: { min: 4, max: 6 },
 };

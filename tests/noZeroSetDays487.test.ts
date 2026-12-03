@@ -3,13 +3,14 @@ import test from 'node:test';
 import { adaptWorkout, SETUP_CHOICES } from '../src/lib/adapt.ts';
 import { defaultConstraints } from '../src/lib/constraints.ts';
 import { buildPlan } from '../src/lib/generator.ts';
+import { exerciseById } from '../src/data/exercises.ts';
 import { kitProfile, planSlots, todayProgram } from '../src/lib/sequence.ts';
 import type { Goal, MuscleGroup, Profile } from '../src/types.ts';
 
-// #487: built the app's way (todayProgram rebuilds a today-only setup from its kit, #188), a day only
-// comes out at 0 sets when the catalog truly has nothing for it: a pull day with no pull-up bar
-// (the catalog's only pulls without a load, pull-up and chin-up, need one). Anything else at 0 sets
-// is a regression.
+// #487: built the app's way (todayProgram rebuilds a today-only setup from its kit, #188), no day comes
+// out at 0 sets. #504 closed the last gap, a pull day with no pull-up bar: the door-frame row and the
+// prone Y-T-W raise need nothing, so a no-bar pull day trains back (Limited, never Not enough) and the
+// vertical-pull slot stays empty rather than faked (Coach, 2026-12-02).
 const KITS = {
   gym: { equipment: ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell'], support: ['Bench', 'Rack', 'Pull-up bar', 'Dip bars', 'Box', 'Ab wheel'] },
   home: { equipment: ['Dumbbell'], support: ['Bench'] },
@@ -24,9 +25,10 @@ const LEVELS = ['Beginner', 'Intermediate', 'Advanced'] as const;
 const DESCRIBED: MuscleGroup[][] = [['Chest'], ['Back', 'Biceps'], ['Quads', 'Glutes'], ['Shoulders', 'Triceps']];
 const PULL_FAMILY = new Set(['Pull', 'Pull A', 'Pull B']);
 
-test('#487: the app path never yields a 0-set day, except a pull day with no pull-up bar', () => {
+test('#487/#504: the app path never yields a 0-set day; a no-bar pull day trains back and is never Not enough', () => {
   const zero: string[] = [];
   let cases = 0;
+  let noBarPullDays = 0;
   for (const [kit, gear] of Object.entries(KITS)) for (const experience of LEVELS) for (const goal of GOALS) for (const minutes of [30, 60]) {
     for (const daysPerWeek of [2, 3, 4, 5, 6]) {
       const profile = { goal, experience, daysPerWeek, unit: 'kg', sessionMinutes: minutes, ...gear, exclusions: [], loads: {} } as unknown as Profile;
@@ -37,19 +39,23 @@ test('#487: the app path never yields a 0-set day, except a pull day with no pul
         cases += 1;
         const program = todayProgram(profile, slot, [], { minutes, equipment, ...extra });
         const adapted = adaptWorkout(program, { ...defaultConstraints(profile), minutes, equipment, ...extra }, [], goal, profile);
-        if (adapted.totalSets > 0) continue;
-        const pullDay = PULL_FAMILY.has(name) || name === 'described Back+Biceps';
-        const bar = kitProfile(profile, equipment).support.includes('Pull-up bar');
         const label = `${equipment} | ${kit} ${experience} ${goal} ${minutes}m ${daysPerWeek}d ${name}`;
-        assert.ok(pullDay && !bar, `0 sets outside the no-bar pull family: ${label}`);
-        assert.equal(program.feasibility?.status, 'infeasible', `a 0-set day reads infeasible: ${label}`);
-        zero.push(label);
+        if (adapted.totalSets === 0) zero.push(label);
+        const pullDay = PULL_FAMILY.has(name) || name === 'described Back+Biceps';
+        const today = kitProfile(profile, equipment);
+        if (!pullDay || today.support.includes('Pull-up bar') || today.equipment.length > 0) continue;
+        noBarPullDays += 1;
+        const ids = program.exercises.map((exercise) => exercise.exerciseId);
+        assert.notEqual(program.feasibility?.status, 'infeasible', `a no-bar pull day is not Not enough: ${label}`);
+        assert.ok(ids.includes('door-frame-row'), `the door-frame row carries the pull: ${label} ${ids.join(',')}`);
+        assert.notEqual(ids[0], 'prone-y-t-w-raise', `the Y-T-W raise never leads: ${label}`);
+        assert.ok(ids.every((id) => exerciseById(id)!.pattern !== 'vertical_pull'), `no vertical pull is faked: ${label}`);
       }
     }
   }
   assert.ok(cases > 5000, `swept ${cases}`);
-  // The no-bar pull family is still at 0 today (a catalog gap, not the generator); this pins that it exists.
-  assert.ok(zero.some((label) => label.startsWith('bodyweight |')), 'bodyweight Pull days are the known gap');
+  assert.ok(noBarPullDays > 100, `checked ${noBarPullDays} no-gear pull days`);
+  assert.deepEqual(zero, [], '0-set days');
 });
 
 test('#487: Upper A on a travel gym keeps work when built the app\'s way', () => {
