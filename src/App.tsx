@@ -173,7 +173,7 @@ import ExercisesScreen from './screens/ExercisesScreen';
 import SplitScreen from './screens/SplitScreen';
 import { currentWeekPlan } from './lib/weekRotation';
 import { disablePush, enablePush, pushAvailability, syncPushPlan, type PushAvailability } from './lib/push';
-import { DEFAULT_HOUR, blockedNote, hourLabel, readAskState, recordDenied, recordNotNow, shouldAsk, writeAskState, type PushAskState } from './lib/pushAsk';
+import { DEFAULT_HOUR, blockedNote, hourLabel, normalizeAskState, readAskState, recordDenied, recordNotNow, shouldAsk, writeAskState, type PushAskState } from './lib/pushAsk';
 import { plannedWeekdayNames, reminderExample, reminderPlan } from './lib/reminderPlan';
 import RemindersCard from './components/RemindersCard';
 import RemindersSettings from './components/RemindersSettings';
@@ -640,11 +640,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
    */
   const [pushState, setPushState] = useState<PushAvailability | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
-  const [askState, setAskStateRaw] = useState<PushAskState>(() => readAskState());
-  const setAskState = (next: PushAskState) => {
-    writeAskState(next);
-    setAskStateRaw(next);
-  };
+  const [askState, setAskState] = useState<PushAskState>(() => readAskState());
+  // Every change is stored from here, so updates can be functional (a prompt's late answer must not
+  // undo an hour or nudge picked while it was open).
+  useEffect(() => writeAskState(askState), [askState]);
+  const completedWorkouts = backupCount(state.history);
+  // (review) A future ask date or a baseline above the history (Start over, restore) is fixed against
+  // today, so the snooze can run out. Same object when sound, so this settles in one pass.
+  const soundAsk = normalizeAskState(askState, today, completedWorkouts);
+  if (soundAsk !== askState) setAskState(soundAsk);
   useEffect(() => {
     let live = true;
     const read = () => void pushAvailability().then((value) => live && setPushState(value), () => live && setPushState('unsupported'));
@@ -687,9 +691,12 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         setNotice(done('Reminders on.'));
         return;
       }
-      if (result === 'denied') setAskState(recordDenied(askState));
-      else if (result === 'error') {
-        if (from === 'card') setAskState(recordNotNow(askState, new Date(), backupCount(state.history)));
+      if (result === 'denied') setAskState((prev) => recordDenied(prev));
+      // A prompt closed without an answer is a Not now from the card (one ask, snoozed), never a refusal.
+      else if (result === 'dismissed') {
+        if (from === 'card') setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
+      } else if (result === 'error') {
+        if (from === 'card') setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
         setNotice(headsUp('Reminders did not turn on. Try again in Settings.'));
       }
       setPushState(await pushAvailability().catch(() => 'unsupported' as const));
@@ -704,10 +711,10 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     });
   };
   const notNowReminders = (toast: boolean) => {
-    setAskState(recordNotNow(askState, new Date(), backupCount(state.history)));
+    setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
     if (toast) setNotice(done('No problem. Turn reminders on in Settings.'));
   };
-  const askReminders = shouldAsk({ availability: pushState, completedWorkouts: backupCount(state.history), state: askState, now: today });
+  const askReminders = shouldAsk({ availability: pushState, completedWorkouts, state: soundAsk, now: today });
   // Nudge off drops only past days, so the example (today on) reads the same plan.
   const reminderCardExample = reminderExample(pushPlan, todayKey);
 
@@ -2605,8 +2612,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
               busy={pushBusy}
               onTurnOn={() => turnOnReminders('settings')}
               onTurnOff={turnOffReminders}
-              onHour={(hour) => setAskState({ ...askState, hour })}
-              onNudge={(nudge) => setAskState({ ...askState, nudge })}
+              onHour={(hour) => setAskState((prev) => ({ ...prev, hour }))}
+              onNudge={(nudge) => setAskState((prev) => ({ ...prev, nudge }))}
             />
           }
         />

@@ -283,6 +283,23 @@ try {
     await context.close();
   }
 
+  // 4b. The prompt closed without an answer (still 'default'): one ask spent, not a refusal.
+  {
+    const { context, page } = await newPage(390, 844, { answer: 'default' });
+    await onboard(page);
+    await finishWorkout(page);
+    await card(page).waitFor({ timeout: 3000 });
+    await card(page).getByRole('button', { name: 'Turn on reminders' }).click();
+    await page.waitForTimeout(500);
+    check(!(await card(page).count()), 'dismissed: card still up');
+    const stored = await askState(page);
+    check(stored?.denied === false && stored?.asks?.length === 1, `dismissed: stored as ${JSON.stringify(stored)}`);
+    const settings = await openSettings(page);
+    check(!(await settings.getByRole('note').filter({ hasText: 'Blocked in' }).count()), 'dismissed: Settings shows blocked');
+    check(await settings.getByRole('group', { name: 'Training reminders' }).getByRole('button', { name: 'On', exact: true }).isEnabled(), 'dismissed: Settings On disabled');
+    await context.close();
+  }
+
   // 5. Two Not nows already (seeded, long ago): the card never comes back; the Settings toggle still works.
   {
     const { context, page, calls } = await newPage(390, 844);
@@ -338,4 +355,4 @@ if (failures.length) {
   console.error(`push-consent: ${failures.length} failure(s)\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log('push-consent: ok (first open, card, Not now, reload, Settings on/time/off, blocked, refused, two asks, install steps)');
+console.log('push-consent: ok (first open, card, Not now, reload, Settings on/time/off, blocked, refused, dismissed, two asks, install steps)');

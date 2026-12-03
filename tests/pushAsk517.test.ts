@@ -5,6 +5,7 @@ import {
   MAX_ASKS,
   PUSH_ASK_KEY,
   hourLabel,
+  normalizeAskState,
   parseAskState,
   readAskState,
   recordDenied,
@@ -188,4 +189,65 @@ test('#517 blocked note: the iPhone Settings path on iPhone, the site settings e
   const { blockedNote } = await import('../src/lib/pushAsk.ts');
   assert.match(blockedNote({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', touchPoints: 5 }).path, /Settings › Notifications › Home Strength/);
   assert.match(blockedNote({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130', touchPoints: 5 }).title, /this browser/);
+});
+
+// Review fixes (aac328d): a stored date in the future or a workout count above today's (a restore,
+// a clock set back) must not hide the card for good.
+test('#517 an ask dated in the future counts from now, so the 7 days still run out', () => {
+  const ahead = recordNotNow(EMPTY_ASK, at(30), 1);
+  const fixed = normalizeAskState(ahead, start, 1);
+  assert.equal(fixed.asks[0].at, start.toISOString(), 'future date pulled back to now');
+  assert.equal(ask({ state: fixed, now: at(7), completedWorkouts: 4 }), true);
+  assert.equal(ask({ state: ahead, now: at(7), completedWorkouts: 4 }), false, 'unfixed, it would wait 30 days');
+});
+
+test('#517 more workouts stored than the history holds (Start over, restore): counted from today', () => {
+  const before = recordNotNow(EMPTY_ASK, start, 12);
+  const fixed = normalizeAskState(before, at(1), 2);
+  assert.equal(fixed.asks[0].workouts, 2, 'baseline lowered to the history now');
+  assert.equal(ask({ state: fixed, now: at(8), completedWorkouts: 5 }), true, '3 more after the restore');
+  assert.equal(ask({ state: before, now: at(8), completedWorkouts: 5 }), false, 'unfixed, never');
+});
+
+test('#517 a sound record is returned as is (no re-render loop)', () => {
+  const state = recordNotNow(EMPTY_ASK, start, 1);
+  // App's clock only ticks in a session, so an ask minutes ahead of it is normal, not a future date.
+  const fresh = recordNotNow(EMPTY_ASK, new Date(start.getTime() + 3 * 3_600_000), 1);
+  assert.equal(normalizeAskState(fresh, start, 1), fresh);
+  assert.equal(normalizeAskState(state, at(2), 3), state);
+  assert.equal(normalizeAskState(EMPTY_ASK, start, 0), EMPTY_ASK);
+});
+
+// push.ts against a faked browser: Notification, a service worker and PushManager.
+function fakeBrowser(permission: NotificationPermission, answer: NotificationPermission = permission) {
+  const calls = { getRegistration: 0 };
+  const notification = { permission, requestPermission: async () => answer };
+  const registration = { pushManager: { getSubscription: async () => ({ endpoint: 'https://push.example/x' }) } };
+  const nav = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130', platform: 'Linux', maxTouchPoints: 0, serviceWorker: { getRegistration: async () => { calls.getRegistration += 1; return registration; }, ready: Promise.resolve(registration) } };
+  const win = { PushManager: function PushManager() {}, Notification: notification, matchMedia: () => ({ matches: false }) };
+  Object.defineProperty(globalThis, 'window', { value: win, configurable: true, writable: true });
+  Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true, writable: true });
+  Object.defineProperty(globalThis, 'Notification', { value: notification, configurable: true, writable: true });
+  return calls;
+}
+
+test('#517 pushAvailability: not granted reads off without looking up a subscription', async () => {
+  const { pushAvailability } = await import('../src/lib/push.ts');
+  const calls = fakeBrowser('default');
+  assert.equal(await pushAvailability(), 'off');
+  assert.equal(calls.getRegistration, 0, 'no subscription lookup unless granted');
+  fakeBrowser('denied');
+  assert.equal(await pushAvailability(), 'denied');
+  const granted = fakeBrowser('granted');
+  assert.equal(await pushAvailability(), 'on');
+  assert.equal(granted.getRegistration, 1);
+});
+
+test('#517 enablePush: a prompt closed without an answer is dismissed, not denied', async () => {
+  const { enablePush } = await import('../src/lib/push.ts');
+  const plan = { days: [], done: [] };
+  fakeBrowser('default', 'default');
+  assert.equal(await enablePush({ plan }), 'dismissed');
+  fakeBrowser('default', 'denied');
+  assert.equal(await enablePush({ plan }), 'denied');
 });

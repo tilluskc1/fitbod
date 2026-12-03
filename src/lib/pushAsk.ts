@@ -108,6 +108,25 @@ export function shouldAsk({
   return waited && trained;
 }
 
+/**
+ * The ask record made sound against today: an ask dated more than a day in the future (a clock set
+ * back; App's own clock may lag a few hours, so nearer is normal) counts from now, and a workout baseline above the history's count (Start over, a restore) drops to it, so the
+ * snooze can still run out. Returns `state` itself when nothing needs fixing, so App can store the
+ * fix during render without looping.
+ */
+export function normalizeAskState(state: PushAskState, now: Date, completedWorkouts: number): PushAskState {
+  const nowIso = now.toISOString();
+  let changed = false;
+  const asks = state.asks.map((record) => {
+    const future = Date.parse(record.at) > now.getTime() + DAY_MS;
+    const above = record.workouts > completedWorkouts;
+    if (!future && !above) return record;
+    changed = true;
+    return { at: future ? nowIso : record.at, workouts: above ? Math.max(0, completedWorkouts) : record.workouts };
+  });
+  return changed ? { ...state, asks } : state;
+}
+
 /** "Not now" (or "Got it" on the install steps): one more ask spent, snoozed from here. */
 export function recordNotNow(state: PushAskState, now: Date, completedWorkouts: number): PushAskState {
   return { ...state, asks: [...state.asks, { at: now.toISOString(), workouts: completedWorkouts }].slice(0, MAX_ASKS) };
