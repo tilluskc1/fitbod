@@ -131,7 +131,7 @@ test('#309: with a profile level, every empty weight cell shows the suggested st
   await withTrain((render) => {
     const html = render(liveSession([]), [], { experience: 'Beginner' });
     const text = plain(html);
-    const hint = text.match(/Suggested start (\d+(?:\.\d+)?) kg each\. Do 5 easy reps with it, then adjust set 1\./);
+    const hint = text.match(/Suggested start (\d+(?:\.\d+)?) kg each\. Do 5 easy reps with it, then adjust\./);
     assert.ok(hint, text);
     assert.ok(RACK.includes(Number(hint[1])), 'the suggestion is one of the lifter\'s own dumbbells');
     for (const n of [1, 2, 3]) assert.equal(cell(html, `Set ${n} weight, kilograms each`), hint[1], `set ${n} shows the suggestion`);

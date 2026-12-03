@@ -323,6 +323,8 @@ export default function TrainScreen({
    * on a log, and whenever the exercise on screen, its key or the set itself is no longer there.
    */
   const [focus, setFocus] = useState<{ key: string; setIndex: number } | null>(null);
+  // (#513) The exercise whose later planned rows the lifter opened ("+3 sets"); others show the next two.
+  const [openRows, setOpenRows] = useState<string | null>(null);
   // (#432) An added row's note while it is typed: the stored note is trimmed, the field keeps what was typed.
   const [noteDraft, setNoteDraft] = useState<{ key: string; text: string } | null>(null);
   /**
@@ -504,22 +506,23 @@ export default function TrainScreen({
     && !exercise.performed.some((set) => set.done);
   // First time on a loaded lift (#116): empty weight cells show a suggested start (#309), in the
   // user's own dumbbells when they listed them. It reaches the record only when a set is logged with it.
-  // The suggestion stays on empty cells after a set is logged out of order (#309 review 1); the hint
-  // line, which talks about set 1, only until the first set is logged.
+  // The suggestion stays on empty cells after a set is logged out of order (#309 review 1), and so does
+  // the hint line (#513).
   const neverLogged = firstTimeLoaded(exercise, history, { evenIfLogged: true });
-  const firstTime = firstTimeLoaded(exercise, history);
   const definition = exerciseById(exercise.exerciseId);
   const table = neverLogged && !raising && experience && definition ? suggestedFirstLoad(definition, experience, unit) : 0;
   const ownDumbbells = equipment === 'Dumbbell' ? calibrationLoads : [];
   const suggested = table > 0 ? (ownDumbbells.length > 0 ? nearestLoad(ownDumbbells, table) ?? table : table) : null;
   const prefill = suggested;
   const perSide = mode === 'each' ? ' each' : '';
-  const hint = suggested !== null && firstTime
-    ? `Suggested start ${calibrationInputValue(suggested, unit)} ${unitLabel(unit)}${perSide}. Do 5 easy reps with it, then adjust set 1.`
+  // (#513) One coach line per exercise: it keeps its words once set 1 is logged (the callout under
+  // Log set says how that set went), instead of flipping to the generic "First time" note.
+  const hint = suggested !== null && neverLogged
+    ? `Suggested start ${calibrationInputValue(suggested, unit)} ${unitLabel(unit)}${perSide}. Do 5 easy reps with it, then adjust.`
     : null;
   const coach = raising
     ? `Ready to go heavier. Pick your next ${equipment.toLowerCase()} up from ${calibrationInputValue(floor, unit)} ${weightLabel}, for ${exercise.planned[0]?.reps ?? 0} reps.`
-    : hint ?? (firstTime && mode !== 'none' && family !== 'free'
+    : hint ?? (neverLogged && mode !== 'none' && family !== 'free'
       ? `First time on this one. Pick a weight you could lift for ${exercise.planned[0]?.reps ?? 10} reps with 2–3 to spare.`
       : targetNotes?.[exercise.exerciseId]);
   // (#372) The lifter's own note from the last finished session with one on this exact exercise.
@@ -784,6 +787,8 @@ export default function TrainScreen({
     const row = exercise.performed[setIndex];
     const line = setLine(weightText(row, setIndex), row.reps, mode === 'none', holdUnit);
     const isFocus = setIndex === focused;
+    // (#513) A planned row reads short and muted ("45 × 6"); a logged row keeps its unit and reads strong.
+    const shown = row.done || isFocus ? line : line.replace(` ${unitLabel(unit)} ×`, ' ×');
     const state = row.done ? 'lg-li--done' : isFocus ? 'lg-li--now' : 'lg-li--later';
     // (#380 review 1) The name carries the state the tick or "Now" shows.
     const name = `Set ${setIndex + 1}, ${line}, ${row.done ? 'logged, edit' : isFocus ? 'now' : 'edit'}`;
@@ -792,7 +797,7 @@ export default function TrainScreen({
         aria-label={name} aria-current={isFocus ? 'true' : undefined}
         onClick={() => { setRefusal(null); setFocus(setIndex === activeSet ? null : { key: focusKey, setIndex }); }}>
         <span className="lg-li__n">{letter}{setIndex + 1}</span>
-        <span className="lg-li__v">{line}</span>
+        <span className="lg-li__v">{shown}</span>
         {row.done ? tick(`Set ${setIndex + 1} logged`) : isFocus ? <span className="lg-li__now">Now</span> : <span className="lg-li__ghost" />}
       </button>
     );
@@ -818,13 +823,37 @@ export default function TrainScreen({
       </div>
     );
   };
+  /**
+   * (#513) Logged rows, the set in the card and the next planned set show; later planned sets fold into
+   * one "+N sets" row until tapped. A fold of one set is not worth a row, so it shows. Supersets keep
+   * every round (their rows pair up).
+   */
+  const collapsedRows = () => {
+    const rows = exercise.performed;
+    const open = openRows === focusKey;
+    const planned = rows.map((row, setIndex) => (!row.done && setIndex !== focused ? setIndex : -1)).filter((i) => i >= 0);
+    // A set with a held-back notice (#300) stays out, so its notice is never folded away.
+    const later = planned.filter((setIndex) => setIndex > focused).slice(1)
+      .filter((setIndex) => !(held !== null && held.exerciseIndex === index && held.setIndex === setIndex));
+    const fold = open || later.length < 2 ? [] : later;
+    const shown = rows.map((_, setIndex) => setIndex).filter((setIndex) => !fold.includes(setIndex)).map(setRow);
+    if (!fold.length) return shown;
+    return [...shown, (
+      <button type="button" key={`${focusKey}:more`} className="lg-li lg-li--more" aria-expanded="false"
+        aria-label={`Show ${fold.length} more sets`} onClick={() => setOpenRows(focusKey)}>
+        <span className="lg-li__n" aria-hidden="true" />
+        <span className="lg-li__v">+{fold.length} sets</span>
+        <span className="lg-li__chev" aria-hidden="true"><Icon name="expand_more" size={20} /></span>
+      </button>
+    )];
+  };
   const listRows = partnerEntry && pair
     ? Array.from({ length: Math.max(exercise.performed.length, partnerEntry.performed.length) }, (_, setIndex) => {
       const own = setIndex < exercise.performed.length ? setRow(setIndex) : null;
       const theirs = setIndex < partnerEntry.performed.length ? partnerRow(setIndex) : null;
       return letter === 'A' ? [own, theirs] : [theirs, own];
     }).flat().filter(Boolean)
-    : exercise.performed.map((_, setIndex) => setRow(setIndex));
+    : collapsedRows();
 
   // #300: two ramp sets before the lead's working sets, from the load set 1 shows. Not sets: never
   // logged, counted or stored. A dumbbell ramps on the rack the logger's own picker offers (Travel's
@@ -932,7 +961,7 @@ export default function TrainScreen({
             onContextMenu={(event) => event.preventDefault()}
             onClick={() => { if (holding.current) holding.current = false; else setHowTo(exercise); }}>
             <Demo exerciseId={exercise.exerciseId} name={exercise.name} eager />
-            <span className="lg-thumb__play" aria-hidden="true"><Icon name="play_arrow" size={12} /></span>
+            <span className="lg-thumb__play" aria-hidden="true"><Icon name="play_arrow" size={16} /></span>
           </button>}
           <div className="lg-ex__text">
             <h2 className="aw-exercise__name">
