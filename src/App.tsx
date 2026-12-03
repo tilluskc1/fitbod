@@ -73,6 +73,7 @@ import
   setRemaining,
   undoCarry,
   revertBurst,
+  cancelEdit,
   carryWeight,
   type CarryResult,
   type Followers,
@@ -1649,6 +1650,31 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     { index: setIndex, weight: before.weight, reps: before.reps }, step);
   };
 
+  /**
+   * (S15, #522 review 1) Cancel on the edit card: a plain restore of what the card opened on, never an
+   * edit. No jump check, no carry, no toast; a held Heads-up or an open burst on this exercise ends with it.
+   */
+  const cancelSetEdit = (
+    exerciseIndex: number, setIndex: number, exerciseId: string,
+    from: { weight: number; reps: number }, opened: CarryResult['previous'],
+  ) => {
+    const stamp = stampNow();
+    if (held !== null) {
+      setHeld(null);
+      if (notice?.text === held.text) setNotice(null);
+    }
+    const session = state.current;
+    if (liveCarry !== null && session && liveCarry.sessionId === session.id && liveCarry.exerciseIndex === exerciseIndex) {
+      setCarryUndo(null);
+      if (liveCarry.message !== '' && notice?.text === liveCarry.message) setNotice(null);
+    }
+    act((currentState) =>
+      currentState.current
+        ? { ...currentState, current: cancelEdit(currentState.current, exerciseIndex, exerciseId, setIndex, from, opened, stamp) }
+        : currentState,
+    );
+  };
+
   /** (#327) "Apply to all" on a held jump: it carries as #309 does, with Undo for every set it moved. */
   const applyHeldToAll = () => {
     const h = heldLive ? held : null;
@@ -2302,6 +2328,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         onFinish={requestFinish}
         ask={{ onAsk, voiceBlocked: !voiceAvailable }}
         onUpdateSet={updateSet}
+        onCancelEdit={cancelSetEdit}
         held={heldLive ? { exerciseIndex: held.exerciseIndex, setIndex: held.setIndex, text: held.text, onApply: applyHeldToAll, onDismiss: () => setNotice(null) } : null}
         onLogSet={logOneSet}
         onToggleRestPause={() => {

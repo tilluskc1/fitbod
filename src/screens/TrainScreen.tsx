@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { prTarget } from '../lib/prTarget';
+import { programmedSet, prTarget } from '../lib/prTarget';
 import { useWakeLock } from '../lib/wakeLock';
 import { loadModeOf, NEEDS_LOAD_REASON, needsLoad, repsTarget, setUnit } from '../data/flagship';
 import { exerciseById } from '../data/exercises';
@@ -67,6 +67,9 @@ interface Props {
    */
   ask?: { onAsk: () => void; voiceBlocked: boolean };
   onUpdateSet: (exerciseIndex: number, setIndex: number, patch: Partial<PerformedSet>, how?: SetEdit) => void;
+  /** (S15, #522 review 1) Cancel on the edit card: restore `from` and the sets not yet logged, `opened`, exactly. */
+  onCancelEdit?: (exerciseIndex: number, setIndex: number, exerciseId: string, from: { weight: number; reps: number },
+    opened: { index: number; weight: number; reps: number }[]) => void;
   /**
    * (#327) A weight more than 10% over last time, held on the set typed: its Heads-up shows under that
    * row, next to the field the phone keeps in view, with its one action.
@@ -206,6 +209,7 @@ export default function TrainScreen({
   onFinish,
   ask,
   onUpdateSet,
+  onCancelEdit,
   held = null,
   onLogSet,
   onToggleRestPause,
@@ -332,8 +336,11 @@ export default function TrainScreen({
    * (#380) The set the card shows: a tapped row's set, in memory only. Null is the next set to log. Cleared
    * on a log, and whenever the exercise on screen, its key or the set itself is no longer there.
    */
-  // (S15) `from`: a logged set's values when its row was tapped, so Cancel puts them back.
-  const [focus, setFocus] = useState<{ key: string; setIndex: number; from?: { weight: number; reps: number } } | null>(null);
+  // (S15) `from`: a logged set's values when its row was tapped, and `opened`: the sets not yet logged then,
+  // so Cancel puts all of them back (#522 review 1).
+  const [focus, setFocus] = useState<{
+    key: string; setIndex: number; from?: { weight: number; reps: number }; opened?: { index: number; weight: number; reps: number }[];
+  } | null>(null);
   /** (S15) The set table of this exercise key shows every row (its "+N sets" row was tapped). In memory only. */
   const [openList, setOpenList] = useState<string | null>(null);
   // (#432) An added row's note while it is typed: the stored note is trimmed, the field keeps what was typed.
@@ -690,8 +697,9 @@ export default function TrainScreen({
   // An added library row has no muscle list here: any sore muscle today fails it closed.
   const trimmed = (exercise.originalPlannedSets ?? 0) > segments.reduce((sum, entry) => sum + entry.performed.length, 0);
   const soreHit = sore.length > 0 && (definition ? definition.muscles.some((muscle) => sore.includes(muscle)) : true);
+  // (#522 review 1, Coach rule) The line judges and shows the set as programmed: stepping never moves it.
   const target = set.done ? null : prTarget({
-    set: { weight: set.weight > 0 ? set.weight : shownPrefill ?? 0, reps: set.reps },
+    set: programmedSet(exercise.planned, focused, { weight: set.weight > 0 ? set.weight : shownPrefill ?? 0, reps: set.reps }, shownPrefill),
     sessions: pastSessions,
     earlierToday: loggedToday,
     deload: Boolean(stepDowns[exercise.exerciseId]),
@@ -837,7 +845,8 @@ export default function TrainScreen({
           <button type="button" className="lg-cancel" onPointerDown={(event) => event.preventDefault()}
             onClick={() => {
               setRefusal(null);
-              if (from.weight !== set.weight || from.reps !== set.reps) onUpdateSet(index, focused, { weight: from.weight, reps: from.reps });
+              // (#522 review 1) A plain restore, never an edit: no jump check, no carry, no toast.
+              onCancelEdit?.(index, focused, exercise.exerciseId, from, focusLive && focus.opened ? focus.opened : []);
               setFocus(null);
               focusNext.current = 'log';
             }}>
@@ -957,8 +966,13 @@ export default function TrainScreen({
         onClick={() => {
           setRefusal(null);
           // During rest (shown, or behind a set on the card), the set that is up opens the card too.
+          // (#522 review 1) Tapping the set already open keeps what Cancel puts back.
+          if (focusLive && focus.setIndex === setIndex) return;
           setFocus(setIndex === activeSet && !resting ? null
-            : { key: focusKey, setIndex, from: row.done ? { weight: row.weight, reps: row.reps } : undefined });
+            : { key: focusKey, setIndex, ...(row.done ? {
+              from: { weight: row.weight, reps: row.reps },
+              opened: exercise.performed.flatMap((other, i) => (other.done ? [] : [{ index: i, weight: other.weight, reps: other.reps }])),
+            } : {}) });
         }}>
         <span className="lg-li__n">{letter}{setIndex + 1}</span>
         <span className="lg-li__v">{shown}</span>

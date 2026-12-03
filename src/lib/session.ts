@@ -308,6 +308,30 @@ export function revertBurst(
   return updatePerformedSet(restored, exerciseIndex, setIndex, target, now);
 }
 
+/**
+ * (S15, #522 review 1) Cancel on the edit card: the logged set takes back exactly what it held when the
+ * card opened (weight and reps), and every set not yet logged takes back what it held then, so nothing
+ * the edit carried stays. No jump check, no carry: a plain restore. `opened` lists the sets not yet
+ * logged when the card opened; a set logged since keeps its value.
+ */
+export function cancelEdit(
+  session: WorkoutRecord,
+  exerciseIndex: number,
+  exerciseId: string,
+  setIndex: number,
+  from: Pick<PerformedSet, 'weight' | 'reps'>,
+  opened: CarryResult['previous'],
+  now: string,
+): WorkoutRecord {
+  if (session.exercises[exerciseIndex]?.exerciseId !== exerciseId) return session;
+  const sets = session.exercises[exerciseIndex].performed;
+  const differs = (index: number, value: Pick<PerformedSet, 'weight' | 'reps'>) =>
+    sets[index] !== undefined && (Math.abs(sets[index].weight - value.weight) > 1e-9 || sets[index].reps !== value.reps);
+  let next = undoCarry(session, exerciseIndex, exerciseId, opened.filter((p) => p.index !== setIndex && differs(p.index, p)), now);
+  if (differs(setIndex, from)) next = updatePerformedSet(next, exerciseIndex, setIndex, { weight: from.weight, reps: from.reps }, now);
+  return next;
+}
+
 /** Confirming the first weight applies it to every set of the exercise not yet logged. */
 export function confirmWeight(
   session: WorkoutRecord,

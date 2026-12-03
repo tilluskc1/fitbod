@@ -3,7 +3,10 @@
 // - the ghost line reads Last time and PR; the reserved line under Log is the PR target only when all five
 //   conditions hold (no history, a deload, an earlier set below its matched prior set, a time-budget trim
 //   and a sore muscle each give the plain prescribed line, with no "beat" or "PR" words);
-// - Log sits at the same height in the card with and without the PR target;
+// - Log, the reserved line's height and the set table below sit where they were with and without the PR
+//   target (#522 review 1: two lines reserved), and the line reads the set as programmed: stepping never moves it;
+// - Cancel on a logged set is a plain restore: history 45, logged 50, + 1 rep, Cancel gives back 50 × its reps,
+//   with no Heads-up and no toast (#522 review 1), and re-tapping the open row keeps what Cancel restores;
 // - logging hands the card to rest (no dock): Skip rest names the next set, then rest runs out to "Rest over"
 //   with Start set N; editing a logged set offers "Save set N" and Cancel (which puts it back);
 // - the set table folds to "+N sets" past 4 rows; all logged ends in one "Finish workout".
@@ -113,6 +116,13 @@ const logOffset = (page) => page.evaluate(() => {
   const log = document.querySelector('section.lg-focus button.lg-log');
   return box && log ? Math.round(log.getBoundingClientRect().top - box.getBoundingClientRect().top) : null;
 });
+/** (#522 review 1) The reserved line's height, and the set table's top, both measured from the card's top. */
+const layout = (page) => page.evaluate(() => {
+  const box = document.querySelector('section.lg-focus')?.getBoundingClientRect();
+  const line = document.querySelector('section.lg-focus .lg-target')?.getBoundingClientRect();
+  const table = document.querySelector('section.lg-list')?.getBoundingClientRect();
+  return box && line && table ? `line ${Math.round(line.height)}, table ${Math.round(table.top - box.top)}` : null;
+});
 const exerciseOfCount = async (page) => ((await page.locator('#root').innerText()).match(/Exercise \d+ of \d+/g) ?? []).length;
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 /** (S7, #514) Every visible control in this state is at least 44x44 (the same rule as tap-targets-514). */
@@ -165,6 +175,8 @@ async function runOne(engine, engineName, width, height) {
     check(/^Planned \d+ lb × 6 reps$/.test(plain), `${where}: no history reads "${plain}"`);
     check(!/beat|PR/.test(plain), `${where}: the plain line names a PR`);
     const plainY = await logOffset(page);
+    const plainLayout = await layout(page);
+    check(plainLayout !== null, `${where}: no card, reserved line or set table to measure`);
     // The table: 5 sets fold to the one in play and "+4 sets".
     const more = page.locator('.lg-li--more');
     check(await more.count() === 1 && /^\+4 sets · \d+ × 6 each$/.test(squash(await more.innerText())),
@@ -228,6 +240,8 @@ async function runOne(engine, engineName, width, height) {
     await page.waitForTimeout(100);
     check(await page.locator('.lg-focus input[aria-label="Set 1 reps"]').inputValue() === '7', `${where}: + 1 rep did not move set 1 to 7`);
     await shot(page, '4-editing', where);
+    // Tapping the open row again keeps what Cancel puts back (#522 review 1).
+    await page.getByRole('button', { name: /^Set 1, .*, logged, edit$/ }).click();
     await cancel.click();
     await card(page).waitFor();
     check(await page.getByRole('button', { name: row1Name }).count() === 1, `${where}: Cancel did not put set 1 back (${row1Name})`);
@@ -263,21 +277,24 @@ async function runOne(engine, engineName, width, height) {
     const beat = await targetText(pr);
     check(/^Log \d+ × \d+ to beat your PR by (\d+ lb|\d+ reps?)$/.test(beat), `${where}: beats the PR reads "${beat}"`);
     check(await logOffset(pr) === plainY, `${where}: Log moved with the PR target (${await logOffset(pr)} vs ${plainY})`);
+    check(await layout(pr) === plainLayout, `${where}: the reserved line or the set table moved with the PR target (${await layout(pr)} vs ${plainLayout})`);
     check(await exerciseOfCount(pr) === 1, `${where}: "Exercise X of Y" not once with history`);
     await shot(pr, '2-start-callout', where);
     // Set 1 logged below its matched prior set (45 × 4 against 45 × 6): set 2 gets no target, even raised.
     await pr.getByRole('group', { name: 'Weight steps for set 1' }).getByRole('button', { name: /^− \d+ lb$/ }).click();
+    // The line reads set 1 as programmed: stepping the weight never moves its numbers (Coach rule, #522 review 1).
     const set1 = await targetText(pr);
-    check(/^Planned 45 lb × [1-5] reps?$/.test(set1), `${where}: set 1 is not below 45 × 6 ("${set1}")`);
+    check(set1 === beat, `${where}: stepping set 1 moved the line ("${set1}" vs "${beat}")`);
     await pr.locator(LOG).first().click();
     await pr.locator('.lg-rest[role="timer"]').waitFor();
     check(await pr.locator('.lg-callout').count() === 1, `${where}: no S9 line on the rest panel`);
     await shot(pr, '3-rest', where);
     await pr.locator('button.lg-go').click();
     await card(pr).waitFor();
-    await pr.getByRole('button', { name: /^\+ \d+ lb$/ }).click();
     const below = await targetText(pr);
-    check(/^Planned /.test(below) && !/beat|PR/.test(below), `${where}: after a set below its prior set, set 2 reads "${below}"`);
+    check(/^Planned \d+ lb × \d+ reps?$/.test(below) && !/beat|PR/.test(below), `${where}: after a set below its prior set, set 2 reads "${below}"`);
+    await pr.getByRole('button', { name: /^\+ \d+ lb$/ }).click();
+    check(await targetText(pr) === below, `${where}: stepping set 2 moved the plain line ("${await targetText(pr)}" vs "${below}")`);
     // (The raised load opens the big-jump note in the card, so Log's height is checked on the other cases.)
     await pr.close();
 
@@ -299,8 +316,48 @@ async function runOne(engine, engineName, width, height) {
       const text = await targetText(other);
       check(/^Planned /.test(text) && !/beat|PR/.test(text), `${where}: ${name} reads "${text}"`);
       check(await logOffset(other) === plainY, `${where}: Log moved on ${name}`);
+      check(await layout(other) === plainLayout, `${where}: the reserved line or the set table moved on ${name} (${await layout(other)} vs ${plainLayout})`);
       await other.close();
     }
+
+    // ---------- F. History 45, set 1 logged at 50, + 1 rep, Cancel: a plain restore (#522 review 1) ----------
+    const back = await browser.newPage({ viewport: { width, height } });
+    const backErrors = [];
+    back.on('pageerror', (error) => backErrors.push(String(error)));
+    await back.clock.install({ time: DAY0 });
+    await onboard(back);
+    await seedBench(back);
+    await startWorkout(back);
+    await card(back).waitFor();
+    const weightIn = back.locator('section.lg-focus .lg-field:not(.lg-field--r) input');
+    for (let guard = 0; guard < 10 && Number(await weightIn.inputValue()) < 50; guard += 1) {
+      await back.getByRole('group', { name: 'Weight steps for set 1' }).getByRole('button', { name: /^\+ \d+ lb$/ }).click();
+    }
+    check(await weightIn.inputValue() === '50', `${where} F: set 1 is not at 50 (${await weightIn.inputValue()})`);
+    const reps = await back.locator('.lg-focus input[aria-label="Set 1 reps"]').inputValue();
+    await back.locator(LOG).first().click();
+    await back.locator('.lg-rest[role="timer"]').waitFor();
+    await back.locator('button.lg-go').click();
+    await card(back).waitFor();
+    const set2 = await back.getByRole('button', { name: /^Set 2, .*, now$/ }).getAttribute('aria-label');
+    const logged = `Set 1, 50 lb × ${reps}, logged, edit`;
+    // The Set 1 updated toast from logging is gone before the edit starts.
+    const notices = '.done-toast, .app-alerts .notice-card, .lg-note--held';
+    await back.getByRole('button', { name: logged }).click();
+    await back.getByRole('button', { name: 'Save set 1' }).waitFor();
+    await back.getByRole('button', { name: '+ 1 rep' }).click();
+    await back.waitForTimeout(100);
+    check(await back.locator('.lg-focus input[aria-label="Set 1 reps"]').inputValue() === String(Number(reps) + 1), `${where} F: + 1 rep did not move set 1`);
+    await back.getByRole('button', { name: 'Cancel · back to set 2' }).click();
+    await card(back).waitFor();
+    await back.waitForTimeout(100);
+    check(await back.getByRole('button', { name: logged }).count() === 1, `${where} F: Cancel did not give back "${logged}"`);
+    check(await back.getByRole('button', { name: set2 }).count() === 1, `${where} F: Cancel left set 2 changed (wanted "${set2}")`);
+    const left = squash(await back.locator(notices).allInnerTexts().then((all) => all.join(' | ')));
+    check(left === '', `${where} F: Cancel raised a notice ("${left}")`);
+    check(!/Heads-up|updated/.test(squash(await back.locator('#root').innerText())), `${where} F: Cancel left a Heads-up or an "updated" toast`);
+    check(backErrors.length === 0, `${where} F: page errors (${backErrors.join('; ')})`);
+    await back.close();
     console.log(`${where}: ok ("${plain}" / "${beat}")`);
   } finally {
     await browser.close();

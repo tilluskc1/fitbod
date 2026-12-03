@@ -97,3 +97,19 @@ export function prTarget(input: PrTargetInput): PrTarget {
   }
   return plain;
 }
+
+/**
+ * (S15, #522 review 1, Coach rule) The set the reserved line judges and shows: the set AS PROGRAMMED, never
+ * the card's stepped values. A set added past the plan reads like the last planned set; no planned load
+ * (a first time) takes the suggested start; nothing planned at all falls back to the card's set.
+ */
+export function programmedSet(
+  planned: readonly PerformanceSet[],
+  setIndex: number,
+  card: PerformanceSet,
+  suggested?: number | null,
+): PerformanceSet {
+  const row = planned.length > 0 ? planned[Math.min(setIndex, planned.length - 1)] : undefined;
+  if (!row) return { weight: card.weight, reps: card.reps };
+  return { weight: row.weight > 0 ? row.weight : suggested ?? card.weight, reps: row.reps };
+}

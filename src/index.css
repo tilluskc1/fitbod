@@ -4700,6 +4700,12 @@ button.aw-exercise__name-btn {
   overflow-wrap: anywhere;
 }
 
+/* (#522 review 1) Two lines reserved: the longest beat line wraps at 360, and neither the line nor the
+   set table below may move between plain and beat. */
+.lg-target {
+  min-height: 36px;
+}
+
 .lg-target--beat {
   font-weight: 500;
   color: var(--accent-text);
