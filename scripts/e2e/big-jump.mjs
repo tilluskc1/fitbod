@@ -97,11 +97,18 @@ async function seed(page, today = 60, reps1 = null) {
   await page.waitForSelector('.lg-ex');
 }
 
+/** (#513) Later planned sets fold into "+N sets": open them so every set's row can be read. */
+async function expandRows(page) {
+  const more = page.locator('.lg-list .lg-li--more');
+  if (await more.count()) await more.first().click();
+}
+
 /** The weight each set shows: (#380) its list row's "Set N, 80 kg × 8, edit", which follows every keystroke. */
-const rowWeights = () => [...document.querySelectorAll('.lg-list button.lg-li')]
+const rowWeights = () => [...document.querySelectorAll('.lg-list button.lg-li:not(.lg-li--more)')]
   .map((row) => (row.getAttribute('aria-label').match(/^Set \d+, (.*) × /)?.[1] ?? '').replace(/^—$/, '').replace(/ (lb|kg)$/, ''))
   .join(',');
 async function shown(page) {
+  await expandRows(page);
   return page.evaluate(rowWeights);
 }
 
@@ -126,6 +133,7 @@ async function stored(page) {
 const weightCell = (page, n) => page.getByLabel(new RegExp(`^Set ${n} weight`));
 /** (#380) Put set `n` on the focus card (tap its row) unless it is already there. */
 async function onCard(page, n) {
+  await expandRows(page);
   const label = (await page.locator('section.lg-focus').getAttribute('aria-label')) ?? '';
   if (new RegExp(`(^|, )set ${n} of`, 'i').test(label)) return;
   await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, edit$`) }).click();
@@ -139,8 +147,9 @@ const text = async (locator) => (await locator.count()) ? (await locator.first()
  * Undo reads everything at once instead of one round trip per check (slow CI runners).
  */
 async function snapshot(page) {
+  await expandRows(page);
   return page.evaluate((key) => {
-    const rows = [...document.querySelectorAll('.lg-list button.lg-li')]
+    const rows = [...document.querySelectorAll('.lg-list button.lg-li:not(.lg-li--more)')]
       .map((row) => (row.getAttribute('aria-label').match(/^Set \d+, (.*) × /)?.[1] ?? '').replace(/^—$/, '').replace(/ (lb|kg)$/, ''))
       .join(',');
     const { state } = JSON.parse(localStorage.getItem(key));

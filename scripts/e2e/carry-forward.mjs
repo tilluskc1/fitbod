@@ -62,9 +62,16 @@ async function onboard(page, unit) {
  * (#380) Each working set's values as the lifter reads them: its list row ("Set 2, 135 lb × 8, edit"; "…, now" on the card's set, "…, logged, edit" once logged),
  * which follows the card's inputs keystroke by keystroke, and its "Set N logged" tick.
  */
+/** (#513) Later planned sets fold into "+N sets": open them so every set's row can be read. */
+async function expandRows(page) {
+  const more = page.locator('.lg-list .lg-li--more');
+  if (await more.count()) await more.first().click();
+}
+
 async function rows(page) {
+  await expandRows(page);
   const out = [];
-  for (const row of await page.locator('.lg-list button.lg-li').all()) {
+  for (const row of await page.locator('.lg-list button.lg-li:not(.lg-li--more)').all()) {
     const line = (await row.getAttribute('aria-label')).match(/^Set \d+, (.*) × (\d+)s?, (?:logged, edit|now|edit)$/);
     const weight = line?.[1] === '—' ? '' : (line?.[1] ?? '').replace(/ (lb|kg)$/, '');
     out.push({ weight, reps: line?.[2] ?? '', logged: (await row.locator('[aria-label$=" logged"]').count()) === 1 });
@@ -74,6 +81,7 @@ async function rows(page) {
 
 /** (#380) Put set `n` on the focus card (tap its row) unless it is already there. */
 async function onCard(page, n) {
+  await expandRows(page);
   const label = (await page.locator('section.lg-focus').getAttribute('aria-label')) ?? '';
   if (new RegExp(`(^|, )set ${n} of`, 'i').test(label)) return;
   await page.getByRole('button', { name: new RegExp(`^Set ${n}, .*, edit$`) }).click();
