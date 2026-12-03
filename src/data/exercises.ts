@@ -329,6 +329,10 @@ export const SAME_PRIMARY_GROUPS: string[][] = [
   ['pull-up', 'chin-up'],
 ];
 
+/** (#504, Coach 2026-12-02) Accessory-only moves: never the main lift, never the day's pull volume, never
+ *  offered in place of a main lift, and never enough on their own to keep a day alive. */
+export const ACCESSORY_ONLY: ReadonlySet<string> = new Set(['prone-y-t-w-raise']);
+
 /** Whether two exercises count as the same primary muscle for a swap: exact match, or a listed pair. */
 export function samePrimaryMuscle(a: Exercise, b: Exercise): boolean {
   return a.muscles[0] === b.muscles[0] || SAME_PRIMARY_GROUPS.some((group) => group.includes(a.id) && group.includes(b.id));

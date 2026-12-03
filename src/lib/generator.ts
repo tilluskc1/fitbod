@@ -1,4 +1,4 @@
-import { EQUIPMENT_OPTIONS, EXERCISES, SUPPORT_OPTIONS, areIncompatible, exerciseById } from '../data/exercises.ts';
+import { ACCESSORY_ONLY, EQUIPMENT_OPTIONS, EXERCISES, SUPPORT_OPTIONS, areIncompatible, exerciseById } from '../data/exercises.ts';
 import type {
   Exercise,
   MuscleGroup,
@@ -414,7 +414,9 @@ export function generateWorkout(
   // day's required movement families can be performed, this is infeasible and
   // the caller must not start a workout. A described day (#211) only picks its asked muscles, so it
   // keeps what it found: curls and extensions are an Arms day with Chest skipped (#216).
-  if (requirements.length > 0 && coveredRequirements === 0 && !(day.everyMuscle && picked.length > 0)) {
+  // (#504, Coach 2026-12-02) An accessory-only move (the prone Y-T-W raise) never keeps a day alive on its own.
+  const onlyAccessory = picked.length > 0 && picked.every((exercise) => ACCESSORY_ONLY.has(exercise.id));
+  if (onlyAccessory || (requirements.length > 0 && coveredRequirements === 0 && !(day.everyMuscle && picked.length > 0))) {
     const targetCount = fixed ?? max;
     return {
       exercises: [],

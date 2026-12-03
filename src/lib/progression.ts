@@ -754,8 +754,14 @@ function fmtDate(iso: string): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/** (#504, Coach 2026-12-02) Reps-only moves with no load path: at the top of the range, how to keep it hard. */
+const NO_LOAD_TOP: Readonly<Record<string, string>> = {
+  'door-frame-row': 'Lean back further or slow the lowering to keep progressing.',
+  'prone-y-t-w-raise': 'Hold the range and keep every rep slow.',
+};
+
 /** One line explaining why today's numbers are what they are. Loads read in the display unit; records stay kilograms. */
-export function describePrescription(prescription: Prescription, unit: Unit): string {
+export function describePrescription(prescription: Prescription, unit: Unit, exerciseId?: string): string {
   const { basis, last, range, equipment, weight, available, typed } = prescription;
   const logged = (kg: number) => fmtLoad(kg, equipment, unit, available, typed);
   if (!last) {
@@ -795,7 +801,7 @@ export function describePrescription(prescription: Prescription, unit: Unit): st
         : `${when}: ${logged(workWeight)}, lowest set ${lowestReps} reps. ${logged(weight)} is this rack's heaviest: one more rep.`;
     case 'hold':
       if (equipment === 'Bodyweight') {
-        return `Bodyweight movement at the top of the rep range (${range.max}). Add external load manually to keep progressing.`;
+        return `Bodyweight movement at the top of the rep range (${range.max}). ${(exerciseId && NO_LOAD_TOP[exerciseId]) ?? 'Add external load manually to keep progressing.'}`;
       }
       // With no rack the only ceiling is the app's limit (#109).
       return available.length === 0
