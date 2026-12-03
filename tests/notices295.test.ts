@@ -38,7 +38,9 @@ test('a toast waits for an open sheet to close, never shows behind it (#295)', (
 });
 
 test('Today shows at most one Heads-up card: install, then backup, then the rest (#295, #307)', () => {
-  assert.deepEqual(TODAY_CARD_ORDER, ['install', 'backup', 'message', 'limited', 'fresher']);
+  assert.deepEqual(TODAY_CARD_ORDER, ['reminders', 'install', 'backup', 'message', 'limited', 'fresher']);
+  // (S10, #517) The Allow reminders card first, right after the first finished workout.
+  assert.equal(todayCard({ reminders: true, install: true, backup: true }), 'reminders');
   assert.equal(todayCard({ install: true, backup: true, message: true, limited: true, fresher: true }), 'install');
   assert.equal(todayCard({ install: false, backup: true, limited: true }), 'backup');
   assert.equal(todayCard({ message: true, limited: true, fresher: true }), 'message');
@@ -60,6 +62,10 @@ test('Today shows at most one Heads-up card: install, then backup, then the rest
 const CALL_SITES: Array<[kind: 'done' | 'headsUp' | 'problem', starts: string]> = [
   // #430: a logging tab whose workout another tab saved or closed.
   ['headsUp', 'savedThere'],
+  // S10 #517: reminders turned on, an enable that failed, and the card's Not now.
+  ['done', "'Reminders on.'"],
+  ['headsUp', "'Reminders did not turn on. Try again in Settings.'"],
+  ['done', "'No problem. Turn reminders on in Settings.'"],
   ['problem', "'No movement in this workout can be done with that setup.'"],
   ['done', "'Session skipped. Skips earn no progression.'"],
   // #430: the start-conflict sheet's Save and switch / Save and start.

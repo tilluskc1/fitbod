@@ -49,8 +49,11 @@ export async function pushAvailability(): Promise<PushAvailability> {
   if (typeof window !== 'undefined' && !('PushManager' in window) && 'serviceWorker' in navigator && iosBrowserTab()) return 'needs-install';
   if (!supported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
+  // (#517) Only 'granted' can be on, so skip the subscription lookup otherwise: it runs on every app
+  // open now, and Playwright's WebKit under a fixed clock never settles getSubscription.
+  if (Notification.permission !== 'granted') return 'off';
   const subscription = await currentSubscription().catch(() => null);
-  return subscription && Notification.permission === 'granted' ? 'on' : 'off';
+  return subscription ? 'on' : 'off';
 }
 
 async function save(subscription: PushSubscription, settings: PushSettings): Promise<boolean> {
