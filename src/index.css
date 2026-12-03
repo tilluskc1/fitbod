@@ -5722,6 +5722,13 @@ button.aw-exercise__name-btn {
   z-index: 1;
 }
 
+/* (#514 follow-up) On Today the goal line sits 2px under the name, so the 44px box grows upward into the
+   greeting's spare line space instead: it ends where the goal line starts and the goal keeps its own taps. */
+.today__name .today__name-btn {
+  padding-block: 8px 2px;
+  margin-block: -8px -2px;
+}
+
 .today__name-btn:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
