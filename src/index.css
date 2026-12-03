@@ -4628,6 +4628,18 @@ button.aw-exercise__name-btn {
   color: var(--on-surface-variant);
 }
 
+/* (S9) The logged-set comparison under Log: muted, tabular, one line; a new best reads in ink. */
+.lg-focus .lg-callout {
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.lg-focus .lg-callout--best {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
 .lg-list {
   display: flex;
   flex-direction: column;
