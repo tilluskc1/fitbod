@@ -4,7 +4,7 @@
  * day, at their hour; the rules live in ../_lib/reminders.ts. Gone subscriptions (404/410) are deleted.
  */
 import { timingSafeEqual } from 'node:crypto';
-import webPush from 'web-push';
+import { sendNotification } from 'web-push';
 import { dueReminder } from '../_lib/reminders.js';
 import { json } from '../_lib/http.js';
 import { deleteSubscriptionById, listSubscriptions, markSent } from '../_lib/store.js';
@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
     await Promise.all(
       due.slice(i, i + BATCH).map(async ({ sub, date, reminder }) => {
         try {
-          await webPush.sendNotification(
+          await sendNotification(
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
             JSON.stringify(reminder),
             { vapidDetails, TTL: TTL_SECONDS, urgency: 'normal', topic: reminder.kind, timeout: 8000 },

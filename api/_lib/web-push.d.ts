@@ -6,6 +6,4 @@ declare module 'web-push' {
     statusCode: number;
   }
   export function sendNotification(subscription: Subscription, payload?: string, options?: Options): Promise<{ statusCode: number }>;
-  const webPush: { sendNotification: typeof sendNotification; WebPushError: typeof WebPushError };
-  export default webPush;
 }
