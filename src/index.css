@@ -6367,3 +6367,18 @@ button.aw-exercise__name-btn {
 .body-add{margin-top:12px}
 .body-pg{margin-bottom:12px}
 .body-pg--empty{margin-top:12px}
+
+/* ---------- (#513) Logger polish within tokens ---------- */
+/* Rows: 52 px, logged rows strong, planned rows muted and short, a 44 px check. */
+.lg-li { min-height: 52px; grid-template-columns: 36px minmax(0, 1fr) 48px; }
+.lg-li--done .lg-li__v { font-weight: 600; }
+.lg-li--later .lg-li__v { color: var(--outline); }
+.lg-li__ghost, .lg-tick-mark { width: 32px; height: 32px; }
+.lg-li--more { color: var(--on-surface-variant); font-size: 14px; font-weight: 600; }
+.lg-li__chev { justify-self: center; display: grid; place-items: center; width: 32px; height: 32px; }
+/* −5 at the bar minimum: visibly off (dashed outline), not missing. The "bar" under the value says why. */
+.lg-step:disabled { border: 1.5px dashed var(--outline); color: var(--outline); background: transparent; opacity: 1; }
+/* Finish: a 44 px pill, not header text. */
+.flow-header .finish-btn { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--surface-container-highest); }
+/* How-to glyph on the thumbnail: readable on any photo. */
+.lg-thumb__play { width: 24px; height: 24px; right: 4px; bottom: 4px; background: rgba(0, 0, 0, 0.6); color: #fff; }

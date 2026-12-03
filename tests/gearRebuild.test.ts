@@ -247,7 +247,9 @@ test('#188: a load under the lightest travel dumbbell keeps the exercise and ask
     // #309: the travel rack is no longer offered as pills; the pick is typed in the (empty) set cells.
     // (#380) Set 1's card input is empty, and the other sets' rows show no load.
     assert.match(html, /aria-label="Set 1 weight, kilograms"[^>]*value=""/);
-    for (const n of [2, 3]) assert.equal(shownValue(html, `Set ${n} weight, kilograms`), '', `set ${n} has no load`);
+    // (#513) Later planned sets past the next one fold into "+N sets"; the next one shows no load.
+    assert.equal(shownValue(html, 'Set 2 weight, kilograms'), '', 'set 2 has no load');
+    assert.match(html, /aria-label="Show \d+ more sets"/);
     assert.doesNotMatch(html, /<button(?![^>]*lg-wcheck)[^>]*aria-pressed|Your dumbbells/);
   } finally {
     await server.close();

@@ -89,7 +89,7 @@ test('a first load is prefilled from the profile in every pending set, says why,
   assert.match(html, /aria-label="Log set 1">/, 'set 1 logs in one tap');
   assert.doesNotMatch(html, /aria-label="Log set 1"[^>]*disabled/);
   for (const n of [2, 3]) assert.match(rowLine(html, n) ?? '', /^6 kg × /, `set ${n}'s row reads the suggestion`);
-  assert.match(plain(html), /Suggested start 6 kg each\. Do 5 easy reps with it, then adjust set 1\./);
+  assert.match(plain(html), /Suggested start 6 kg each\. Do 5 easy reps with it, then adjust\./);
   // #309: the "Suggested: …" note, Confirm and Skip are gone; the hint and the prefilled cells replace them.
   assert.doesNotMatch(html, />Confirm<|>Skip<|Suggested: |Enter dumbbell load/);
 });

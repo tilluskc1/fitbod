@@ -132,7 +132,7 @@ try {
     // (#380) The only inputs are the focus card's: the set to log's weight and reps.
     const outside = await page.locator('.lg-body input:not(.lg-focus input)').count();
     check(outside === 0, `${where}: ${outside} input(s) outside the focus card`);
-    const hint = (await page.locator('.lg-coach').innerText()).match(/^Suggested start (\d+(?:\.\d+)?) lb\. Do 5 easy reps with it, then adjust set 1\.$/);
+    const hint = (await page.locator('.lg-coach').innerText()).match(/^Suggested start (\d+(?:\.\d+)?) lb\. Do 5 easy reps with it, then adjust\.$/);
     check(Boolean(hint), `${where}: hint line names the suggested start (${await page.locator('.lg-coach').innerText()})`);
     let r = await rows(page);
     check(hint && r[0].weight === hint[1], `${where}: set 1 shows the suggested ${hint?.[1]} (${r[0].weight})`);
