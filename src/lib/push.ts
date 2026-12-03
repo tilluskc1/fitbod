@@ -49,8 +49,11 @@ export async function pushAvailability(): Promise<PushAvailability> {
   if (typeof window !== 'undefined' && !('PushManager' in window) && 'serviceWorker' in navigator && iosBrowserTab()) return 'needs-install';
   if (!supported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
+  // (#517) Only 'granted' can be on, so skip the subscription lookup otherwise: it runs on every app
+  // open now, and Playwright's WebKit under a fixed clock never settles getSubscription.
+  if (Notification.permission !== 'granted') return 'off';
   const subscription = await currentSubscription().catch(() => null);
-  return subscription && Notification.permission === 'granted' ? 'on' : 'off';
+  return subscription ? 'on' : 'off';
 }
 
 async function save(subscription: PushSubscription, settings: PushSettings): Promise<boolean> {
@@ -68,11 +71,16 @@ async function save(subscription: PushSubscription, settings: PushSettings): Pro
 }
 
 /** Call from a tap: iOS refuses the permission prompt otherwise. */
-export async function enablePush(settings: PushSettings): Promise<'on' | 'denied' | 'unsupported' | 'error'> {
+/**
+ * 'dismissed': the prompt closed without an answer (permission still 'default'); the browser may ask
+ * again, so it is not a refusal. Only 'denied' is permanent.
+ */
+export async function enablePush(settings: PushSettings): Promise<'on' | 'denied' | 'dismissed' | 'unsupported' | 'error'> {
   if (!supported()) return 'unsupported';
   try {
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') return 'denied';
+    if (permission === 'denied') return 'denied';
+    if (permission !== 'granted') return 'dismissed';
     // `ready` never settles without a registered worker (dev builds), so bound the wait; on a fresh
     // install the worker may still be activating, which `ready` does wait for.
     const registration = await Promise.race([

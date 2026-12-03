@@ -6086,6 +6086,223 @@ button.aw-exercise__name-btn {
 
 @media (max-width:399px){.rrow__sets{display:none}.rrow__go{padding:0 8px}}
 
+/* ---------- (S10, #517) Allow reminders card on Today, and Settings › Reminders ---------- */
+.reminders-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.reminders-card__head h3 {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.reminders-well {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-container-high);
+  color: var(--on-surface-muted);
+}
+
+.reminders-well--small {
+  width: 30px;
+  height: 30px;
+}
+
+.reminders-ban {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 6px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--surface-container-high);
+}
+
+.reminders-ban__ico {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--btn);
+  color: var(--on-btn);
+}
+
+.reminders-ban b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.reminders-ban small {
+  display: block;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.reminders-list {
+  margin: 10px 0 4px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.reminders-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.reminders-list li > span:last-child {
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.reminders-card__go {
+  margin-top: 10px;
+}
+
+.reminders-card__later {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.reminders-link {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--on-surface-muted);
+}
+
+.reminders-card__fine {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.reminders-card__lead {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--on-surface-muted);
+}
+
+.reminders-steps {
+  counter-reset: reminder-step;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reminders-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.reminders-steps li::before {
+  counter-increment: reminder-step;
+  content: counter(reminder-step);
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.reminders-steps__glyph {
+  display: inline-flex;
+  vertical-align: -4px;
+}
+
+.reminders-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.35;
+  background: var(--amber-fill);
+  color: var(--amber);
+}
+
+.reminders-note .ms {
+  margin-top: 1px;
+}
+
+.reminders-note--plain {
+  background: var(--surface-container-high);
+  color: var(--on-surface-muted);
+}
+
+.reminders-rows__l {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reminders-rows__l small {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--on-surface-variant);
+}
+
+.reminders-rows .unit-toggle {
+  flex: none;
+}
+
+.reminders-rows.is-off {
+  opacity: 0.55;
+}
+
+.reminders-rows.is-off button,
+.reminders-rows.is-off select {
+  cursor: default;
+}
+
+/* Blocked: "Off" sits in a neutral fill; lime is for a live choice only. */
+.reminders-rows .unit-toggle button.on.is-neutral {
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+}
+
+.glass-scope .reminders-rows.is-off .select {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
 /* (#520, S13) Body weight and measurements: Today's Weekly check-in, the entry sheet and Progress's trend. */
 .body-ci__copy{margin:10px 0 14px;font-size:15px;line-height:1.4;color:var(--on-surface-muted)}
 .body-ci__skip{display:flex;justify-content:center;margin-top:8px}

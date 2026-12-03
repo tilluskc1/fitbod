@@ -114,6 +114,8 @@ interface Props {
   onInstall?: () => void;
   /** (#307) ×: hide the note for 7 days; after two it lives only in Settings. */
   onDismissInstall?: () => void;
+  /** (S10, #517) The Allow reminders card, when the ask policy says ask; shown in Today's one card slot. */
+  reminders?: ReactNode;
   /** (#295) A passing Heads-up message raised by App, shown in Today's one card slot. */
   message?: string | null;
   onDismissMessage?: () => void;
@@ -253,6 +255,7 @@ export default function TodayScreen({
   install = false,
   onInstall,
   onDismissInstall,
+  reminders,
   message = null,
   onDismissMessage,
   fresher,
@@ -320,6 +323,7 @@ export default function TodayScreen({
 
   // (#295) At most one Heads-up card, never mid-session: install, then backup, then the rest.
   const card = todayCard({
+    reminders: Boolean(reminders && !workoutOpen),
     install: Boolean(install && onInstall && onDismissInstall && !workoutOpen),
     backup: Boolean(backup && onBackup && !workoutOpen),
     message: Boolean(message),
@@ -436,6 +440,7 @@ export default function TodayScreen({
         {composer}
         {/* (#225) Not mid-session: a backup taken now would miss the open session. */}
         {/* (#295) One Heads-up card at a time on Today: install, then backup, then the rest. */}
+        {card === 'reminders' && reminders}
         {card === 'install' && onInstall && (
           <NoticeCard
             kind="headsUp"

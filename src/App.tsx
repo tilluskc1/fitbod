@@ -173,6 +173,11 @@ import
 import ExercisesScreen from './screens/ExercisesScreen';
 import SplitScreen from './screens/SplitScreen';
 import { currentWeekPlan } from './lib/weekRotation';
+import { disablePush, enablePush, pushAvailability, syncPushPlan, type PushAvailability } from './lib/push';
+import { DEFAULT_HOUR, blockedNote, hourLabel, normalizeAskState, readAskState, recordDenied, recordNotNow, shouldAsk, writeAskState, type PushAskState } from './lib/pushAsk';
+import { plannedWeekdayNames, reminderExample, reminderPlan } from './lib/reminderPlan';
+import RemindersCard from './components/RemindersCard';
+import RemindersSettings from './components/RemindersSettings';
 import { isLibraryId, libraryExerciseById, loadLibraryIndex, prefetchLibraryAtIdle } from './data/library';
 import { addLibraryExercise } from './lib/addFromLibrary';
 import AddExerciseSheet from './components/AddExerciseSheet';
@@ -635,6 +640,99 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
    * lesson 33). The split screen is the only place that writes `state.weekPlan`.
    */
   const weekPlan = useMemo(() => currentWeekPlan(state.weekPlan, state.history, today), [state.weekPlan, state.history, today]);
+
+  /**
+   * (S10, #517) Push reminders. `pushState` is what this browser can do now (null until read, after the
+   * first render: browser APIs never run at render, lesson 45). The ask record and the reminder hour and
+   * nudge choices live in one small device-local key (lib/pushAsk).
+   */
+  const [pushState, setPushState] = useState<PushAvailability | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [askState, setAskState] = useState<PushAskState>(() => readAskState());
+  // Every change is stored from here, so updates can be functional (a prompt's late answer must not
+  // undo an hour or nudge picked while it was open).
+  // Only a real change is written: Start over erases every app key and remounts, and an untouched
+  // record must not come back (name-start-over e2e).
+  const askStored = useRef(JSON.stringify(askState));
+  useEffect(() => {
+    const json = JSON.stringify(askState);
+    if (json === askStored.current) return;
+    askStored.current = json;
+    writeAskState(askState);
+  }, [askState]);
+  const completedWorkouts = backupCount(state.history);
+  // (review) A future ask date or a baseline above the history (Start over, restore) is fixed against
+  // today, so the snooze can run out. Same object when sound, so this settles in one pass.
+  const soundAsk = normalizeAskState(askState, today, completedWorkouts);
+  if (soundAsk !== askState) setAskState(soundAsk);
+  useEffect(() => {
+    let live = true;
+    const read = () => void pushAvailability().then((value) => live && setPushState(value), () => live && setPushState('unsupported'));
+    read();
+    // Back from the phone's Settings (a block lifted, or set): read it again.
+    const onVisible = () => document.visibilityState === 'visible' && read();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+  const todayKey = dayKey(today);
+  const reminderMinutes = profile?.sessionMinutes ?? 35;
+  const reminderDays = profile?.daysPerWeek ?? 3;
+  const pushHour = askState.hour ?? DEFAULT_HOUR;
+  // Keyed by the day, not `now`: mid-session `now` ticks every second, and the plan only changes daily.
+  // Names come from the slot Today's header shows (`slotAt`), so the plan follows the cursor too.
+  const pushPlan = useMemo(() => {
+    const noon = new Date(`${todayKey}T12:00:00`);
+    const source = { plan: state.plan, planRevision: state.planRevision, programCursor: state.programCursor, history: state.history, weekPlan: state.weekPlan };
+    return reminderPlan({ state: source, now: noon, minutes: reminderMinutes, daysPerWeek: reminderDays, nudge: askState.nudge !== false });
+  }, [state.plan, state.planRevision, state.programCursor, state.weekPlan, state.history, todayKey, reminderMinutes, reminderDays, askState.nudge]);
+  const pushPlanKey = JSON.stringify(pushPlan);
+  // On app open (once reminders read as on), when the plan changes and when a workout finishes.
+  useEffect(() => {
+    if (pushState !== 'on') return;
+    void syncPushPlan({ plan: JSON.parse(pushPlanKey), ...(askState.hour === undefined ? {} : { hour: askState.hour }) });
+  }, [pushState, pushPlanKey, askState.hour]);
+  const pushSettings = () => ({ plan: pushPlan, ...(askState.hour === undefined ? {} : { hour: askState.hour }) });
+  /** Straight from the tap: iOS shows the permission prompt only for a user gesture. */
+  const turnOnReminders = (from: 'card' | 'settings') => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    const asking = enablePush(pushSettings());
+    void asking.then(async (result) => {
+      setPushBusy(false);
+      if (result === 'on') {
+        setPushState('on');
+        setNotice(done('Reminders on.'));
+        return;
+      }
+      if (result === 'denied') setAskState((prev) => recordDenied(prev));
+      // A prompt closed without an answer is a Not now from the card (one ask, snoozed), never a refusal.
+      else if (result === 'dismissed') {
+        if (from === 'card') setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
+      } else if (result === 'error') {
+        if (from === 'card') setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
+        setNotice(headsUp('Reminders did not turn on. Try again in Settings.'));
+      }
+      setPushState(await pushAvailability().catch(() => 'unsupported' as const));
+    });
+  };
+  const turnOffReminders = () => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    void disablePush().then(async () => {
+      setPushBusy(false);
+      setPushState(await pushAvailability().catch(() => 'unsupported' as const));
+    });
+  };
+  const notNowReminders = (toast: boolean) => {
+    setAskState((prev) => recordNotNow(prev, new Date(), completedWorkouts));
+    if (toast) setNotice(done('No problem. Turn reminders on in Settings.'));
+  };
+  const askReminders = shouldAsk({ availability: pushState, completedWorkouts, state: soundAsk, now: today });
+  // Nudge off drops only past days, so the example (today on) reads the same plan.
+  const reminderCardExample = reminderExample(pushPlan, todayKey);
 
   /** Today's constraints, a described day's focus and skip included (#193); see `todayConstraints`. */
   const constraints: Constraints = useMemo(() => todayConstraints(profile, override), [override, profile]);
@@ -2316,6 +2414,17 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             }
             onInstall={() => setSheet({ kind: 'install', from: 'today' })}
             onDismissInstall={dismissInstall}
+            reminders={askReminders ? (
+              <RemindersCard
+                example={reminderCardExample ?? `Training today · ${reminderMinutes} min`}
+                time={hourLabel(pushHour)}
+                needsInstall={pushState === 'needs-install'}
+                busy={pushBusy}
+                onTurnOn={() => turnOnReminders('card')}
+                onNotNow={() => notNowReminders(true)}
+                onGotIt={() => notNowReminders(false)}
+              />
+            ) : undefined}
             message={notice?.kind === 'headsUp' ? notice.text : null}
             onDismissMessage={() => setNotice(null)}
             fresher={fresher}
@@ -2555,6 +2664,20 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           onFeedback={() => openFeedback('settings')}
           onClose={closeSheet}
           storageNote={storageNote}
+          reminders={
+            <RemindersSettings
+              availability={pushState}
+              hour={pushHour}
+              nudge={askState.nudge !== false}
+              weekdays={plannedWeekdayNames(weekPlan, reminderDays)}
+              blocked={typeof navigator === 'undefined' ? blockedNote({ userAgent: '', touchPoints: 0 }) : blockedNote({ userAgent: navigator.userAgent, touchPoints: navigator.maxTouchPoints ?? 0 })}
+              busy={pushBusy}
+              onTurnOn={() => turnOnReminders('settings')}
+              onTurnOff={turnOffReminders}
+              onHour={(hour) => setAskState((prev) => ({ ...prev, hour }))}
+              onNudge={(nudge) => setAskState((prev) => ({ ...prev, nudge }))}
+            />
+          }
         />
       )}
 

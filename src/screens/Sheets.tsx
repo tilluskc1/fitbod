@@ -1177,6 +1177,8 @@ interface SettingsProps {
   onFeedback?: () => void;
   onClose: () => void;
   storageNote: string;
+  /** (S10, #517) The Reminders group, after Training; App owns its state. */
+  reminders?: ReactNode;
 }
 
 export function SettingsSheet({
@@ -1190,6 +1192,7 @@ export function SettingsSheet({
   onFeedback,
   onClose,
   storageNote,
+  reminders,
 }: SettingsProps) {
   // How to keep the app on this phone; nothing once installed or on desktop (#214, #307).
   const install = useMemo(() => (typeof window === 'undefined' ? null : installGuide(currentDevice())), []);
@@ -1407,6 +1410,8 @@ export function SettingsSheet({
             </div>
           </div>
         </section>
+
+        {reminders}
 
         <section className="settings-group" aria-labelledby="settings-equipment">
           <h3 className="settings-group__title" id="settings-equipment">

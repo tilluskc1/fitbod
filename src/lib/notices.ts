@@ -52,8 +52,10 @@ export const dropSaveClaim = (notice: Notice | null): Notice | null => (claimsSa
  * (#295, #307) Today's Heads-up cards, in priority order. Product default (owner can override):
  * at most one shows at a time; the install note first, then the backup note, then the rest
  * (a passing Heads-up message, the Limited day, the fresher-day offer).
+ * (S10, #517) The Allow reminders card goes before them all: it asks right after the first finished
+ * workout, is answered in one tap, and the note it displaces shows again on the next visit to Today.
  */
-export const TODAY_CARD_ORDER = ['install', 'backup', 'message', 'limited', 'fresher'] as const;
+export const TODAY_CARD_ORDER = ['reminders', 'install', 'backup', 'message', 'limited', 'fresher'] as const;
 export type TodayCard = (typeof TODAY_CARD_ORDER)[number];
 
 export function todayCard(present: Partial<Record<TodayCard, boolean>>): TodayCard | null {
