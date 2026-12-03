@@ -14,7 +14,7 @@ import { doneSets } from './progressTotals.ts';
  * weekly review (S12) both read it. Nothing here is stored; every figure is derived from history.
  */
 
-const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WEEKDAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WEEKDAY_LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 /** How many past weeks the Recent weeks strip shows next to "Now". */
@@ -42,13 +42,15 @@ export function weekKeyOf(date: Date): string {
   return dayKey(mondayOf(date));
 }
 
-/** A `YYYY-MM-DD` key as a local-midnight date. */
-function fromKey(key: string): Date {
-  const [year, month, day] = key.split('-').map(Number);
-  return new Date(year, (month ?? 1) - 1, day ?? 1);
+/** A `YYYY-MM-DD` key as a local-midnight date, or null when it does not parse. */
+function fromKey(key: string): Date | null {
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(key.trim());
+  if (!match) return null;
+  const at = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(at.getTime()) ? null : at;
 }
 
-function addDays(date: Date, days: number): Date {
+export function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
@@ -83,7 +85,12 @@ export interface WeekSummary {
 
 /** One week's numbers (Monday to Sunday, local): the single source for S11's card and S12's review. */
 export function weekSummary(history: WorkoutRecord[], weekStartMonday: string | Date): WeekSummary {
-  const monday = typeof weekStartMonday === 'string' ? fromKey(weekStartMonday) : mondayOf(weekStartMonday);
+  // Any day of the week (a key or a date) names that week's Monday; a key that does not parse is an empty week.
+  const day = typeof weekStartMonday === 'string' ? fromKey(weekStartMonday) : weekStartMonday;
+  if (!day || Number.isNaN(day.getTime())) {
+    return { weekStart: String(weekStartMonday), daysTrained: 0, sessions: 0, sets: 0, trainedDates: [] };
+  }
+  const monday = mondayOf(day);
   const weekStart = dayKey(monday);
   const start = monday.getTime();
   const end = addDays(monday, 7).getTime();
@@ -143,6 +150,24 @@ export interface Streak {
 }
 
 /**
+ * The Monday of the week holding the first counted session, or null. A record dated after the week of
+ * `now` says nothing yet and is ignored.
+ */
+export function firstTrainedMonday(history: WorkoutRecord[], now: Date): Date | null {
+  const thisMonday = mondayOf(now);
+  let first: Date | null = null;
+  for (const workout of history) {
+    if (!countedSession(workout)) continue;
+    const at = localDate(workout.date);
+    if (!at) continue;
+    const monday = mondayOf(at);
+    if (monday.getTime() > thisMonday.getTime()) continue;
+    if (!first || monday.getTime() < first.getTime()) first = monday;
+  }
+  return first;
+}
+
+/**
  * The streak as of `now`. Weeks before the week of the first counted session do not count and are
  * never "missed". An unfinished current week never breaks the run; it adds one once it is kept.
  */
@@ -150,24 +175,12 @@ export function weeklyStreak(history: WorkoutRecord[], now: Date, daysPerWeek: n
   const threshold = keepThreshold(daysPerWeek);
   const thisMonday = mondayOf(now);
   const thisKey = dayKey(thisMonday);
-  const daysByWeek = new Map<string, Set<string>>();
-  let first: Date | null = null;
-  for (const workout of history) {
-    if (!countedSession(workout)) continue;
-    const at = localDate(workout.date);
-    if (!at) continue;
-    const monday = mondayOf(at);
-    if (monday.getTime() > thisMonday.getTime()) continue; // a future-dated record says nothing yet
-    const key = dayKey(monday);
-    const days = daysByWeek.get(key) ?? new Set<string>();
-    days.add(dayKey(at));
-    daysByWeek.set(key, days);
-    if (!first || monday.getTime() < first.getTime()) first = monday;
-  }
+  // Every per-week figure below is `weekSummary`'s, the one calculation.
+  const first = firstTrainedMonday(history, now);
   const thisWeek = weekSummary(history, thisKey);
   const thisWeekKept = thisWeek.daysTrained >= threshold;
   const firstWeek = !first || first.getTime() >= thisMonday.getTime();
-  const keptAt = (monday: Date) => (daysByWeek.get(dayKey(monday))?.size ?? 0) >= threshold;
+  const keptAt = (monday: Date) => weekSummary(history, monday).daysTrained >= threshold;
 
   // Past weeks, oldest first, from the first trained week to last week.
   const past: StreakWeek[] = [];
