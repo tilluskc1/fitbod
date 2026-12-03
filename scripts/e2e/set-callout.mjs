@@ -117,7 +117,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       const callout = page.locator('.lg-callout');
       await callout.waitFor({ timeout: 300 }).catch(() => {});
       const text = (await callout.count()) ? (await callout.innerText()).trim() : '';
-      check(/^New best on |· last (Mon|Tue|Wed|Thu|Fri|Sat|Sun|time) |· same as last /.test(text), `${where}: callout after set 1 (${text})`);
+      check(/^New best · |· last (Mon|Tue|Wed|Thu|Fri|Sat|Sun|time) |· same as last /.test(text), `${where}: callout after set 1 (${text})`);
       check(await callout.getAttribute('role') === 'status', `${where}: callout is a status line`);
       const box = await callout.boundingBox();
       check(box !== null && box.x >= 0 && box.x + box.width <= width, `${where}: callout inside the screen`);
@@ -135,7 +135,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await page.locator('.lg-focus input.lg-cell').nth(1).click();
       await page.getByRole('button', { name: 'Log set 3' }).first().click();
       const best = (await callout.innerText()).trim();
-      check(/^New best on .+ · 300 × \d+$/.test(best), `${where}: heavier set reads as a new best (${best})`);
+      check(/^New best · 300 × \d+$/.test(best), `${where}: heavier set reads as a new best (${best})`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/s9-best-${engineName}-${width}x${height}.png` });
       check(errors.length === 0, `${where}: no page errors (${errors.join('; ')})`);
       console.log(`${where}: "${text}" / "${delta}" / "${best}"`);

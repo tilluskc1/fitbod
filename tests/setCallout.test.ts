@@ -29,7 +29,8 @@ test('heavier than last time: load delta in the lifter unit', () => {
 
 test('new best beats every earlier session', () => {
   const out = setCallout(input({ set: { weight: 22.68, reps: 6 } }));
-  assert.deepEqual(out, { kind: 'best', text: 'New best on Bench Press · 50 × 6' });
+  assert.deepEqual(out, { kind: 'best', text: 'New best · 50 × 6' });
+  assert.equal(setCallout(input({ prefix: true, set: { weight: 22.68, reps: 6 } }))?.text, 'New best on Bench Press · 50 × 6');
 });
 
 test('matching a best set earlier today is not another new best', () => {
@@ -43,7 +44,7 @@ test('same load, more reps', () => {
 });
 
 test('same as last time', () => {
-  assert.deepEqual(setCallout(input({ set: { weight: 18.14, reps: 6 } })), { kind: 'same', text: '40 × 6 · same as last Sat, good' });
+  assert.deepEqual(setCallout(input({ set: { weight: 18.14, reps: 6 } })), { kind: 'same', text: '40 × 6 · same as last Sat' });
 });
 
 test('below: lighter, or the same load for fewer reps, with no minus', () => {
@@ -101,6 +102,6 @@ test('a heavier set earlier today blocks a new best', () => {
 });
 
 test('prefix on same and below lines', () => {
-  assert.equal(setCallout(input({ prefix: true, set: { weight: 18.14, reps: 6 } }))?.text, 'Bench Press · 40 × 6 · same as last Sat, good');
+  assert.equal(setCallout(input({ prefix: true, set: { weight: 18.14, reps: 6 } }))?.text, 'Bench Press · 40 × 6 · same as last Sat');
   assert.equal(setCallout(input({ prefix: true, set: { weight: 15.88, reps: 6 } }))?.text, 'Bench Press · 35 × 6 · last Sat 40 × 6');
 });

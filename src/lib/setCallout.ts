@@ -2,7 +2,7 @@ import { bestCompletedSet } from './plan.ts';
 import type { ExercisePerformance, PerformanceSet } from './progression.ts';
 
 /**
- * (S9) The one line under Log that answers "how does this set compare?". Wording signed off by Coach.
+ * (S9) The one line under Log that answers "how does this set compare?". Wording signed off by Coach (2026-12-02): facts only, no praise or judgement.
  * The set is compared with the same logged set number from the last completed session of this exercise
  * on the same setup (that session's last set when it logged fewer). A new best beats every earlier
  * completed session and every earlier set today: heavier, or the same load for more reps. No line on
@@ -72,7 +72,7 @@ export function setCallout(input: CalloutInput): SetCallout | null {
   );
   if (before && (now.weight > before.weight + SAME
     || (Math.abs(now.weight - before.weight) < SAME && now.reps > before.reps))) {
-    return { kind: 'best', text: `New best on ${input.name} · ${what(set)}` };
+    return { kind: 'best', text: `${input.prefix ? `New best on ${input.name}` : 'New best'} · ${what(set)}` };
   }
 
   const then = last.done[Math.min(input.ordinal, last.done.length - 1)];
@@ -80,7 +80,7 @@ export function setCallout(input: CalloutInput): SetCallout | null {
   const ago = when(last.date, input.now);
   const sameLoad = Math.abs(now.weight - thenWeight) < SAME;
   if (sameLoad && set.reps === then.reps) {
-    return { kind: 'same', text: `${lead}${what(set)} · same as ${ago}, good` };
+    return { kind: 'same', text: `${lead}${what(set)} · same as ${ago}` };
   }
   const was = `${ago} ${what(then)}`;
   if (now.weight > thenWeight + SAME) {
