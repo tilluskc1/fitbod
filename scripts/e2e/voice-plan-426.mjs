@@ -296,7 +296,12 @@ async function slowStart(browser, where) {
   await page.waitForTimeout(3000);
   check(await page.locator('text=Listening…').isVisible(), `${where}: sheet stopped while the mic was still starting`);
   await page.evaluate(() => window.__voiceStart());
-  check(await page.getByText('Say how long, what’s sore, and what to train.').isVisible(), `${where}: no listening prompt after onstart`);
+  // `onstart` lands outside a React event, so the re-render is scheduled, not synchronous: an
+  // instant isVisible() raced it and failed ~1 in 20 WebKit runs under CI load. Wait for the render
+  // (well inside the 8 s pre-speech window this test then checks) instead of sampling once.
+  const heardStart = await page.getByText('Say how long, what’s sore, and what to train.')
+    .waitFor({ timeout: 2000 }).then(() => true, () => false);
+  check(heardStart, `${where}: no listening prompt after onstart`);
   await page.waitForTimeout(4000);
   check(!(await page.getByText("Didn't catch that").isVisible().catch(() => false)), `${where}: "Didn't catch that" before the lifter spoke`);
   await page.evaluate(() => window.__voiceSay('thirty minutes, upper body'));
