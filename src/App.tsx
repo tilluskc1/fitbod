@@ -643,7 +643,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   const [askState, setAskState] = useState<PushAskState>(() => readAskState());
   // Every change is stored from here, so updates can be functional (a prompt's late answer must not
   // undo an hour or nudge picked while it was open).
-  useEffect(() => writeAskState(askState), [askState]);
+  // Only a real change is written: Start over erases every app key and remounts, and an untouched
+  // record must not come back (name-start-over e2e).
+  const askStored = useRef(JSON.stringify(askState));
+  useEffect(() => {
+    const json = JSON.stringify(askState);
+    if (json === askStored.current) return;
+    askStored.current = json;
+    writeAskState(askState);
+  }, [askState]);
   const completedWorkouts = backupCount(state.history);
   // (review) A future ask date or a baseline above the history (Start over, restore) is fixed against
   // today, so the snooze can run out. Same object when sound, so this settles in one pass.
