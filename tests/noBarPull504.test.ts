@@ -117,11 +117,6 @@ test('#504: the Y-T-W raise alone never keeps a day alive: without the door-fram
       const program = todayProgram(profile, planSlots(buildPlan(profile))[0], [], extra);
       const adapted = adaptWorkout(program, { ...defaultConstraints(profile), ...extra }, profile.exclusions, profile.goal, profile);
       const label = `${where} ${focus.join('+')}`;
-      if (focus.includes('Shoulders') && adapted.totalSets > 0) {
-        // Shoulders has its own no-gear work: the day lives on that, never on the Y-T-W alone.
-        assert.ok(adapted.exercises.some((e) => e.exerciseId !== ytw.id), label);
-        continue;
-      }
       assert.equal(program.feasibility?.status, 'infeasible', label);
       assert.equal(adapted.totalSets, 0, label);
     }
