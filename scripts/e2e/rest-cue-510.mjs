@@ -141,6 +141,8 @@ async function runOne(browserType, engine, width, height) {
     const vibrate = group.getByRole('button', { name: 'Vibrate' });
     if (await vibrate.count()) {
       await vibrate.click();
+      if (shots) await set.waitForTimeout(600); // let the toggle's highlight finish sliding before the shot
+      await shot(set, 'settings-vibrate', where, engine);
       const buzz = squash(await set.locator('#rest-cue-note').innerText());
       check(buzz === 'A vibration and a "Rest over" bar.', `${tag}: Vibrate note reads "${buzz}"`);
     }
