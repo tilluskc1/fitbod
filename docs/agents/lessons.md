@@ -474,6 +474,13 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    session-long block. Fakes model the real delay.
    Check: the e2e has a slow-start case (ready event a few seconds after the tap) that fails on the old code.
 
+57. **Playwright's installed clock keeps flowing in real time.** #510: the e2e tapped "Rest over" to stop
+   the 1 s repeat chime, but `locator.click()` waited for the flashing bar to settle for over a second of
+   real time, so the repeat fired first and the test blamed the app.
+   Rule: after `page.clock.install()`, a check about a sub-second window acts with `dispatchEvent` or
+   `pauseAt`, never an actionability-waiting `click()`, and moves time only with `runFor`.
+   Check: `scripts/e2e/rest-cue-510.mjs` taps the bar with `dispatchEvent('click')`.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.

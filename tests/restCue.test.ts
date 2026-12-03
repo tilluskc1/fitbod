@@ -59,3 +59,86 @@ test('mute belongs to the open workout and resets for a new session id', () => {
   assert.equal(isRestMuted('a'), true);
   assert.equal(isRestMuted('b'), false);
 });
+
+import { CUE_GAIN, CUE_TONES, REST_CUE_KEY, readRestCueMode, writeRestCueMode } from '../src/lib/restCue.ts';
+
+test('(#510) rest cue mode is device-local, defaults to sound, and ignores junk', () => {
+  const map = new Map<string, string>();
+  const kv = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+  assert.equal(readRestCueMode(kv), 'sound');
+  writeRestCueMode('off', kv);
+  assert.equal(map.get(REST_CUE_KEY), 'off');
+  assert.equal(readRestCueMode(kv), 'off');
+  writeRestCueMode('vibrate', kv);
+  assert.equal(readRestCueMode(kv), 'vibrate');
+  map.set(REST_CUE_KEY, 'loud');
+  assert.equal(readRestCueMode(kv), 'sound');
+  assert.equal(readRestCueMode(null), 'sound');
+  const throwing = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+  assert.equal(readRestCueMode(throwing), 'sound');
+  assert.doesNotThrow(() => writeRestCueMode('off', throwing));
+});
+
+test('(#510) the chime is two rising notes, three times louder than before', () => {
+  assert.deepEqual([...CUE_TONES], [880, 1175]);
+  assert.ok(CUE_GAIN >= 0.6);
+});
+
+// (#510 review) The real nodes and the audio session, on a fake AudioContext and navigator.
+test('D4: the cue uses a transient audio session and plays 880 then 1175 Hz at 0.6, repeated once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const oscillators: { frequency: number; type: string }[] = [];
+  const peaks: number[] = [];
+  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime(v: number) { peaks.push(v); } });
+  const node = () => ({ connect: (next: unknown) => next ?? node() });
+  class FakeAudioContext {
+    currentTime = 0;
+    destination = {};
+    resume() { return Promise.resolve(); }
+    createGain() { return { ...node(), gain: param() }; }
+    createOscillator() {
+      const osc = { ...node(), type: '', frequency: { value: 0 }, start() {}, stop() {} };
+      queueMicrotask(() => oscillators.push({ frequency: osc.frequency.value, type: osc.type }));
+      return osc;
+    }
+  }
+  const session = { type: 'auto' };
+  const g = globalThis as Record<string, unknown>;
+  const savedCtx = g.AudioContext;
+  g.AudioContext = FakeAudioContext;
+  Object.defineProperty(globalThis.navigator, 'audioSession', { value: session, configurable: true });
+  t.after(() => {
+    g.AudioContext = savedCtx;
+    delete (globalThis.navigator as unknown as Record<string, unknown>).audioSession;
+  });
+  const { primeRestAudio, playRestCue, cancelRestCue, previewRestCue } = await import('../src/lib/restCue.ts');
+
+  primeRestAudio();
+  assert.equal(session.type, 'transient');
+  playRestCue('sound');
+  await Promise.resolve();
+  assert.deepEqual(oscillators.map((o) => o.frequency), [880, 1175]);
+  assert.ok(peaks.includes(0.6));
+  t.mock.timers.tick(1000);
+  await Promise.resolve();
+  assert.equal(oscillators.length, 4, 'repeats once after 1 s');
+  t.mock.timers.tick(5000);
+  await Promise.resolve();
+  assert.equal(oscillators.length, 4, 'and only once');
+
+  playRestCue('sound');
+  cancelRestCue();
+  t.mock.timers.tick(1000);
+  await Promise.resolve();
+  assert.equal(oscillators.length, 6, 'a tap before 1 s stops the repeat');
+
+  playRestCue('off');
+  t.mock.timers.tick(1000);
+  await Promise.resolve();
+  assert.equal(oscillators.length, 6, 'off plays nothing');
+
+  previewRestCue();
+  t.mock.timers.tick(2000);
+  await Promise.resolve();
+  assert.equal(oscillators.length, 8, "settings' test chime plays once, no repeat");
+});
