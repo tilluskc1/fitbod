@@ -133,6 +133,13 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     for (const [width, height] of [[390, 844], [360, 780]]) {
       const where = `${engineName} ${width}x${height}`;
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+      // The planner mic shows only where speech recognition exists. Linux WebKit (CI) has none, so stand in a
+      // minimal one: this script measures the mic's size, not voice (voice-plan-426.mjs covers that).
+      await page.addInitScript(() => {
+        if (!('SpeechRecognition' in window) && !('webkitSpeechRecognition' in window)) {
+          window.SpeechRecognition = class extends EventTarget { start() {} stop() {} abort() {} };
+        }
+      });
       const errors = [];
       page.on('pageerror', (error) => errors.push(String(error)));
       await onboard(page);
