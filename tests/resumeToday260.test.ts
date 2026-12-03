@@ -50,18 +50,18 @@ test('#260: the fixture has 2 of 11 sets logged', () => {
   assert.equal(twoDone.exercises.flatMap((exercise) => exercise.performed).filter((set) => set.done).length, 2);
 });
 
-test('#260 (#430): an open workout leaves Today on the plan: the list, composer and adjust action stay', async () => {
+test('#260 (#430) / #512 (D3): an open workout leaves Today on the plan, and the dock steps aside for the resume row', async () => {
   await withToday((Today) => {
     for (const current of [fresh, twoDone]) {
       const html = render(Today, current, { workoutOpen: true, logged: 2 });
-      const dock = dockOf(html);
-      assert.match(dock, /Short on time or gear\?/, 'the adjust action stays');
-      assert.match(dock, /Resume workout/, '(#486) the dock resumes, never Preview, while a session is open');
+      assert.match(html, /<div class="flow-dock" hidden="">/, '(#512) no dock while a workout is open: one Resume control, the row');
+      assert.match(html, /class="today today--undocked"/, '(#512) the last card clears the tab bar without the dock');
+      assert.doesNotMatch(html, /Resume workout/);
     }
   });
 });
 
-test('#486: a paused session (idle past the 10-minute suspend mark) reads Paused in the hero chip and Resume on the dock, agreeing with the row above it', async () => {
+test('#486: a paused session (idle past the 10-minute suspend mark) reads Paused in the hero chip, agreeing with the row above it; (#512) no dock', async () => {
   await withToday((Today) => {
     // (#486 repro) Open a workout, log a set, then "leave it": come back well past the idle threshold.
     const later = new Date('2026-11-04T10:20:00.000Z'); // 15 min after the last logged set (10:05)
@@ -69,19 +69,17 @@ test('#486: a paused session (idle past the 10-minute suspend mark) reads Paused
     let called = false;
     const html = render(Today, twoDone, { workoutOpen: true, logged: 2, now: later, onResume });
     assert.equal(chipOf(html)?.[3].trim(), 'Paused · 2 of 11', 'hero chip agrees with the row: paused, not Ready');
-    const dock = dockOf(html);
-    assert.match(dock, /<button class="pill-primary">Resume workout/, 'dock offers Resume, not Preview');
-    assert.doesNotMatch(dock, /Preview workout/);
+    assert.match(html, /<div class="flow-dock" hidden="">/, '(#512) the dock is hidden, so it offers neither Preview nor Resume');
     assert.doesNotMatch(html, /\bReady\b/, 'no stale Ready chip anywhere on the screen');
     assert.equal(called, false);
   });
 });
 
-test('#486: an active session (just acted on) reads In progress in the hero chip, still with Resume on the dock', async () => {
+test('#486: an active session (just acted on) reads In progress in the hero chip; (#512) no dock', async () => {
   await withToday((Today) => {
     const html = render(Today, twoDone, { workoutOpen: true, logged: 2, now: new Date('2026-11-04T10:05:30.000Z') });
     assert.equal(chipOf(html)?.[3].trim(), 'In progress · 2 of 11');
-    assert.match(dockOf(html), /<button class="pill-primary">Resume workout/);
+    assert.match(html, /<div class="flow-dock" hidden="">/);
   });
 });
 
@@ -110,6 +108,7 @@ test('#260: a day with nothing open is unchanged: Ready, Preview and the adjust 
 test('#260/#486 (lesson 9): the resume row, Today and Plan resume through the one handler', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /<ResumeRow [^>]*onResume=\{\(\) => resumeWorkout\(\)\}/);
-  assert.equal(app.match(/onResume=\{\(\) => resumeWorkout\(\)\}/g)?.length, 3, 'row, Today and Plan');
+  // (#512, D3) Today's dock no longer resumes (it hides while a workout is open): the row and Plan do.
+  assert.equal(app.match(/onResume=\{\(\) => resumeWorkout\(\)\}/g)?.length, 2, 'row and Plan');
   assert.doesNotMatch(app, /const openWorkout = /, 'no second open path');
 });

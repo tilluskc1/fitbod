@@ -490,6 +490,15 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    showing" or "not showing" checks.
    Check: `scripts/e2e/voice-plan-426.mjs` slow-start waits for the listening prompt; 20 WebKit runs pass.
 
+59. **Hiding an action breaks every e2e that relied on it.** #512 (D3) hid the Today dock once today's
+   workout is done. Ten e2e scripts started a second workout on the same day through that dock and went
+   red; a first fallback through Plan's View dead-ended because that sheet has no Start. A next-day
+   fallback that reloaded the page also dropped notice-kinds' injected `__failSaves` switch.
+   Rule: before hiding an action, grep `scripts/e2e/` for every caller and check each flow still has a
+   way forward in the app (here a described day brings the dock back). A helper that reloads re-applies
+   any `window.__*` switch the test set.
+   Check: the full `npm run e2e` passes on the branch before review; `today-done-512.mjs` covers the dock.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.

@@ -86,8 +86,14 @@ try {
     await onboard(page);
     const firstDay = await page.locator('.t7-hero__title').innerText();
     // Week 1: the four days of the plan, one a day.
+    // (#512) Each new day is a fresh open: Today hides its dock once today's workout is done, and only
+    // re-reads the clock when the app comes back to the screen.
     for (const offset of [0, 1, 3, 4]) {
       await page.clock.setFixedTime(day(offset));
+      if (offset) {
+        await page.reload();
+        await page.waitForSelector('.t7-hero');
+      }
       await finishWorkout(page);
     }
     const lastWeek = await page.evaluate(() => {
