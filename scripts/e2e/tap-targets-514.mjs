@@ -147,6 +147,16 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       // Today.
       await target(page.locator('.today__name-btn'), 'name', `${where} Today`);
       await target(page.locator('.tt-mic'), 'Plan by voice', `${where} Today`);
+      // (#514 follow-up) The name's 44px box stops at the goal line: the goal's top edge is the goal's own.
+      await page.locator('.today__goal').scrollIntoViewIfNeeded();
+      const goalTop = await page.evaluate(() => {
+        const name = document.querySelector('.today__name-btn').getBoundingClientRect();
+        const goal = document.querySelector('.today__goal').getBoundingClientRect();
+        const hit = document.elementFromPoint(goal.left + Math.min(20, goal.width / 2), goal.top + 1);
+        return { overlap: Math.round((name.bottom - goal.top) * 10) / 10, mine: Boolean(hit?.closest('.today__goal')) };
+      });
+      check(goalTop.overlap <= 0, `${where} Today: the name's tap box overlaps the goal line by ${goalTop.overlap}px`);
+      check(goalTop.mine, `${where} Today: a tap on the top of the goal line lands on the name`);
       await target(page.getByRole('button', { name: 'Ask', exact: true }), 'Ask', `${where} Today`);
       await page.evaluate(() => document.querySelector('.screen')?.scrollTo(0, 0));
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/514-today-${engineName}-${width}x${height}.png` });
