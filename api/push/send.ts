@@ -3,23 +3,23 @@
  * hourly with `Authorization: Bearer <CRON_SECRET>`). Each subscriber gets at most one push per local
  * day, at their hour; the rules live in ../_lib/reminders.ts. Gone subscriptions (404/410) are deleted.
  */
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { sendNotification } from 'web-push';
 import { dueReminder } from '../_lib/reminders.js';
 import { json } from '../_lib/http.js';
-import { deleteSubscriptionById, listSubscriptions, markSent } from '../_lib/store.js';
+import { deleteSubscriptionById, listSubscriptions, markFailed, markSent, prune } from '../_lib/store.js';
 
 const BATCH = 10;
+/** Stop starting new batches after this long; vercel.json gives the function 60 s. Rows never sent come first, so a cut-off run is fair and the next hourly run finishes it. */
+const BUDGET_MS = 40_000;
 /** A morning reminder that arrives after lunch is worse than none. */
 const TTL_SECONDS = 4 * 60 * 60;
 
 function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
-  const header = request.headers.get('authorization') ?? '';
   if (!secret) return false;
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(header);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(request.headers.get('authorization') ?? ''), digest(`Bearer ${secret}`));
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -29,8 +29,10 @@ export async function POST(request: Request): Promise<Response> {
   if (!publicKey || !privateKey) return json(503, { error: 'push not configured' });
   const vapidDetails = { subject: process.env.VAPID_SUBJECT || 'https://fitbod-chi.vercel.app', publicKey, privateKey };
 
-  const now = new Date();
-  const counts = { checked: 0, due: 0, sent: 0, removed: 0, failed: 0 };
+  const started = Date.now();
+  const now = new Date(started);
+  const counts = { checked: 0, due: 0, sent: 0, removed: 0, failed: 0, pruned: 0, deferred: 0 };
+  counts.pruned = await prune(started).catch(() => 0);
   let subscriptions;
   try {
     subscriptions = await listSubscriptions();
@@ -51,6 +53,10 @@ export async function POST(request: Request): Promise<Response> {
   counts.due = due.length;
 
   for (let i = 0; i < due.length; i += BATCH) {
+    if (Date.now() - started > BUDGET_MS) {
+      counts.deferred = due.length - i;
+      break;
+    }
     await Promise.all(
       due.slice(i, i + BATCH).map(async ({ sub, date, reminder }) => {
         try {
@@ -68,6 +74,7 @@ export async function POST(request: Request): Promise<Response> {
             counts.removed += 1;
           } else {
             console.error('push send failed', status ?? (error as Error).message);
+            await markFailed(sub.id).catch(() => undefined);
             counts.failed += 1;
           }
         }

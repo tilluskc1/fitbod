@@ -32,3 +32,14 @@ day after a missed one, at each person's own hour, for $0 on the Vercel Hobby pl
 - GitHub disables scheduled workflows after 60 days without repo activity.
 - Rest-over pushes while the screen is off (also in S10) need per-second scheduling and are not built here.
 - Moving off Hobby, or to another store, touches only `api/_lib/store.ts` and the workflow.
+
+### Hardening after review (Shield, Finn · 2026-12-02)
+
+- Writes limited to 20 per caller IP per hour (`push_rate` table); rows dropped after 5 failed sends in a row
+  or 60 days without a sync; sender stops starting batches after 40 s (`maxDuration` 60) and serves
+  never-sent rows first. Workflow does not retry, so runs cannot overlap.
+- A plan sync without `hour` keeps the saved hour.
+- Accepted: if a send succeeds but saving `last_sent` fails, the next run inside the 2-hour window can
+  repeat it; the notification `tag` collapses the repeat on the phone.
+- Rotating VAPID keys breaks every existing subscription (phones must subscribe again) and the public key
+  is cached for up to an hour.

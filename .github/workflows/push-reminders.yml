@@ -25,6 +25,7 @@ jobs:
         env:
           SECRET: ${{ secrets.PUSH_CRON_SECRET }}
         run: |
-          curl --fail-with-body --silent --show-error --max-time 60 --retry 2 --retry-all-errors \
+          # No retries: a retry could overlap a slow run and double-send; the next hourly run picks up anything missed.
+          curl --fail-with-body --silent --show-error --max-time 90 \
             -X POST -H "Authorization: Bearer ${SECRET}" \
             https://fitbod-chi.vercel.app/api/push/send

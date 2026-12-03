@@ -11,14 +11,15 @@
  * morning reminder on a planned day not yet done, and a nudge the day after a missed one; see
  * api/_lib/reminders.ts. iPhone: only from the Home Screen app, iOS 16.4+.
  */
+// Types only: never import values from api/ into the app bundle.
 import type { ReminderPlan } from '../../api/_lib/reminders.ts';
 
 export type { PlannedDay, ReminderPlan } from '../../api/_lib/reminders.ts';
+/** `hour` (0-23, local) only when the person picks it; left out, the server keeps the saved hour (7 for a new phone). */
 export type PushSettings = { plan: ReminderPlan; hour?: number; timeZone?: string };
 export type PushAvailability = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
 
 const ENDPOINT = '/api/push/subscription';
-export const DEFAULT_REMINDER_HOUR = 7;
 
 /** The VAPID public key in base64url, as `PushManager.subscribe` wants it (bytes). */
 export function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -59,7 +60,7 @@ async function save(subscription: PushSubscription, settings: PushSettings): Pro
     body: JSON.stringify({
       subscription: subscription.toJSON(),
       timeZone: settings.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-      hour: settings.hour ?? DEFAULT_REMINDER_HOUR,
+      ...(settings.hour === undefined ? {} : { hour: settings.hour }),
       plan: settings.plan,
     }),
   });
@@ -72,7 +73,9 @@ export async function enablePush(settings: PushSettings): Promise<'on' | 'denied
   try {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') return 'denied';
-    const registration = await navigator.serviceWorker.ready;
+    // `ready` never settles without a registered worker (dev builds): ask for the registration instead.
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration?.active) return 'unsupported';
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       const key = await fetch('/api/push/key').then((response) => (response.ok ? (response.json() as Promise<{ publicKey: string }>) : null));

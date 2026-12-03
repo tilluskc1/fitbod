@@ -24,11 +24,16 @@ export function crossOrigin(request: Request): boolean {
 export async function readJson(request: Request): Promise<{ body: unknown } | { error: Response }> {
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > MAX_BODY_BYTES) return { error: json(413, { error: 'too large' }) };
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return { error: json(413, { error: 'too large' }) };
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > MAX_BODY_BYTES) return { error: json(413, { error: 'too large' }) };
   try {
-    return { body: JSON.parse(text) as unknown };
+    return { body: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
   } catch {
     return { error: json(400, { error: 'bad json' }) };
   }
+}
+
+/** Who is calling, for rate limits: Vercel sets x-real-ip; never trusted for anything else. */
+export function callerOf(request: Request): string {
+  return request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
 }
