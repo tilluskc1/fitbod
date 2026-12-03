@@ -174,7 +174,7 @@ import SplitScreen from './screens/SplitScreen';
 import { currentWeekPlan } from './lib/weekRotation';
 import { disablePush, enablePush, pushAvailability, syncPushPlan, type PushAvailability } from './lib/push';
 import { DEFAULT_HOUR, blockedNote, hourLabel, readAskState, recordDenied, recordNotNow, shouldAsk, writeAskState, type PushAskState } from './lib/pushAsk';
-import { plannedWeekdays, reminderExample, reminderPlan } from './lib/reminderPlan';
+import { plannedWeekdayNames, reminderExample, reminderPlan } from './lib/reminderPlan';
 import RemindersCard from './components/RemindersCard';
 import RemindersSettings from './components/RemindersSettings';
 import { isLibraryId, libraryExerciseById, loadLibraryIndex, prefetchLibraryAtIdle } from './data/library';
@@ -659,14 +659,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   }, []);
   const todayKey = dayKey(today);
   const reminderMinutes = profile?.sessionMinutes ?? 35;
+  const reminderDays = profile?.daysPerWeek ?? 3;
   const pushHour = askState.hour ?? DEFAULT_HOUR;
   // Keyed by the day, not `now`: mid-session `now` ticks every second, and the plan only changes daily.
   // Names come from the slot Today's header shows (`slotAt`), so the plan follows the cursor too.
   const pushPlan = useMemo(() => {
     const noon = new Date(`${todayKey}T12:00:00`);
     const source = { plan: state.plan, planRevision: state.planRevision, programCursor: state.programCursor, history: state.history, weekPlan: state.weekPlan };
-    return reminderPlan({ state: source, now: noon, minutes: reminderMinutes, nudge: askState.nudge !== false });
-  }, [state.plan, state.planRevision, state.programCursor, state.weekPlan, state.history, todayKey, reminderMinutes, askState.nudge]);
+    return reminderPlan({ state: source, now: noon, minutes: reminderMinutes, daysPerWeek: reminderDays, nudge: askState.nudge !== false });
+  }, [state.plan, state.planRevision, state.programCursor, state.weekPlan, state.history, todayKey, reminderMinutes, reminderDays, askState.nudge]);
   const pushPlanKey = JSON.stringify(pushPlan);
   // On app open (once reminders read as on), when the plan changes and when a workout finishes.
   useEffect(() => {
@@ -2599,7 +2600,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
               availability={pushState}
               hour={pushHour}
               nudge={askState.nudge !== false}
-              weekdays={plannedWeekdays(weekPlan)}
+              weekdays={plannedWeekdayNames(weekPlan, reminderDays)}
               blocked={typeof navigator === 'undefined' ? blockedNote({ userAgent: '', touchPoints: 0 }) : blockedNote({ userAgent: navigator.userAgent, touchPoints: navigator.maxTouchPoints ?? 0 })}
               busy={pushBusy}
               onTurnOn={() => turnOnReminders('settings')}

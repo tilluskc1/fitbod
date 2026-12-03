@@ -14,7 +14,8 @@ import {
   type PushAskState,
 } from '../src/lib/pushAsk.ts';
 import { cleanPlan, reminderFor } from '../api/_lib/reminders.ts';
-import { plannedWeekdays, reminderExample, reminderPlan, type ReminderSource } from '../src/lib/reminderPlan.ts';
+import { plannedWeekdayNames, reminderExample, reminderPlan, type ReminderSource } from '../src/lib/reminderPlan.ts';
+import { plannedWeekdays } from '../src/lib/weeklyStreak.ts';
 import { buildPlan } from '../src/lib/generator.ts';
 import { slotAt } from '../src/lib/sequence.ts';
 import type { Profile, WeekPlan, WorkoutRecord } from '../src/types.ts';
@@ -117,18 +118,18 @@ test('#517 plan: the title for today is exactly what the Today header shows, for
   const thursday = new Date('2026-12-03T18:00:00');
   for (const seq of [0, 1, 2, 3, 6]) {
     const state = seeded({ programCursor: { revision: 0, seq } });
-    const plan = reminderPlan({ state, now: thursday, minutes: 60 });
+    const plan = reminderPlan({ state, now: thursday, minutes: 60, daysPerWeek: 5 });
     assert.equal(plan.days.find((day) => day.date === '2026-12-03')?.title, header(state), `seq ${seq}`);
     assert.equal(reminderExample(plan, '2026-12-03'), `${header(state)} today · 60 min`);
   }
   // A cursor from an older plan revision reads as the first slot, on both.
   const stale = seeded({ planRevision: 2, programCursor: { revision: 1, seq: 3 } });
-  assert.equal(reminderPlan({ state: stale, now: thursday, minutes: 60 }).days.find((day) => day.date === '2026-12-03')?.title, header(stale));
+  assert.equal(reminderPlan({ state: stale, now: thursday, minutes: 60, daysPerWeek: 5 }).days.find((day) => day.date === '2026-12-03')?.title, header(stale));
 });
 
 test('#517 plan: later training days take the next slots in order; rest days out; server accepts it', () => {
   const state = seeded();
-  const plan = reminderPlan({ state, now: start, minutes: 35 });
+  const plan = reminderPlan({ state, now: start, minutes: 35, daysPerWeek: 5 });
   assert.ok(cleanPlan(plan), 'passes the server shape check');
   const dates = plan.days.map((day) => day.date);
   assert.equal(dates[0], '2026-11-30');
@@ -153,27 +154,34 @@ test('#517 plan: later training days take the next slots in order; rest days out
 
 test('#517 example on a rest day: the next planned day with its weekday', () => {
   const state = seeded();
-  const plan = reminderPlan({ state, now: start, minutes: 35 });
+  const plan = reminderPlan({ state, now: start, minutes: 35, daysPerWeek: 5 });
   assert.equal(reminderExample(plan, '2026-12-02'), `${header(state)} · Thu`);
   assert.equal(reminderExample({ days: [], done: [] }, '2026-12-02'), null);
 });
 
 test('#517 plan: no saved plan yet, no planned days; long names fit the server', () => {
-  assert.deepEqual(reminderPlan({ state: seeded({ plan: [] }), now: start, minutes: 35 }).days, []);
+  assert.deepEqual(reminderPlan({ state: seeded({ plan: [] }), now: start, minutes: 35, daysPerWeek: 5 }).days, []);
   const long = seeded({ plan: [{ name: 'A very long custom day name that keeps on going', focus: ['Chest'] }], programCursor: null });
-  const plan = reminderPlan({ state: long, now: start, minutes: 35 });
+  const plan = reminderPlan({ state: long, now: start, minutes: 35, daysPerWeek: 5 });
   assert.ok(cleanPlan(plan));
   assert.ok(plan.days.every((day) => day.title.length <= 40));
 });
 
 test('#517 plan: missed-day nudge off leaves past days out, so no nudge', () => {
-  const plan = reminderPlan({ state: seeded({ history: [] }), now: start, minutes: 35, nudge: false });
+  const plan = reminderPlan({ state: seeded({ history: [] }), now: start, minutes: 35, daysPerWeek: 5, nudge: false });
   assert.ok(plan.days.every((day) => day.date >= '2026-12-02'));
   assert.equal(reminderFor(plan, '2026-12-02'), null);
 });
 
-test('#517 the Time row names this week’s planned weekdays', () => {
-  assert.equal(plannedWeekdays(week), 'Mon · Tue · Thu · Fri · Sat');
+test('#517 planned days are the This week card\'s pick (#518): daysPerWeek of the week\'s training days', () => {
+  assert.equal(plannedWeekdayNames(week, 5), 'Mon · Tue · Thu · Fri · Sat');
+  assert.equal(plannedWeekdayNames(week, 4), 'Mon · Tue · Fri · Sat');
+  const plan = reminderPlan({ state: seeded(), now: start, minutes: 35, daysPerWeek: 4 });
+  const thisWeek = plan.days.filter((day) => day.date <= '2026-12-06').map((day) => new Date(`${day.date}T12:00:00`).getDay());
+  const card = plannedWeekdays(week, 4).map((index) => (index + 1) % 7);
+  assert.deepEqual(thisWeek, card, 'reminders fall on the same days the This week card plans');
+  // Wednesday is not planned and Thursday is not either at 4 days: the example names Friday.
+  assert.equal(reminderExample(plan, '2026-12-02'), `${header(seeded())} · Fri`);
 });
 
 test('#517 blocked note: the iPhone Settings path on iPhone, the site settings elsewhere', async () => {
