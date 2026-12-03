@@ -131,9 +131,14 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // 104 promoted entries touched by any finding, even an already-fixed one, are held out pending a
   // real content/safety pass (see docs/review/472-promoted-exercises.md). Same line counts
   // (240/720/240), thinner pool, new hashes.
-  // Recomputed a fifth time for #479: the tie order is now per exercise (a hash of the seed and its
-  // id), and the owner approved the one-time reshuffle of every generated day, Beginners included
-  // (Krishna, 2026-12-02 8:07 AM PT). Same line counts; no day changed its feasibility status.
+  // Recomputed a fifth time for #490's content/safety pass (84 of those 104 re-promoted, 188 exercises
+  // in total, docs/review/490-content-safety-pass.md); same line counts, fuller pool, new hashes.
+  // Recomputed a sixth time for #490's review round 1 fixes (upright rows Shoulders-first, Push-Up Wide
+  // joins the push-up incompatible group); same line counts, new hashes.
+  // Recomputed a seventh time for #490's Coach review fixes (two drops, 188 exercises, Side Laterals to Front
+  // Raise is Shoulders only); same line counts, new hashes.
+  // Recomputed an eighth time after merging #479 (per-exercise tie order, owner-approved one-time reshuffle of
+  // every generated day, 2026-12-02) with #490's catalog; same line counts, new hashes.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -145,7 +150,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 7075fc3b9006cbf8'); // Beginners only (#88); recomputed for #479's owner-approved reshuffle
-  assert.equal(fingerprint(60, 60), '720 d6b752d30b5d6acf'); // recomputed for #479's owner-approved reshuffle
-  assert.equal(fingerprint(60, 45), '240 78844fd3e5e4f929'); // Beginners only (#88); recomputed for #479's owner-approved reshuffle
+  assert.equal(fingerprint(45, 45), '240 d8960f700103536a'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(60, 60), '720 44335d150cca3fcc'); // recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(60, 45), '240 9e353d990036b92e'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
 });

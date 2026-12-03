@@ -51,16 +51,16 @@ test('Intermediate, 30 min Upper: at least one accessory pair, the lead stays st
     assert.deepEqual(sessionPairs(todayProgram(beginner, upper(beginner), []).exercises, beginner, 30), []);
   }
   // The gym Pull day pairs an accessory shoulder move with a curl, an antagonist-region pair sharing
-  // no muscle. Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
-  // docs/review/472-promoted-exercises.md) holds out both Alternating Renegade Row and Close-Grip EZ
-  // Bar Curl (each touched by a review finding during #472). #479 made the tie order per exercise
-  // (owner-approved one-time reshuffle, 2026-12-02), which lands this day's accessory slots on
-  // Rear Delt Fly + Lying Cable Curl.
+  // no muscle. #490 restores Alternating Renegade Row (held out by #472, cleared of its review
+  // finding), so it now correctly fills this day's third pulling slot ahead of Face Pull; the
+  // remaining accessory slots pair Rear-Delt Fly with Close-Grip EZ Bar Curl (#490 restores that curl too;
+  // #479's per-exercise tie order, an owner-approved one-time reshuffle, 2026-12-02, picks it over Cable Curl).
   const gym = profileOf({ daysPerWeek: 3 });
   const pull = planSlots(buildPlan(gym)).find((slot) => slot.name === 'Pull')!;
   const ids = todayProgram(gym, pull, []).exercises.map((exercise) => exercise.exerciseId);
+  assert.ok(ids.includes('alternating-renegade-row'), ids.join());
   const pairs = sessionPairs(ids.map((exerciseId) => ({ exerciseId })), gym, 30).map(([a, b]) => [ids[a], ids[b]].join('+'));
-  assert.ok(pairs.includes('rear-delt-fly+lying-cable-curl'), pairs.join());
+  assert.ok(pairs.includes('rear-delt-fly+close-grip-ez-bar-curl'), pairs.join());
 });
 
 test('who pairs: Intermediate and Advanced at 45 min or less with the switch not Off; never Beginner, over 45, or an unknown length', () => {

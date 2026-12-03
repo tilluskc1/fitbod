@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { EXERCISES, exerciseById } from '../src/data/exercises.ts';
 import { GYM_ITEMS, GYM_ITEM_IDS, gymPatch, initialTicks, showsMyGym } from '../src/data/gymItems.ts';
 import { adaptWorkout } from '../src/lib/adapt.ts';
@@ -150,6 +150,11 @@ test('#357 the row shows for gym kits and saved lists, not home or bodyweight', 
   assert.equal(showsMyGym(profileOf(KITS.machines, 'Beginner', 3, 45)), false);
   assert.equal(showsMyGym({ ...profileOf(KITS.home, 'Beginner', 3, 45), equipment: ['Dumbbell', 'Cable'] }), false);
 });
+
+// `WRITE_FIXTURE=1` rewrites the fixture from the live generator (rebaseline after a catalog change).
+if (process.env.WRITE_FIXTURE === '1') {
+  writeFileSync(FIXTURE, gzipSync(JSON.stringify(Object.fromEntries(sweep().map((item) => [item.key, item.text])))));
+}
 
 test('#357 absent field = identical plans, Limited lines and swaps to main, updated for #442 (snapshot)', () => {
   const main = JSON.parse(gunzipSync(readFileSync(FIXTURE)).toString()) as Record<string, string>;

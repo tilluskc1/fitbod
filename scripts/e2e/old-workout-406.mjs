@@ -25,6 +25,11 @@ async function loadPlaywright() {
   }
 }
 
+// Key-order-insensitive JSON: a paired exercise (#88) is saved with `pair` in a different position
+// than the live record, which says nothing about the logged sets.
+const canon = (value) => JSON.stringify(value, (_key, item) => (item && typeof item === 'object' && !Array.isArray(item)
+  ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item));
+
 const { chromium } = await loadPlaywright();
 const server = await preview({ preview: { port: 4226, strictPort: false }, logLevel: 'silent' });
 const url = server.resolvedUrls.local[0];
@@ -134,7 +139,7 @@ try {
     state = await stored(page);
     const saved = state.history.find((workout) => workout.id === old.id);
     check(state.current === null && saved && doneSets(saved) === 2, `${where} sets: the old workout was not saved with its 2 sets`);
-    check(saved && JSON.stringify(saved.exercises) === JSON.stringify(old.exercises), `${where} sets: the saved sets differ from the logged ones`);
+    check(saved && canon(saved.exercises) === canon(old.exercises), `${where} sets: the saved sets differ from the logged ones`);
     check(saved && saved.endedAt === old.lastActiveAt, `${where} sets: ended at ${saved?.endedAt}, not its last activity ${old.lastActiveAt}`);
     check(await offered(page) === 'Push', `${where} sets: expiry moved the plan ("${await heroTitle(page)}")`);
     await shot(page, 'old-expired', where);

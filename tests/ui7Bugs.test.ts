@@ -20,12 +20,10 @@ const push = (profile: Profile) => slotProgram(profile, planSlots(plan)[0], []);
 test('UI7-02: a bodyweight day never promises more minutes than its sets actually take', () => {
   const program = push({ ...base, equipment: [] } as Profile);
   const adapted = adaptWorkout(program, { minutes: 45, equipment: 'home' }, [], undefined);
-  // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
-  // docs/review/472-promoted-exercises.md) held out the #472 no-gear Chest/Triceps variety that
-  // used to fill this day to 12 sets (Incline Push-Up Medium, Body Tricep Press, both touched by a
-  // review finding); with them gone, only Push-Up and the surviving Incline Push-Up Close Grip fill
-  // the day, 8 sets. It still never claims more of the 45 min asked than the timer actually spends.
-  assert.equal(adapted.totalSets, 8);
+  // #472's no-gear Chest/Triceps variety (push-up, incline-push-up-medium, body-tricep-press) fills
+  // this day to 12 sets; it no longer needs the small-day ≈ branch, but still never claims more of
+  // the 45 min asked than the timer actually spends.
+  assert.equal(adapted.totalSets, 12);
   const { minutes, approx } = todayGlance(adapted, null, false, 'Build Muscle');
   assert.ok(minutes <= 45 && !approx, `promised ${minutes} min for ${adapted.totalSets} sets`);
 });
@@ -34,12 +32,12 @@ test('UI7-02: a day that fills the requested length shows what it takes, honestl
   const program = push({ ...base, equipment: ['Dumbbell'], support: ['Bench'] } as Profile);
   const adapted = adaptWorkout(program, { minutes: 45, equipment: 'home' }, [], undefined);
   // #203: asked (45) equals saved/program minutes here, so nothing trims; the timer's honest
-  // estimate is shown as-is even when it runs past the ask. Tonight's "ship only zero-finding
-  // promoted entries" decision (#472/#481, see docs/review/472-promoted-exercises.md) held out the
-  // #472 Dumbbell/Kettlebell entry that used to fill a 5th exercise here, so the day is back to 4
-  // exercises, 14 sets, a 40-minute honest estimate.
+  // estimate is shown as-is even when it runs past the ask. The day is 5 exercises, 17 sets, a
+  // 47-minute honest estimate (4/14/40 under the #472/#481 hold-out; #490's re-promotion plus review
+  // round 1's Shoulders-first upright rows bring it back to #472's 5/17/47, verified against the live
+  // generator - docs/review/490-content-safety-pass.md).
   assert.deepEqual(todayGlance(adapted, null, false, 'Build Muscle'), {
-    name: 'Push', exercises: 4, sets: 14, minutes: 40, approx: false, adjusted: false,
+    name: 'Push', exercises: 5, sets: 17, minutes: 47, approx: false, adjusted: false,
   });
 });
 
