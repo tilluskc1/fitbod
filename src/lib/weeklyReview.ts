@@ -1,3 +1,4 @@
+import { setUnit } from '../data/flagship.ts';
 import type { WorkoutRecord } from '../types.ts';
 import { dayKey, exerciseInWorkout } from './plan.ts';
 import { exercisePerformances } from './progression.ts';
@@ -91,7 +92,8 @@ export function weekPrs(history: WorkoutRecord[], week: string | Date, showLoadF
   let prs = 0;
   for (const session of weekSessions(history, monday)) {
     const at = Date.parse(session.date);
-    const earlier = history.filter((workout) => workout.id !== session.id && Date.parse(workout.date) < at);
+    // The same history S9 judges against: counted sessions only (completed with logged work).
+    const earlier = history.filter((workout) => workout.id !== session.id && countedSession(workout) && Date.parse(workout.date) < at);
     const ids = [...new Set(session.exercises.map((exercise) => exercise.exerciseId))];
     for (const id of ids) {
       const found = exerciseInWorkout(session, id);
@@ -106,7 +108,7 @@ export function weekPrs(history: WorkoutRecord[], week: string | Date, showLoadF
         sessions,
         showLoad: showLoad(id),
         unitLabel: '',
-        holds: false,
+        holds: setUnit(id) === 'seconds',
         prefix: false,
         now: new Date(at),
       })?.kind === 'best');

@@ -109,6 +109,20 @@ test('PRs reuse S9\'s New best: heavier or more reps beats every earlier session
   assert.equal(weekPrs(history, '2026-11-16'), 0);
 });
 
+test('PRs are judged only against counted earlier sessions (completed with logged work), as S9 is', () => {
+  // A completed session with nothing logged is not counted. Read as the "last session" it would block
+  // S9's line (no logged set to compare), hiding this week's real best.
+  const history = [
+    session('2026-11-17', { weight: 60 }),
+    session('2026-11-19', { sets: 0, weight: 40 }), // completed, nothing logged: not counted
+    session('2026-11-24', { weight: 62.5 }), // new best over 60
+  ];
+  assert.equal(weekPrs(history, '2026-11-23'), 1);
+  // An open (not completed) heavier session does not hide a real best either.
+  const withOpen = [session('2026-11-17', { weight: 60 }), session('2026-11-18', { weight: 80, status: 'active' }), session('2026-11-24', { weight: 62.5 })];
+  assert.equal(weekPrs(withOpen, '2026-11-23'), 1);
+});
+
 test('rule 6 high volume: 1.2 × the average of up to 4 earlier weeks with sessions, at least 2 of them', () => {
   const monday = new Date(2026, 10, 23);
   const two = [session('2026-11-10', { sets: 10 }), session('2026-11-17', { sets: 10 })];

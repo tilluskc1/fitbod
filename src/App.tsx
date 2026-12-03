@@ -747,17 +747,21 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     [profile?.loads, state.history, unit],
   );
   const daysPerWeek = profile?.daysPerWeek ?? 3;
+  // (#519) Keyed on the calendar day, not the clock: `now` ticks every second during a workout, and the
+  // review only changes with the day, the history or the plan.
+  const reviewDay = dayKey(today);
+  const workoutOpen = Boolean(current);
   // (#519) The Sunday review on Today: derived from history, hidden while a workout is open or once dismissed.
-  const todayReview = useMemo(
-    () => (showsReviewCard(state.history, today, { workoutOpen: Boolean(current), dismissed: reviewedWeeks })
-      ? weekReview(state.history, today, daysPerWeek, showLoadFor)
-      : null),
-    [state.history, today, current, reviewedWeeks, daysPerWeek, showLoadFor],
-  );
+  const todayReview = useMemo(() => {
+    const day = new Date(`${reviewDay}T12:00:00`);
+    return showsReviewCard(state.history, day, { workoutOpen, dismissed: reviewedWeeks })
+      ? weekReview(state.history, day, daysPerWeek, showLoadFor)
+      : null;
+  }, [state.history, reviewDay, workoutOpen, reviewedWeeks, daysPerWeek, showLoadFor]);
   // (#519) Progress › Weeks, derived only while Progress shows.
   const progressWeeks = useMemo(
-    () => (tab === 'progress' ? reviewWeeks(state.history, today, daysPerWeek, showLoadFor) : []),
-    [tab, state.history, today, daysPerWeek, showLoadFor],
+    () => (tab === 'progress' ? reviewWeeks(state.history, new Date(`${reviewDay}T12:00:00`), daysPerWeek, showLoadFor) : []),
+    [tab, state.history, reviewDay, daysPerWeek, showLoadFor],
   );
   /** (#88) The running session's supersets: the pairs stored when it started, never re-derived. */
   const currentPairs = useMemo(() => (current ? storedPairs(current.exercises) : []), [current]);
