@@ -73,7 +73,7 @@ async function onboard(page, unit = 'lb') {
 }
 
 /** The weight each set shows, (#380) read from its list row ("Set 2, 135 lb × 8, edit"). */
-const weights = (page) => page.locator('.lg-list button.lg-li')
+const weights = (page) => page.locator('.lg-list button.lg-li:not(.lg-li--more)')
   .evaluateAll((rows) => rows.map((row) => (row.getAttribute('aria-label').match(/^Set \d+, (.*) × /)?.[1] ?? '').replace(/^—$/, '').replace(/ (lb|kg)$/, '')));
 const group = (page) => page.locator('.lg-focus .lg-field--w[role="group"][aria-label^="Weight steps for set "]');
 const stepButton = (page, sign) => group(page).getByRole('button', { name: new RegExp(`^\\${sign} `) });

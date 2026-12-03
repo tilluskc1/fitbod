@@ -46,6 +46,7 @@ import {
   recapHighlight,
   targetReason,
   goHeavierFloor,
+  plannedLoad,
   steppedDown,
 } from './lib/liveProgression';
 import { sessionRests } from './lib/sessionTime';
@@ -90,6 +91,10 @@ import
   type SlotLink,
 } from './lib/session';
 import { readHiddenResume, writeHiddenResume } from './lib/hiddenResume';
+import { readReviewedWeeks, withReviewedWeek, writeReviewedWeeks } from './lib/reviewedWeeks';
+import { nextWeekPreview, reviewWeeks, showsReviewCard, weekReview } from './lib/weeklyReview';
+import type { ShowLoadFor } from './lib/weeklyReview';
+import { ReviewWeeks, WeeklyReviewCard } from './components/WeeklyReview';
 import { armRecognition, voiceSupported } from './lib/speech';
 import type { SpeechRecognitionLike } from './lib/speech';
 import {
@@ -397,6 +402,10 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   const [startIntent, setStartIntent] = useState<StartIntent | null>(null);
   /** (#430) The workout id whose resume row is hidden on this device (`hiddenResume.ts`). */
   const [hiddenResume, setHiddenResume] = useState<string | null>(() => readHiddenResume());
+  /** (#519) The weeks whose Sunday review was dismissed on this device (`reviewedWeeks.ts`). */
+  const [reviewedWeeks, setReviewedWeeks] = useState<string[]>(() => readReviewedWeeks());
+  /** (#519) The review a "Saved to Progress › Weeks" toast's Undo brings back; offered only while that toast shows. */
+  const [reviewUndo, setReviewUndo] = useState<{ message: string; week: string } | null>(null);
   /** (#430) The one-time note after an expiry; in memory only, so it shows once. */
   const [expiryNote, setExpiryNote] = useState<{ kind: ExpiryNoteKind; sets: number } | null>(null);
   /** (#430) A centre Ask handed to Today's planner: voice opens the mic, text builds the day. */
@@ -832,6 +841,28 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     now: today,
     workoutOpen: Boolean(current),
   });
+  /** (#519) Loads compare as the lifter reads them, the same reading S9's New best uses. */
+  const showLoadFor: ShowLoadFor = useCallback(
+    (exerciseId: string) => plannedLoad(profile?.loads ?? {}, state.history, exerciseId, unit),
+    [profile?.loads, state.history, unit],
+  );
+  const daysPerWeek = profile?.daysPerWeek ?? 3;
+  // (#519) Keyed on the calendar day, not the clock: `now` ticks every second during a workout, and the
+  // review only changes with the day, the history or the plan.
+  const reviewDay = dayKey(today);
+  const workoutOpen = Boolean(current);
+  // (#519) The Sunday review on Today: derived from history, hidden while a workout is open or once dismissed.
+  const todayReview = useMemo(() => {
+    const day = new Date(`${reviewDay}T12:00:00`);
+    return showsReviewCard(state.history, day, { workoutOpen, dismissed: reviewedWeeks })
+      ? weekReview(state.history, day, daysPerWeek, showLoadFor)
+      : null;
+  }, [state.history, reviewDay, workoutOpen, reviewedWeeks, daysPerWeek, showLoadFor]);
+  // (#519) Progress › Weeks, derived only while Progress shows.
+  const progressWeeks = useMemo(
+    () => (tab === 'progress' ? reviewWeeks(state.history, new Date(`${reviewDay}T12:00:00`), daysPerWeek, showLoadFor) : []),
+    [tab, state.history, reviewDay, daysPerWeek, showLoadFor],
+  );
   /** (#88) The running session's supersets: the pairs stored when it started, never re-derived. */
   const currentPairs = useMemo(() => (current ? storedPairs(current.exercises) : []), [current]);
   // (#432) The logger with an added library row needs the index now, not at idle, to log it as its family.
@@ -2100,6 +2131,30 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setNotice(null);
   };
 
+  // (#519) Got it or ×: the review leaves Today for the week and lives in Progress › Weeks; the toast offers Undo.
+  const dismissReview = (week: string) => {
+    const message = 'Saved to Progress › Weeks';
+    setReviewedWeeks((list) => {
+      const next = withReviewedWeek(list, week, true);
+      writeReviewedWeeks(next);
+      return next;
+    });
+    setReviewUndo({ message, week });
+    setNotice(done(message));
+  };
+
+  const undoReview = () => {
+    const undo = reviewUndo;
+    if (!undo) return;
+    setReviewedWeeks((list) => {
+      const next = withReviewedWeek(list, undo.week, false);
+      writeReviewedWeeks(next);
+      return next;
+    });
+    setReviewUndo(null);
+    setNotice(null);
+  };
+
   const returnToExercise = (exerciseIndex: number) => {
     const name = current?.exercises[exerciseIndex]?.name ?? 'That exercise';
     act((currentState) => {
@@ -2367,6 +2422,13 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             now={today}
             week={weekPlan}
             nextNames={nextNames}
+            weeklyReview={todayReview ? (
+              <WeeklyReviewCard
+                review={todayReview}
+                next={nextWeekPreview(state.history, today, daysPerWeek, nextNames, profile.sessionMinutes ?? 35)}
+                onDismiss={() => dismissReview(todayReview.weekStart)}
+              />
+            ) : undefined}
             bodyCheckIn={checkInShown ? (
               <BodyCheckIn
                 copy={checkInCopy(state.bodyLog, today, unit)}
@@ -2378,7 +2440,6 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             logged={openDone}
             openRow={openRow}
             current={current}
-            onResume={() => resumeWorkout()}
             onPreview={() => setSheet({ kind: 'preview' })}
             onAdjust={() => setSheet({ kind: 'adjust' })}
             onOpenLength={() => setSheet({ kind: 'length' })}
@@ -2494,6 +2555,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             // (#294) The empty state's one action: today's preview, as Today's Preview button.
             onStartToday={() => setSheet({ kind: 'preview' })}
             startDisabled={liveProgram.exercises.length === 0}
+            weeks={<ReviewWeeks weeks={progressWeeks} reviewed={reviewedWeeks} />}
             body={
               <>
                 <BodyTrendCard log={state.bodyLog} unit={unit} />
@@ -2573,7 +2635,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           screen={screen}
           top={onToday && !problemUp}
           action={liveCarry !== null && liveCarry.message === notice.text ? { label: 'Undo', onClick: undoLastCarry }
-            : laterUndo !== null && laterUndo.message === notice.text ? { label: 'Undo', onClick: undoLater } : undefined}
+            : laterUndo !== null && laterUndo.message === notice.text ? { label: 'Undo', onClick: undoLater }
+            : reviewUndo !== null && reviewUndo.message === notice.text ? { label: 'Undo', onClick: undoReview } : undefined}
         />
       )}
 

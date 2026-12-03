@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import type { Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
 import { lastPerformance } from '../lib/plan';
 import { weekCard } from '../lib/weeklyStreak';
+import { doneToday } from '../lib/todayDone';
 import WeeklyStreakCards from '../components/WeeklyStreakCards';
 import { rowKind } from '../lib/openWorkout';
 import { sessionProgress } from '../lib/session';
@@ -50,6 +51,8 @@ interface Props {
    * keeps the backup and install notes away, since a backup taken now would miss the open sets.
    */
   workoutOpen?: boolean;
+  /** (#519) The Sunday weekly review card, above the This week card; App decides when it shows. */
+  weeklyReview?: ReactNode;
   /** (#520) The Weekly check-in card, under the This week cards; App decides when it shows. */
   bodyCheckIn?: ReactNode;
   /** (#430) Sets logged in the open workout: the week and session cards fill them in. */
@@ -61,8 +64,6 @@ interface Props {
    * them (same `rowKind` the row reads) instead of reading "Ready"/"Preview" while a session is open.
    */
   current?: WorkoutRecord | null;
-  /** (#486) Resume the open workout: the dock's action while one is open, same handler as the row and Plan. */
-  onResume?: () => void;
   /** Opens today's preview, where Start is the only way to start (#430). */
   onPreview: () => void;
   onAdjust: () => void;
@@ -223,13 +224,13 @@ export default function TodayScreen({
   history,
   now,
   week: weekPlan = null,
+  weeklyReview,
   bodyCheckIn,
   nextNames,
   workoutOpen = false,
   logged = 0,
   openRow,
   current = null,
-  onResume,
   onPreview,
   onAdjust,
   onWhy,
@@ -285,9 +286,15 @@ export default function TodayScreen({
   // reads this workout's own `rowKind`, so the hero chip reads the same function, never "Ready".
   const openProgress = current ? sessionProgress(current) : null;
   const openKind = current ? rowKind(current, now.getTime()) : null;
+  // (#512, D3) Today's workout is finished and none is open: the chip says so and names what is next.
+  // (#512, D3) Done today: a Done chip and no dock. A described day built since ("Plan today with me",
+  // Switch's "train something else", Ask) is extra work the person asked for, so its dock comes back.
+  const done = described ? null : doneToday({ history, now, daysPerWeek: profile.daysPerWeek, week: weekPlan, nextName: program.name, open: Boolean(current || workoutOpen) });
   // A described day reads as its preview did (#219): Limited only for a gap it names.
-  const status: { tone: 'ready' | 'limited' | 'none' | 'progress'; label: string; icon: string } =
-    openProgress && openKind
+  const status: { tone: 'ready' | 'limited' | 'none' | 'progress' | 'done'; label: string; icon: string } =
+    done
+      ? { tone: 'done', label: done.label, icon: 'check' }
+      : openProgress && openKind
       ? {
           tone: 'progress',
           label: `${openKind === 'paused' ? 'Paused' : openKind === 'in-progress' ? 'In progress' : 'Open'} · ${openProgress.done} of ${openProgress.total}`,
@@ -310,6 +317,7 @@ export default function TodayScreen({
               }
             : { tone: 'ready', label: 'Ready', icon: 'check' };
   const chip = status;
+  const docked = !done && !current && !workoutOpen;
   const heroName = program.name;
   const heroSlot = slotLabel;
   const leadId = leadCompoundId(adapted.exercises.map((exercise) => exercise.exerciseId));
@@ -328,7 +336,7 @@ export default function TodayScreen({
 
   return (
     <div className="screen flow-screen">
-      <div className="today">
+      <div className={docked ? 'today' : 'today today--undocked'}>
         <header className="today__greeting">
           <div>
             <p className="today__hello">{greeting(now)}</p>
@@ -600,6 +608,8 @@ export default function TodayScreen({
           </div>
         </section>
 
+        {weeklyReview}
+
         <WeeklyStreakCards model={weekModel} />
 
         {bodyCheckIn}
@@ -659,19 +669,17 @@ export default function TodayScreen({
         )}
       </div>
 
-      {/* (#430) The dock never changes for an open workout: Start lives only behind Preview workout. */}
-      <div className="flow-dock" hidden={composing}>
+      {/* (#512, D3 · Krishna 2026-12-02, replacing #430's "the dock never changes"): the dock steps aside
+          once today's workout is done (the hero chip says Done) and while a workout is open (the resume row
+          above is the one Resume control). Start still lives only behind Preview workout. */}
+      <div className="flow-dock" hidden={docked ? composing : true}>
         <button className="text-action" onClick={onAdjust}>
           <Icon name="tune" size={16} />
           Short on time or gear?
         </button>
-        {/* (#486) A session is open: resume it, the same action as the row and Plan, not Preview. */}
-        <button
-          className="pill-primary"
-          onClick={current && onResume ? onResume : onPreview}
-          disabled={!current && adapted.exercises.length === 0}
-        >
-          {current ? 'Resume workout' : 'Preview workout'}
+        {/* (#512) Shown only with no workout open, so its one action is Preview (#486's Resume moved to the row). */}
+        <button className="pill-primary" onClick={onPreview} disabled={adapted.exercises.length === 0}>
+          Preview workout
           <Icon name="arrow_forward" size={20} />
         </button>
       </div>

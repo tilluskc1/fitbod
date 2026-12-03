@@ -72,7 +72,7 @@ test('with a listed rack, the first-load suggestion is the owned dumbbell, in th
   const cell = (label: string) => shownValue(html, label);
   for (const n of [1, 2, 3]) assert.equal(cell(`Set ${n} weight, pounds each`), '10', `set ${n} starts at the owned 10 lb`);
   assert.match(html, /aria-label="Log set 1">/, 'and the Log button is ready');
-  assert.match(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Suggested start 10 lb each\. Do 5 easy reps with it, then adjust set 1\./);
+  assert.match(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /Suggested start 10 lb each\. Do 5 easy reps with it, then adjust\./);
   assert.match(html, /<input[^>]*aria-label="Set 1 weight, pounds each"/, 'any other weight is typed in the cell');
   // #309: the one-tap rack pills and Confirm are gone; the owned dumbbell is the prefilled cell value.
   assert.doesNotMatch(html, /<button(?![^>]*lg-wcheck)[^>]*aria-pressed|suggested"|>Confirm</);

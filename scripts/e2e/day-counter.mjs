@@ -29,7 +29,21 @@ const { chromium } = await loadPlaywright();
 async function startWorkout(p) {
   const start = p.getByRole('button', { name: 'Start workout' });
   const preview = p.getByRole('button', { name: 'Preview workout' });
-  await start.or(preview).first().waitFor();
+  // (#512, D3) Once today's workout is done Today has no dock. A new day shows once the app comes back
+  // (it re-reads the clock then); extra work the same day is a described day ("Plan today with me").
+  await start.or(preview).or(p.locator('.t7-state--done')).first().waitFor();
+  if (!(await start.or(preview).count())) {
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await start.or(preview).first().waitFor({ timeout: 2000 }).catch(() => {});
+  }
+  if (!(await start.or(preview).count())) {
+    // Still done today: the next planned workout is tomorrow's, so come back the next morning.
+    const now = await p.evaluate(() => Date.now());
+    await p.clock.setFixedTime(new Date(now + 864e5));
+    await p.reload();
+    await p.waitForSelector('.t7-hero');
+    await start.or(preview).first().waitFor();
+  }
   if (!(await start.first().isVisible())) {
     await preview.first().click();
     await p.getByRole('dialog').getByRole('button', { name: 'Start workout' }).waitFor();
@@ -129,11 +143,15 @@ try {
     noSlot(await page.locator('body').innerText(), `${where} Train`);
     await page.close();
 
-    // Calendar vs plan: two workouts on Saturday, reopen on Sunday (a new week starts Sunday).
+    // Calendar vs plan: workouts on Friday and Saturday, reopen on Sunday (a new week starts Sunday).
+    // (#512) Not two on Saturday: once a day is done Today has no dock for a second planned workout.
     const cal = await browser.newPage({ viewport: { width, height } });
-    await cal.clock.setFixedTime(SAT);
+    await cal.clock.setFixedTime(new Date(SAT.getTime() - 864e5));
     await onboard(cal);
     await finishWorkout(cal);
+    await cal.clock.setFixedTime(SAT);
+    await cal.reload();
+    await cal.waitForSelector('.t7-hero');
     await finishWorkout(cal);
     await heroMatchesPlan(cal, `${where} Saturday after two workouts`);
     await cal.clock.setFixedTime(SUN);

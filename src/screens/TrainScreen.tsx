@@ -515,22 +515,23 @@ export default function TrainScreen({
     && !exercise.performed.some((set) => set.done);
   // First time on a loaded lift (#116): empty weight cells show a suggested start (#309), in the
   // user's own dumbbells when they listed them. It reaches the record only when a set is logged with it.
-  // The suggestion stays on empty cells after a set is logged out of order (#309 review 1); the hint
-  // line, which talks about set 1, only until the first set is logged.
+  // The suggestion stays on empty cells after a set is logged out of order (#309 review 1), and so does
+  // the hint line (#513).
   const neverLogged = firstTimeLoaded(exercise, history, { evenIfLogged: true });
-  const firstTime = firstTimeLoaded(exercise, history);
   const definition = exerciseById(exercise.exerciseId);
   const table = neverLogged && !raising && experience && definition ? suggestedFirstLoad(definition, experience, unit) : 0;
   const ownDumbbells = equipment === 'Dumbbell' ? calibrationLoads : [];
   const suggested = table > 0 ? (ownDumbbells.length > 0 ? nearestLoad(ownDumbbells, table) ?? table : table) : null;
   const prefill = suggested;
   const perSide = mode === 'each' ? ' each' : '';
-  const hint = suggested !== null && firstTime
-    ? `Suggested start ${calibrationInputValue(suggested, unit)} ${unitLabel(unit)}${perSide}. Do 5 easy reps with it, then adjust set 1.`
+  // (#513) One coach line per exercise: it keeps its words once set 1 is logged (the callout under
+  // Log set says how that set went), instead of flipping to the generic "First time" note.
+  const hint = suggested !== null && neverLogged
+    ? `Suggested start ${calibrationInputValue(suggested, unit)} ${unitLabel(unit)}${perSide}. Do 5 easy reps with it, then adjust.`
     : null;
   const coach = raising
     ? `Ready to go heavier. Pick your next ${equipment.toLowerCase()} up from ${calibrationInputValue(floor, unit)} ${weightLabel}, for ${exercise.planned[0]?.reps ?? 0} reps.`
-    : hint ?? (firstTime && mode !== 'none' && family !== 'free'
+    : hint ?? (neverLogged && mode !== 'none' && family !== 'free'
       ? `First time on this one. Pick a weight you could lift for ${exercise.planned[0]?.reps ?? 10} reps with 2–3 to spare.`
       : targetNotes?.[exercise.exerciseId]);
   // (#372) The lifter's own note from the last finished session with one on this exact exercise.
@@ -945,6 +946,8 @@ export default function TrainScreen({
     const isFocus = setIndex === focused;
     // (S15) While rest shows, the set that is up is "Next".
     const upWord = restShown && rest > 0 ? 'Next' : 'Now';
+    // (#513) A planned row reads short and muted ("45 × 6"); a logged row keeps its unit and reads strong.
+    const shown = row.done || isFocus ? line : line.replace(` ${unitLabel(unit)} ×`, ' ×');
     const state = row.done ? 'lg-li--done' : isFocus ? 'lg-li--now' : 'lg-li--later';
     // (#380 review 1) The name carries the state the tick or "Now" shows.
     const name = `Set ${setIndex + 1}, ${line}, ${row.done ? 'logged, edit' : isFocus ? upWord.toLowerCase() : 'edit'}`;
@@ -958,7 +961,7 @@ export default function TrainScreen({
             : { key: focusKey, setIndex, from: row.done ? { weight: row.weight, reps: row.reps } : undefined });
         }}>
         <span className="lg-li__n">{letter}{setIndex + 1}</span>
-        <span className="lg-li__v">{line}</span>
+        <span className="lg-li__v">{shown}</span>
         {row.done ? tick(`Set ${setIndex + 1} logged`) : isFocus ? <span className="lg-li__now">{upWord}</span> : <span className="lg-li__ghost" />}
       </button>
     );
@@ -985,8 +988,11 @@ export default function TrainScreen({
     );
   };
   // (S15) Past 4 rows the table shows the sets up to the one in play, then one "+N sets" row (2 or more hidden).
+  // (#513, kept) A set with a held-back notice (#300) stays out of the fold, so its notice is never folded away.
+  // Supersets keep every round (their rows pair up).
   const lastDone = exercise.performed.reduce((at, row, setIndex) => (row.done ? setIndex : at), -1);
-  const through = Math.max(activeSet, focused, lastDone);
+  const heldHere = held !== null && held.exerciseIndex === index ? held.setIndex : -1;
+  const through = Math.max(activeSet, focused, lastDone, heldHere);
   const hidden = exercise.performed.length - (through + 1);
   const collapsed = !pair && exercise.performed.length > 4 && hidden >= 2 && openList !== focusKey;
   const hiddenLines = collapsed ? exercise.performed.slice(through + 1).map((row, offset) => {
@@ -995,7 +1001,8 @@ export default function TrainScreen({
     return weighs ? `${weight || '—'} × ${repsText(row.reps, holdUnit)}` : repsText(row.reps, holdUnit);
   }) : [];
   const moreRow = collapsed && (
-    <button type="button" key={`${exerciseKey}:more`} className="lg-li lg-li--more" aria-expanded="false" onClick={() => setOpenList(focusKey)}>
+    <button type="button" key={`${exerciseKey}:more`} className="lg-li lg-li--more" aria-expanded="false"
+      aria-label={`Show ${hidden} more sets`} onClick={() => setOpenList(focusKey)}>
       +{hidden} sets{hiddenLines.every((line) => line === hiddenLines[0]) ? ` · ${hiddenLines[0]} each` : ''}
     </button>
   );
@@ -1108,7 +1115,7 @@ export default function TrainScreen({
             onContextMenu={(event) => event.preventDefault()}
             onClick={() => { if (holding.current) holding.current = false; else setHowTo(exercise); }}>
             <Demo exerciseId={exercise.exerciseId} name={exercise.name} eager />
-            <span className="lg-thumb__play" aria-hidden="true"><Icon name="play_arrow" size={12} /></span>
+            <span className="lg-thumb__play" aria-hidden="true"><Icon name="play_arrow" size={16} /></span>
           </button>}
           <div className="lg-ex__text">
             <h2 className="aw-exercise__name">

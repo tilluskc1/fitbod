@@ -43,10 +43,11 @@ test('Today shows the plan, the same with or without an open workout (except the
     assert.match(text, /3 × 9 @ 15 kg each/);
     assert.doesNotMatch(text, /8 sets|2 × 9/);
     assert.match(text, /1 \/11 sets logged/, 'only the logged count reads from the open workout');
-    // (#486) The hero chip reads "In progress · 1 of 8" (the open session's own sets) and the dock
-    // reads "Resume workout" while open, agreeing with the resume row above them.
+    // (#486) The hero chip reads "In progress · 1 of 8" (the open session's own sets). (#512, D3) The
+    // dock steps aside while open: the resume row above is the one Resume control.
     assert.match(text, /In progress · 1 of 8/);
-    assert.match(text, /Resume workout/);
+    assert.match(render(true), /<div class="flow-dock" hidden="">/);
+    assert.doesNotMatch(render(false), /<div class="flow-dock" hidden/);
     // (#486) The hero chip and the dock's primary button read the open session on purpose; strip those
     // two elements from the raw markup (rather than their rendered text, which differs by design) before
     // comparing everything else.
@@ -62,6 +63,40 @@ test('Today shows the plan, the same with or without an open workout (except the
   }
 });
 
+
+// (#512, D3) A workout saved today: a Done chip and no dock. Extra work asked for since (a described day
+// from "Plan today with me", Switch or Ask) brings the dock back, so the day never dead-ends.
+test('#512: done today hides the dock behind a Done chip; a described day brings it back', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });
+  try {
+    const { default: TodayScreen } = await server.ssrLoadModule('/src/screens/TodayScreen.tsx');
+    const adapted = adaptWorkout(FULL_BODY_A, { minutes: 20, equipment: 'home' }, [], undefined);
+    const finished = completeSession(logSet(createSession({
+      id: 'done', name: 'Full Body A', dayIndex: 0, durationMin: 20,
+      exercises: toWorkoutExercises(adapted), now: '2026-10-31T10:00:00.000Z',
+    }), 0, 0, '2026-10-31T10:05:00.000Z'), { early: true, now: '2026-10-31T10:06:00.000Z' });
+    const noop = () => {};
+    const render = (described: unknown) => renderToStaticMarkup(createElement(TodayScreen, {
+      profile: { goal: 'Build Muscle', experience: 'Beginner', daysPerWeek: 3,
+        equipment: ['Dumbbell'], support: [], exclusions: [], loads: {}, name: 'Done today' },
+      program: FULL_BODY_A,
+      adapted: adaptWorkout(FULL_BODY_A, { minutes: 35, equipment: 'home' }, [], undefined),
+      equipment: 'home', adjusted: false, history: [finished], described,
+      now: new Date('2026-10-31T10:10:00.000Z'),
+      onPreview: noop, onAdjust: noop, onWhy: noop, onRestore: noop,
+      onOpenSettings: noop, onOpenExercise: noop,
+    }));
+    const doneHtml = render(null);
+    assert.match(doneHtml, /<div class="flow-dock" hidden="">/);
+    assert.match(doneHtml, /class="today today--undocked"/);
+    assert.match(doneHtml.replace(/<[^>]+>/g, ''), /Done · Full Body A · 1 set/);
+    const extra = render({ status: 'ready', gaps: [], reasons: [] });
+    assert.doesNotMatch(extra, /<div class="flow-dock" hidden/);
+    assert.doesNotMatch(extra, /t7-state--done/);
+  } finally {
+    await server.close();
+  }
+});
 
 test('Today preserves the actual fractional load in last performance', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });

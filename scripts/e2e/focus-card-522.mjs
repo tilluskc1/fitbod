@@ -115,7 +115,24 @@ const logOffset = (page) => page.evaluate(() => {
 });
 const exerciseOfCount = async (page) => ((await page.locator('#root').innerText()).match(/Exercise \d+ of \d+/g) ?? []).length;
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+/** (S7, #514) Every visible control in this state is at least 44x44 (the same rule as tap-targets-514). */
+async function targets(page, state, where) {
+  const small = await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button]')) {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      if (!(r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)) continue;
+      if (s.visibility === 'hidden' || s.display === 'none' || el.closest('[inert]') || el.closest('.sr-only')) continue;
+      if (s.position === 'absolute' && el.offsetWidth <= 1) continue;
+      if (r.width < 44 || r.height < 44) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
+    return out;
+  });
+  check(small.length === 0, `${where} ${state}: controls under 44x44: ${small.join('; ')}`);
+}
 async function shot(page, state, where) {
+  await targets(page, state, where);
   if (!SHOTS) return;
   // Lesson 29: let the screen settle (fonts, images, the rest-over flash) before the picture.
   await page.evaluate(() => document.fonts.ready);

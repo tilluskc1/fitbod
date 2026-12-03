@@ -120,6 +120,8 @@ const CALL_SITES: Array<[kind: 'done' | 'headsUp' | 'problem', starts: string]> 
   ['done', 'swapNotice(target.name'],
   ['done', 'removed'],
   ['done', 'message'],
+  // #519: the Sunday review was dismissed ("Saved to Progress › Weeks", with Undo).
+  ['done', 'message'],
   ['done', '`${name} is back in today\'s session.`'],
   ['done', '`Restored ${summary.newWorkouts} workouts.`'],
   ['done', "'Started with empty data.'"],

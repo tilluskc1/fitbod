@@ -65,9 +65,16 @@ async function onboard(page, unit = 'lb') {
  * (#380) Each working set's values as the lifter reads them: its list row ("Set 2, 135 lb × 8, edit"; "…, now" on the card's set, "…, logged, edit" once logged),
  * which follows the card's inputs keystroke by keystroke, and its "Set N logged" tick.
  */
+/** (#513) Later planned sets fold into "+N sets": open them so every set's row can be read. */
+async function expandRows(page) {
+  const more = page.locator('.lg-list .lg-li--more');
+  if (await more.count()) await more.first().click();
+}
+
 async function rows(page) {
+  await expandRows(page);
   const out = [];
-  for (const row of await page.locator('.lg-list button.lg-li').all()) {
+  for (const row of await page.locator('.lg-list button.lg-li:not(.lg-li--more)').all()) {
     const line = (await row.getAttribute('aria-label')).match(/^Set \d+, (.*) × (\d+)s?, (?:logged, edit|now|next|edit)$/ /* (#522) next: the set up while rest runs */);
     const weight = line?.[1] === '—' ? '' : (line?.[1] ?? '').replace(/ (lb|kg)$/, '');
     out.push({ weight, reps: line?.[2] ?? '', logged: (await row.locator('[aria-label$=" logged"]').count()) === 1 });
@@ -77,6 +84,7 @@ async function rows(page) {
 
 /** (#380) Put set `n` on the focus card (tap its row) unless it is already there. */
 async function onCard(page, n) {
+  await expandRows(page);
   const label = ((await page.locator('section.lg-focus').count()) ? await page.locator('section.lg-focus').getAttribute('aria-label') : '') ?? '' /* (#522) none during rest */;
   if (new RegExp(`(^|, )set ${n} of`, 'i').test(label)) return;
   // (#522) Past 4 rows the table folds to "+N sets": open it first.
@@ -135,7 +143,7 @@ try {
     // (#380) The only inputs are the focus card's: the set to log's weight and reps.
     const outside = await page.locator('.lg-body input:not(.lg-focus input)').count();
     check(outside === 0, `${where}: ${outside} input(s) outside the focus card`);
-    const hint = (await page.locator('.lg-coach').innerText()).match(/^Suggested start (\d+(?:\.\d+)?) lb\. Do 5 easy reps with it, then adjust set 1\.$/);
+    const hint = (await page.locator('.lg-coach').innerText()).match(/^Suggested start (\d+(?:\.\d+)?) lb\. Do 5 easy reps with it, then adjust\.$/);
     check(Boolean(hint), `${where}: hint line names the suggested start (${await page.locator('.lg-coach').innerText()})`);
     let r = await rows(page);
     check(hint && r[0].weight === hint[1], `${where}: set 1 shows the suggested ${hint?.[1]} (${r[0].weight})`);
@@ -216,14 +224,13 @@ try {
     // Keyboard open: the last set's weight is edited; its row and ✓ sit in the visible band.
     const last = r.length;
     const headerBottom = (await page.locator('.flow-header').boundingBox()).height;
-    for (const asked of [0, 344 - 60, 344]) {
+    for (const pan of [0, 344 - 60, 344]) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      // (#522) A phone pans the view up only as far as it takes to show the focused field above the keyboard.
-      // The focus card now sits high on the page (no chip row above it), so set 4's field is already above a
-      // 344 px keyboard and the full pans can no longer happen there: the pan is capped at what the field needs.
-      const fieldBottom = await (await cardCell(page, last)).evaluate((el) => el.getBoundingClientRect().bottom);
-      const shift = Math.min(asked, Math.max(0, Math.ceil(fieldBottom - (height - 344) + 8)));
       await (await cardCell(page, last)).focus();
+      // (#513) A phone pans the page up only as far as the focused field needs, never past the field's
+      // own top: with a one-line coach line the card can sit higher than 344, so cap the stand-in pan there.
+      const fieldTop = Math.floor((await (await cardCell(page, last)).boundingBox()).y);
+      const shift = Math.min(pan, fieldTop);
       await page.evaluate(([h, o]) => window.__fakeKeyboard(h, o), [height - 344, shift]);
       await page.waitForTimeout(50);
       const top = Math.max(shift, headerBottom);
@@ -233,7 +240,7 @@ try {
         const seen = await inBand(page, loc, top, bottom);
         check(seen.ok, `${tag}: set ${last} ${label} outside the visible band ${top}-${bottom} (${JSON.stringify(seen.box)})`);
       }
-      if (shift === 0 && width === 390) {
+      if (pan === 0 && width === 390) {
         // What the lifter sees: the visible band only.
         if (shots) await page.screenshot({ path: `${shots}/309-after-keyboard-${width}.png`, clip: { x: 0, y: 0, width, height: height - 344 } });
       }
