@@ -359,6 +359,11 @@ function resolvedPerformanceHistory(history: WorkoutRecord[], exerciseId: string
   return exercisePerformanceHistory(history, exerciseId, 'home');
 }
 
+/** (S9) Every completed session of this exercise on this setup, most recent first, with #188's fallback to home. */
+export function exercisePerformances(history: WorkoutRecord[], exerciseId: string, setup: SetupChoice = 'home'): ExercisePerformance[] {
+  return resolvedPerformanceHistory(history, exerciseId, setup);
+}
+
 /** The most recent completed session that contains this exercise on this setup (#188). */
 export function lastExercisePerformance(
   history: WorkoutRecord[],
