@@ -96,6 +96,7 @@ async function runOne(browserType, engine, width, height) {
     await logSet(page);
     await timer.waitFor();
     result = await underDock(page);
+    check(result.upNext, `${tag}: no "Up next" row on exercise 2`);
     check(result.hidden.length === 0, `${tag}: under the rest dock on exercise 2 at scroll end: ${result.hidden.join(' | ')}`);
     console.log(`${tag}: ok`);
   } finally {
