@@ -151,6 +151,6 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
   assert.equal(fingerprint(45, 45), '240 d8960f700103536a'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
-  assert.equal(fingerprint(60, 60), '720 44335d150cca3fcc'); // recomputed for #490's 188-exercise catalog
+  assert.equal(fingerprint(60, 60), '720 c56dd00337edf53e'); // recomputed for #489 review (a real vertical pull goes ahead of a pullover)
   assert.equal(fingerprint(60, 45), '240 9e353d990036b92e'); // Beginners only (#88); recomputed for #490's 188-exercise catalog
 });

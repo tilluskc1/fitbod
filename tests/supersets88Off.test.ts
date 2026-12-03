@@ -18,6 +18,8 @@ import type { Goal, Profile } from '../src/types.ts';
 // would silently capture the paired-on baseline instead of the pre-#88 one.
 // Rebaselined for #479 with `WRITE_FIXTURE=1` on the per-exercise tie order: the owner approved a
 // one-time reshuffle of every generated day, Beginners included (Krishna, 2026-12-02 8:07 AM PT).
+// Rebaselined for #489's review fix under that approval: a feasible real vertical pull goes ahead of a
+// pullover, so some Upper and Full Body days take the pulldown or pull-up the pullover used to displace.
 
 const KITS = {
   gym: { equipment: ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell'], support: ['Bench', 'Rack', 'Pull-up bar', 'Dip bars', 'Box', 'Ab wheel'] },

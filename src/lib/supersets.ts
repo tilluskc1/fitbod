@@ -60,6 +60,8 @@ const REGION: Record<MovementPattern, string> = {
   calf_raise: 'calf',
   core_flexion: 'core',
   core_stability: 'core',
+  pullover: 'pull',
+  plyometric: 'knee',
 };
 
 /** A barbell squat or hinge (back squat, deadlift, RDL, good morning): never paired (owner, 2026-11-13). */

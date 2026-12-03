@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exerciseById } from '../src/data/exercises.ts';
+import { EXERCISES, exerciseById } from '../src/data/exercises.ts';
+import { canPerform, capabilitiesFor } from '../src/lib/capabilities.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { buildPlan, generateWorkout } from '../src/lib/generator.ts';
 import { leadCompoundId, roleTarget } from '../src/lib/progression.ts';
@@ -20,11 +21,17 @@ const BASICS: Record<string, (pattern: string) => boolean> = {
   core: (p) => p === 'core_flexion' || p === 'core_stability',
 };
 
+// (#489) The generator's own rule: a pullover stands in only when no real vertical pull is performable and not excluded.
+const noRealVerticalPull = (profile: Profile) => !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull'
+  && canPerform(profile, exercise, capabilitiesFor(profile)) && !profile.exclusions.includes(exercise.id));
+
 function week(profile: Profile) {
   return buildPlan(profile).map((day, index) => ({ day, ids: generateWorkout(profile, day, index).exercises.map((e) => e.exerciseId) }));
 }
 function missing(profile: Profile) {
-  const patterns = week(profile).flatMap(({ ids }) => ids.map((id) => exerciseById(id)!.pattern));
+  const patterns = week(profile).flatMap(({ ids }) => ids.map((id) => exerciseById(id)!.pattern))
+    // (#489) A pullover counts as the vertical pull only where the generator lets it stand in for one.
+    .map((pattern) => (pattern === 'pullover' && noRealVerticalPull(profile) ? 'vertical_pull' : pattern));
   return Object.entries(BASICS).filter(([, has]) => !patterns.some(has)).map(([name]) => name);
 }
 

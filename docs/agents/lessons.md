@@ -465,6 +465,15 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    and on the branch, and put the row counts in the PR; file generator causes, do not rebaseline past them.
    Check: `docs/review/490-content-safety-pass.md` lists the sweep and its counts.
 
+56. **A timer that starts when the UI opens races anything the device does first.** #506: the voice
+   sheet's 2 s silence timer and 5 s stall watchdog started on mount, so on an iPhone they ran out
+   behind the permission prompt and before people began talking; Krishna needed 2–3 taps in the gym.
+   The fake recognizer in e2e fired nothing on start, so every test passed.
+   Rule: a timeout that waits on a browser/device service starts from that service's own "ready"
+   event (`onstart`, `onaudiostart`, `loadeddata`), and a slow start offers Try again, never a
+   session-long block. Fakes model the real delay.
+   Check: the e2e has a slow-start case (ready event a few seconds after the tap) that fails on the old code.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.

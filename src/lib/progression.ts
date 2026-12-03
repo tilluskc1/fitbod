@@ -46,6 +46,8 @@ const COMPOUND_PATTERNS: ReadonlySet<MovementPattern> = new Set<MovementPattern>
   'lunge',
   'hinge',
   'hip_extension',
+  // (#489) Two big muscles across one joint: timed and ranged as before its retag, but never a lead.
+  'pullover',
 ]);
 
 /** Isolation on a small muscle (calves, rear delts) earns its step at 20 reps. */
@@ -135,7 +137,8 @@ export function isCompound(exercise: Pick<Exercise, 'pattern' | 'muscles'>): boo
 
 /** The one lead predicate: a loaded compound. Bodyweight never takes the heavy sets (it cannot add load). */
 export function canLead(exercise: Pick<Exercise, 'pattern' | 'muscles' | 'equipment'> & { id?: string }): boolean {
-  return isCompound(exercise) && exercise.equipment !== 'Bodyweight' && !(exercise.id && NEVER_LEAD.has(exercise.id));
+  return isCompound(exercise) && exercise.equipment !== 'Bodyweight' && exercise.pattern !== 'pullover'
+    && !(exercise.id && NEVER_LEAD.has(exercise.id));
 }
 
 const canLeadId = (id: string): boolean => {
