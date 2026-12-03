@@ -1400,7 +1400,9 @@ export function SettingsSheet({
               <p className="settings-row__note" id="rest-cue-note">
                 {restCue === 'off'
                   ? 'Rest ends with a "Rest over" bar only.'
-                  : 'A two-note chime and a "Rest over" bar. Your music keeps playing.'}
+                  : restCue === 'vibrate'
+                    ? 'A vibration and a "Rest over" bar.'
+                    : 'A two-note chime and a "Rest over" bar. Your music keeps playing.'}
               </p>
             </div>
           </div>
