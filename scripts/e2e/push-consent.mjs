@@ -187,7 +187,14 @@ try {
       await fits(page, `${where} card`);
       await card(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await shot(page, 'card', width, height);
-      check(/Upper body|Lower body|Full body|Abs/.test(await card(page).locator('.reminders-ban b').innerText()), `${where}: example is not a planned day`);
+      // (product, #517) The example names the same day Today's header does: "Lower A today · 60 min",
+      // or on a rest day the next planned day and its weekday, "Lower A · Thu".
+      const badge = ((await page.locator('.tt-badge').first().textContent()) ?? '').trim();
+      const planned = badge.replace(/^Planned today · /i, '');
+      const example = (await card(page).locator('.reminders-ban b').innerText()).trim();
+      check(badge.toLowerCase().startsWith('planned today · ') && planned.length > 0, `${where}: no Today header to compare: ${badge}`);
+      const restDay = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].some((weekday) => example === `${planned} · ${weekday}`);
+      check(example === `${planned} today · 60 min` || restDay, `${where}: card example "${example}" does not match the header "${badge}"`);
 
       await card(page).getByRole('button', { name: 'Not now' }).click();
       check(!(await card(page).count()), `${where}: Not now left the card`);
@@ -216,6 +223,7 @@ try {
       check(saved && Array.isArray(saved.body?.plan?.days) && saved.body.plan.days.length > 0, `${where}: no plan sent on: ${JSON.stringify(saved?.body?.plan)}`);
       check(saved?.body?.plan?.done?.length === 1, `${where}: the finished workout is not in done`);
       check(saved?.body?.plan?.days?.every((day) => day.title && day.minutes === 60), `${where}: planned days without title/minutes`);
+      check(!saved?.body?.plan?.days?.some((day) => /^(Upper body|Lower body|Full body|Abs)$/.test(day.title)), `${where}: rotation words in the plan titles`);
       await settings.getByLabel('Time', { exact: true }).scrollIntoViewIfNeeded();
       await fits(page, `${where} settings`);
       await shot(page, 'settings-on', width, height);

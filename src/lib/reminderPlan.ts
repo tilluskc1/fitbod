@@ -1,24 +1,28 @@
 /**
- * (S10, #517) The small plan the phone sends the reminder server (see api/_lib/reminders.ts): the
- * week rotation's planned days (#476, rest days left out) from two days ago to about two weeks ahead,
- * and the recent dates with a finished workout. Pure, so it is unit-tested.
+ * (S10, #517) The small plan the phone sends the reminder server (see api/_lib/reminders.ts), and the
+ * consent card's example notification. Pure, so it is unit-tested.
+ *
+ * Names come from the same source as Today's header ("Planned today · Lower A"): the program sequence
+ * (`slotAt`), never the week rotation's day types (product, #517). The sequence has no dates, so the
+ * #476 week (the dated week Plan shows) only says which dates are training days: the first training
+ * day from today on gets the slot Today offers, the next ones the slots after it, in order. A missed
+ * day before today names the slot still waiting, since the cursor only moves on a finish or a skip.
  */
-import type { DayType, WeekPlan, WorkoutRecord } from '../types.ts';
+import type { AppState, WeekPlan, WorkoutRecord } from '../types.ts';
 import type { PlannedDay, ReminderPlan } from './push.ts';
 import { dayKey } from './plan.ts';
-import { composeWeek } from './weekRotation.ts';
+import { planSlots, slotAt } from './sequence.ts';
+import { composeWeek, currentWeekPlan } from './weekRotation.ts';
 
 export const PLAN_BACK_DAYS = 2;
 export const PLAN_AHEAD_DAYS = 13;
 const DONE_LIMIT = 14;
+/** The server refuses a longer title (api/_lib/reminders.ts LIMITS.title). */
+const TITLE_MAX = 40;
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** The words a reminder names a day by: "Upper body today · 35 min", "Lower body is still waiting". */
-export const REMINDER_TITLE: Record<Exclude<DayType, 'Rest'>, string> = {
-  Upper: 'Upper body',
-  Lower: 'Lower body',
-  Full: 'Full body',
-  Abs: 'Abs',
-};
+/** What the plan reads from the app's saved state. */
+export type ReminderSource = Pick<AppState, 'plan' | 'planRevision' | 'programCursor' | 'history' | 'weekPlan'>;
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
@@ -30,41 +34,56 @@ function finishedOn(workout: WorkoutRecord): string | null {
   return Number.isNaN(at) ? null : dayKey(new Date(at));
 }
 
+const fit = (name: string): string => {
+  const trimmed = name.trim();
+  return trimmed.length > TITLE_MAX ? `${trimmed.slice(0, TITLE_MAX - 1).trimEnd()}…` : trimmed;
+};
+
+/** Is `date` a training day in the dated week (#476)? Weeks after this one are composed from history. */
+function trainingDays(state: ReminderSource, now: Date): (date: Date) => boolean {
+  const current = currentWeekPlan(state.weekPlan, state.history, now);
+  const weeks = new Map<string, WeekPlan>([[current.weekStart, current]]);
+  return (date) => {
+    const key = dayKey(date);
+    const own = [...weeks.values()].find((plan) => plan.days.some((day) => day.date === key));
+    const plan = own ?? composeWeek(state.history, date);
+    weeks.set(plan.weekStart, plan);
+    const type = plan.days.find((day) => day.date === key)?.type;
+    return Boolean(type && type !== 'Rest');
+  };
+}
+
 export function reminderPlan({
-  week,
-  history,
+  state,
   now,
   minutes,
   nudge = true,
 }: {
-  /** This week's rotation, as Plan shows it (App's `currentWeekPlan`). */
-  week: WeekPlan;
-  history: WorkoutRecord[];
+  state: ReminderSource;
   now: Date;
   minutes: number;
   /** Missed-day nudge off: past days are left out, so the server has no missed day to nudge about. */
   nudge?: boolean;
 }): ReminderPlan {
   const today = dayKey(now);
-  const weeks = new Map<string, WeekPlan>([[week.weekStart, week]]);
-  const typeOn = (date: Date): DayType | undefined => {
-    const key = dayKey(date);
-    const own = [...weeks.values()].find((plan) => plan.days.some((day) => day.date === key));
-    const plan = own ?? composeWeek(history, date);
-    weeks.set(plan.weekStart, plan);
-    return plan.days.find((day) => day.date === key)?.type;
-  };
+  const slots = planSlots(state.plan);
+  const up = slotAt(state.plan, state.planRevision, state.programCursor);
   const length = Math.min(240, Math.max(1, Math.round(minutes)));
   const days: PlannedDay[] = [];
-  for (let offset = -PLAN_BACK_DAYS; offset <= PLAN_AHEAD_DAYS; offset += 1) {
-    const date = addDays(now, offset);
-    const key = dayKey(date);
-    if (!nudge && key < today) continue;
-    const type = typeOn(date);
-    if (!type || type === 'Rest') continue;
-    days.push({ date: key, title: REMINDER_TITLE[type], minutes: length });
+  if (up && slots.length > 0) {
+    const training = trainingDays(state, now);
+    let ahead = 0;
+    for (let offset = -PLAN_BACK_DAYS; offset <= PLAN_AHEAD_DAYS; offset += 1) {
+      const date = addDays(now, offset);
+      const key = dayKey(date);
+      if (!nudge && key < today) continue;
+      if (!training(date)) continue;
+      // Before today: the slot still waiting. From today on: the slot Today offers, then the next ones.
+      const slot = key < today ? up : slots[(up.index + ahead++) % slots.length];
+      days.push({ date: key, title: fit(slot.name), minutes: length });
+    }
   }
-  const finished = history
+  const finished = state.history
     .filter((workout) => workout.status === 'completed')
     .map(finishedOn)
     .filter((date): date is string => date !== null && date <= today);
@@ -72,11 +91,21 @@ export function reminderPlan({
   return { days, done };
 }
 
+/**
+ * The consent card's example notification: on a training day the server's own words ("Lower A today
+ * · 60 min"); on a rest day the next planned day and its weekday ("Lower A · Thu").
+ */
+export function reminderExample(plan: ReminderPlan, today: string): string | null {
+  const next = plan.days.find((day) => day.date >= today);
+  if (!next) return null;
+  if (next.date === today) return next.minutes ? `${next.title} today · ${next.minutes} min` : `${next.title} today`;
+  return `${next.title} · ${WEEKDAY[new Date(`${next.date}T12:00:00`).getDay()]}`;
+}
+
 /** "Tue · Thu · Fri": this week's planned weekdays, for the Settings Time row. */
 export function plannedWeekdays(week: WeekPlan): string {
-  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return week.days
     .filter((day) => day.type !== 'Rest')
-    .map((day) => names[new Date(`${day.date}T12:00:00`).getDay()])
+    .map((day) => WEEKDAY[new Date(`${day.date}T12:00:00`).getDay()])
     .join(' · ');
 }

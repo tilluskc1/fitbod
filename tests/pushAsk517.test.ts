@@ -14,8 +14,10 @@ import {
   type PushAskState,
 } from '../src/lib/pushAsk.ts';
 import { cleanPlan, reminderFor } from '../api/_lib/reminders.ts';
-import { plannedWeekdays, reminderPlan } from '../src/lib/reminderPlan.ts';
-import type { WeekPlan, WorkoutRecord } from '../src/types.ts';
+import { plannedWeekdays, reminderExample, reminderPlan, type ReminderSource } from '../src/lib/reminderPlan.ts';
+import { buildPlan } from '../src/lib/generator.ts';
+import { slotAt } from '../src/lib/sequence.ts';
+import type { Profile, WeekPlan, WorkoutRecord } from '../src/types.ts';
 
 // #517 S10: when Today asks to turn on reminders (Piper-approved policy) and the plan the phone sends.
 const DAY = 86_400_000;
@@ -83,7 +85,7 @@ test('#517 hour labels', () => {
   assert.deepEqual([0, 7, 12, 18].map(hourLabel), ['12 AM', '7 AM', '12 PM', '6 PM']);
 });
 
-// The plan: week rotation days, rest days out, two days back to about two weeks ahead.
+// The plan: names from Today's slot sequence, dates from the week Plan shows, rest days out.
 const week: WeekPlan = {
   weekStart: '2026-11-30',
   builtAt: '2026-11-30T08:00:00.000Z',
@@ -99,28 +101,73 @@ const week: WeekPlan = {
 };
 const finished = (date: string): WorkoutRecord =>
   ({ id: date, date: `${date}T09:00:00`, endedAt: `${date}T09:45:00`, name: 'Upper A', dayIndex: 0, status: 'completed', completedEarly: false, exercises: [] }) as WorkoutRecord;
+const fourDays = buildPlan({ daysPerWeek: 4 } as Profile);
+const seeded = (over: Partial<ReminderSource> = {}): ReminderSource => ({
+  plan: fourDays,
+  planRevision: 0,
+  programCursor: { revision: 0, seq: 1 },
+  history: [finished('2026-11-30'), finished('2026-11-10')],
+  weekPlan: week,
+  ...over,
+});
+/** What Today's header names ("Planned today · …"): App passes `slotAt(...).name` to TodayTalk. */
+const header = (state: ReminderSource) => slotAt(state.plan, state.planRevision, state.programCursor)?.name;
 
-test('#517 plan: planned days from 2 days ago to 13 ahead, rest days out, server accepts it', () => {
-  const history = [finished('2026-11-30'), finished('2026-11-10')];
-  const plan = reminderPlan({ week, history, now: start, minutes: 35 });
+test('#517 plan: the title for today is exactly what the Today header shows, for the same saved state', () => {
+  const thursday = new Date('2026-12-03T18:00:00');
+  for (const seq of [0, 1, 2, 3, 6]) {
+    const state = seeded({ programCursor: { revision: 0, seq } });
+    const plan = reminderPlan({ state, now: thursday, minutes: 60 });
+    assert.equal(plan.days.find((day) => day.date === '2026-12-03')?.title, header(state), `seq ${seq}`);
+    assert.equal(reminderExample(plan, '2026-12-03'), `${header(state)} today · 60 min`);
+  }
+  // A cursor from an older plan revision reads as the first slot, on both.
+  const stale = seeded({ planRevision: 2, programCursor: { revision: 1, seq: 3 } });
+  assert.equal(reminderPlan({ state: stale, now: thursday, minutes: 60 }).days.find((day) => day.date === '2026-12-03')?.title, header(stale));
+});
+
+test('#517 plan: later training days take the next slots in order; rest days out; server accepts it', () => {
+  const state = seeded();
+  const plan = reminderPlan({ state, now: start, minutes: 35 });
   assert.ok(cleanPlan(plan), 'passes the server shape check');
   const dates = plan.days.map((day) => day.date);
   assert.equal(dates[0], '2026-11-30');
   assert.ok(dates.every((date) => date >= '2026-11-30' && date <= '2026-12-15'));
   assert.ok(!dates.includes('2026-12-02') && !dates.includes('2026-12-06'), 'rest days left out');
+  const names = fourDays.map((day) => day.name);
+  const up = header(state);
+  assert.equal(up, names[1]);
+  // Missed days before today name the slot still waiting; from today on, the sequence in order.
   assert.deepEqual(plan.days.slice(0, 2), [
-    { date: '2026-11-30', title: 'Upper body', minutes: 35 },
-    { date: '2026-12-01', title: 'Lower body', minutes: 35 },
+    { date: '2026-11-30', title: up, minutes: 35 },
+    { date: '2026-12-01', title: up, minutes: 35 },
   ]);
+  assert.deepEqual(plan.days.filter((day) => day.date > '2026-12-02').slice(0, 4).map((day) => day.title), [names[1], names[2], names[3], names[0]]);
+  assert.ok(plan.days.every((day) => names.includes(day.title)), 'no rotation day-type words');
   assert.ok(dates.some((date) => date > '2026-12-06'), 'next week is planned too');
   assert.deepEqual(plan.done, ['2026-11-10', '2026-11-30']);
-  // Yesterday (Lower) was missed and today is a rest day: the server nudges about it.
-  assert.equal(reminderFor(plan, '2026-12-02')?.kind, 'missed');
-  assert.equal(reminderFor(plan, '2026-12-03')?.title, 'Upper body today · 35 min');
+  // Yesterday was missed and today is a rest day: the server nudges about the slot still waiting.
+  assert.deepEqual(reminderFor(plan, '2026-12-02'), { ...reminderFor(plan, '2026-12-02')!, kind: 'missed', title: `${up} is still waiting` });
+  assert.equal(reminderFor(plan, '2026-12-03')?.title, `${up} today · 35 min`);
+});
+
+test('#517 example on a rest day: the next planned day with its weekday', () => {
+  const state = seeded();
+  const plan = reminderPlan({ state, now: start, minutes: 35 });
+  assert.equal(reminderExample(plan, '2026-12-02'), `${header(state)} · Thu`);
+  assert.equal(reminderExample({ days: [], done: [] }, '2026-12-02'), null);
+});
+
+test('#517 plan: no saved plan yet, no planned days; long names fit the server', () => {
+  assert.deepEqual(reminderPlan({ state: seeded({ plan: [] }), now: start, minutes: 35 }).days, []);
+  const long = seeded({ plan: [{ name: 'A very long custom day name that keeps on going', focus: ['Chest'] }], programCursor: null });
+  const plan = reminderPlan({ state: long, now: start, minutes: 35 });
+  assert.ok(cleanPlan(plan));
+  assert.ok(plan.days.every((day) => day.title.length <= 40));
 });
 
 test('#517 plan: missed-day nudge off leaves past days out, so no nudge', () => {
-  const plan = reminderPlan({ week, history: [], now: start, minutes: 35, nudge: false });
+  const plan = reminderPlan({ state: seeded({ history: [] }), now: start, minutes: 35, nudge: false });
   assert.ok(plan.days.every((day) => day.date >= '2026-12-02'));
   assert.equal(reminderFor(plan, '2026-12-02'), null);
 });
