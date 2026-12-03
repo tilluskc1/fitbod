@@ -90,16 +90,26 @@ test('#489: every pullover is pattern pullover, never a vertical pull, and never
   }
 });
 
-test('#489: with a real vertical pull in the kit, the generator never picks a pullover', () => {
+// Product, 2026-12-02: a Chest-primary pullover is a chest accessory on a day that trains Chest; that is
+// the only place a pullover shows up beside a real vertical pull, and it never covers Pulling there.
+const chestAccessory = (exercise: Exercise, focus: string[]) => exercise.muscles[0] === 'Chest' && focus.includes('Chest');
+
+test('#489: with a real vertical pull in the kit, a pullover is only ever a chest accessory on a Chest day', () => {
   for (const days of [2, 3, 4, 5, 6]) {
     for (const [label, profile] of [
       ['gym', at(...GYM, days)],
       ['dumbbells + bench + pull-up bar', at(['Dumbbell'], ['Bench', 'Pull-up bar'], days)],
       ['machines', at(['Dumbbell', 'Machine', 'Cable'], ['Bench'], days)],
     ] as const) {
-      for (const { name, picked } of week(profile)) {
-        assert.ok(!picked.some((exercise) => exercise.pattern === 'pullover'), `${label} ${days}d ${name}: ${picked.map((e) => e.id).join(', ')}`);
-      }
+      buildPlan(profile).forEach((day, index) => {
+        const session = generateWorkout(profile, day, index);
+        const picked = session.exercises.map((entry) => exerciseById(entry.exerciseId)!);
+        const at = `${label} ${days}d ${day.name}: ${picked.map((e) => e.id).join(', ')}`;
+        for (const exercise of picked.filter((item) => item.pattern === 'pullover')) {
+          assert.ok(chestAccessory(exercise, day.focus), at);
+          assert.ok(!session.feasibility.coverage.some((item) => item.exerciseIds.includes(exercise.id)), `${at}: covers nothing`);
+        }
+      });
     }
   }
 });
@@ -110,7 +120,9 @@ test('#489: with no real vertical pull (home dumbbells + bench), a pullover is t
       const ids = picked.map((exercise) => exercise.id);
       const hasPullover = picked.some((exercise) => exercise.pattern === 'pullover');
       if (/^Pull/.test(name)) assert.ok(hasPullover, `${days}d ${name}: ${ids.join(', ')}`);
-      if (/^(Push|Legs|Lower)/.test(name)) assert.ok(!hasPullover, `${days}d ${name}: ${ids.join(', ')}`);
+      if (/^(Legs|Lower)/.test(name)) assert.ok(!hasPullover, `${days}d ${name}: ${ids.join(', ')}`);
+      // On a Push day only the Chest-primary (bent-arm) pullover, as a chest accessory.
+      if (/^Push/.test(name)) assert.ok(picked.every((exercise) => exercise.pattern !== 'pullover' || exercise.muscles[0] === 'Chest'), `${days}d ${name}: ${ids.join(', ')}`);
     }
   }
   // Excluding every real vertical pull opens the stand-in on a gym too.

@@ -141,6 +141,11 @@ export interface GeneratedSession {
   thirds?: string[];
 }
 
+/** (#489) A pullover fills a day's slots as the vertical-pull-shaped move it was before its retag, so
+ *  the slot counts (one of a pattern, a new movement for its muscle) treat it like one. It still never
+ *  covers Pulling and never leads: coverage and the lead read its real pattern. */
+const slotPattern = (exercise: Exercise) => (exercise.pattern === 'pullover' ? 'vertical_pull' : exercise.pattern);
+
 /**
  * Coverage-first, seeded selection, up to `target` exercises in priority order.
  *
@@ -161,13 +166,15 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   // (#489, Coach 2026-12-02) A pullover is a chest/lat stretch, not a pull. It is picked only as the
   // last-resort stand-in for a vertical pull, on a day that must pull, when the lifter has no real
   // vertical pull (the #174 home Pull day: dumbbells and a bench, no bar). It never covers Pulling.
+  // A Chest-primary pullover (the bent-arm one) is also a legitimate chest accessory on a day that
+  // trains Chest (product, 2026-12-02): a non-main filler, never a lead, never counted as a pull.
   const available = (exercise: Exercise) => canPerform(profile, exercise, caps) && !exclusions.has(exercise.id);
   const pulloverStandsIn = requirements.some((requirement) => requirement.anyOf.includes('vertical_pull'))
     && !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && available(exercise));
   const eligible = EXERCISES.filter(
     (exercise) =>
       available(exercise) &&
-      (exercise.pattern !== 'pullover' || pulloverStandsIn) &&
+      (exercise.pattern !== 'pullover' || pulloverStandsIn || (exercise.muscles[0] === 'Chest' && day.focus.includes('Chest'))) &&
       // A 'more' is the user asking for it, so it may go off the day's pattern (#120).
       (isRelevantToDay(exercise, day) ||
         (profile.preferences?.[exercise.id] === 'more' && day.focus.includes(exercise.muscles[0]))),
@@ -211,7 +218,7 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   const cap = (muscle: MuscleGroup) => muscleCap(profile.experience, profile.sessionMinutes ?? 35, day.focus.includes(muscle));
   const canTake = (exercise: Exercise, allowDuplicatePattern: boolean, perMuscle = 2): boolean => {
     if (picked.some((item) => item.id === exercise.id || areIncompatible(item.id, exercise.id))) return false;
-    const patterns = patternCounts.get(exercise.pattern) ?? 0;
+    const patterns = patternCounts.get(slotPattern(exercise)) ?? 0;
     const primary = exercise.muscles[0];
     if (CORE_PATTERNS.has(exercise.pattern)) {
       if (patterns >= 1) return false;
@@ -229,7 +236,7 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   const covering = new Set<Exercise>();
   const take = (exercise: Exercise) => {
     picked.push(exercise);
-    patternCounts.set(exercise.pattern, (patternCounts.get(exercise.pattern) ?? 0) + 1);
+    patternCounts.set(slotPattern(exercise), (patternCounts.get(slotPattern(exercise)) ?? 0) + 1);
     const primary = exercise.muscles[0];
     primaryMuscleCounts.set(primary, (primaryMuscleCounts.get(primary) ?? 0) + 1);
   };
@@ -296,13 +303,13 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   // the day has less of; a tie goes to the lead's (a second row beside a chin-up).
   const further = (perMuscle: (muscle: MuscleGroup) => number, third = false) => {
     const leadPattern = pickLead(picked, day.focus)?.pattern;
-    const used = (exercise: Exercise) => 2 * (patternCounts.get(exercise.pattern) ?? 0) + Number(exercise.pattern !== leadPattern);
+    const used = (exercise: Exercise) => 2 * (patternCounts.get(slotPattern(exercise)) ?? 0) + Number(slotPattern(exercise) !== leadPattern);
     // A third (#96) is a loaded move wherever the kit loads the muscle (no push-up as a gym's third press),
     // and a new movement for it: an incline or a fly beside a flat press, never a second flat press.
     const loaded = (muscle: MuscleGroup) => eligible.some((exercise) => exercise.muscles[0] === muscle && exercise.equipment !== 'Bodyweight');
     // Against everything the day already trains the muscle with, a compound third adds a pattern (an
     // incline press also pushes up; no pulldown or pullover beside a chin-up), and an isolation is no copy.
-    const patterns = (exercise: Exercise) => [exercise.pattern, ...(exercise.secondaryPatterns ?? [])];
+    const patterns = (exercise: Exercise) => [slotPattern(exercise), ...(exercise.secondaryPatterns ?? [])];
     const newMovement = (exercise: Exercise) => {
       const trained = picked.filter((item) => item.muscles.includes(exercise.muscles[0]));
       return isCompound(exercise)
@@ -326,7 +333,7 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   const freed = extraCore && further(() => 3);
   if (extraCore) {
     picked.splice(picked.indexOf(extraCore), 1);
-    patternCounts.set(extraCore.pattern, (patternCounts.get(extraCore.pattern) ?? 1) - 1);
+    patternCounts.set(slotPattern(extraCore), (patternCounts.get(slotPattern(extraCore)) ?? 1) - 1);
     primaryMuscleCounts.set(extraCore.muscles[0], (primaryMuscleCounts.get(extraCore.muscles[0]) ?? 1) - 1);
     if (freed) take(freed);
   }
@@ -389,7 +396,7 @@ export function generateWorkout(
   // isolation and second presses before a movement the day has only once.
   const leadFirst = lead ? [lead, ...picked.filter((exercise) => exercise !== lead)] : picked;
   const firstOfMovement = new Set(leadFirst.filter((exercise, index) => isCompound(exercise)
-    && leadFirst.findIndex((item) => isCompound(item) && item.pattern === exercise.pattern) === index));
+    && leadFirst.findIndex((item) => isCompound(item) && slotPattern(item) === slotPattern(exercise)) === index));
   const tier = (exercise: Exercise) => (exercise === lead ? 0 : firstOfMovement.has(exercise) ? 1 : 2);
   // Within a tier the day's first focus outlasts the rest when time runs short: a Pull day keeps
   // its second back movement before a curl (#155 under the honest time model, #132).
