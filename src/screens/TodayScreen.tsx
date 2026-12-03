@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { goalLine } from '../lib/goalLine';
 import type { MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { INSTALL_NOTE } from '../lib/install';
@@ -355,6 +356,8 @@ export default function TodayScreen({
                 {name}.
               </button>
             </h1>
+            {/* (S8) The goal stays in front of the lifter; same line as the Coach tab. */}
+            <p className="today__goal">{goalLine(profile.goal, history, now)}</p>
           </div>
           <button className="avatar-btn" onClick={onOpenSettings} aria-label="Open profile and settings">
             {initials(name)}

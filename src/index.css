@@ -2572,6 +2572,19 @@ body {
   color: var(--on-surface-variant);
 }
 
+.today__goal {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+@media (max-height: 800px) {
+  /* (S8) The goal line's height comes out of Today's gaps on shorter phones, so "Plan today with me"
+     still clears the dock by 8px+ (#256, #276) at 360x780 and 390x650. */
+  .today { gap: 14px; }
+}
+
 .today__name {
   font-size: 28px;
   line-height: 34px;
