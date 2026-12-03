@@ -2,7 +2,9 @@ import { EXERCISES } from '../data/exercises.ts';
 import { GYM_ITEM_IDS, orderedItems } from '../data/gymItems.ts';
 import { isAdditionId } from './additionId.ts';
 import { readNote } from './notes.ts';
+import { BODY_LIMITS, MAX_BODY_ENTRIES } from './bodyLimits.ts';
 import type {
+  BodyEntry,
   AppState,
   Equipment,
   ExercisePreference,
@@ -133,6 +135,13 @@ function oneOf<T extends string>(value: unknown, path: string, options: readonly
 function isoDate(value: unknown, path: string): string {
   const text = string(value, path);
   if (Number.isNaN(Date.parse(text))) fail(path, 'expected an ISO-8601 date');
+  return text;
+}
+
+/** (#520) A local calendar day key, `YYYY-MM-DD`. */
+function dayKeyText(value: unknown, path: string): string {
+  const text = string(value, path);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text))) fail(path, 'expected a YYYY-MM-DD day');
   return text;
 }
 
@@ -417,6 +426,37 @@ function muscleList(value: unknown, path: string): MuscleGroup[] {
 
 const MAX_SEQ = 1_000_000;
 
+/** (#520) A measured value in range, or absent. Out of range or the wrong type is refused, like any logged value. */
+function bodyValue(value: unknown, path: string, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) fail(path, 'expected a finite number');
+  if (value < min || value > max) fail(path, `must be between ${min} and ${max}`);
+  return value;
+}
+
+/**
+ * (#520) The body log: well-formed entries with unique ids, oldest first. One entry per day is kept by the save,
+ * not checked here: a phone that changed time zone may see two saves on one local day, and that must still load.
+ */
+function validateBodyLog(value: unknown): BodyEntry[] {
+  const ids = new Set<string>();
+  const entries = array(value, 'state.bodyLog', MAX_BODY_ENTRIES).map((item, i) => {
+    const path = `state.bodyLog[${i}]`;
+    const raw = record(item, path);
+    const entry: BodyEntry = {
+      id: nonEmptyString(raw.id, `${path}.id`),
+      date: isoDate(raw.date, `${path}.date`),
+      weightKg: bodyValue(raw.weightKg, `${path}.weightKg`, BODY_LIMITS.weightKg.min, BODY_LIMITS.weightKg.max),
+    };
+    for (const key of ['waistCm', 'chestCm', 'armCm'] as const) {
+      if (raw[key] !== undefined) entry[key] = bodyValue(raw[key], `${path}.${key}`, BODY_LIMITS.lengthCm.min, BODY_LIMITS.lengthCm.max);
+    }
+    if (ids.has(entry.id)) fail(`${path}.id`, `duplicate body entry id "${entry.id}"`);
+    ids.add(entry.id);
+    return entry;
+  });
+  return entries.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+
 /** A cursor with no revision is the first slot of the current plan. */
 function validateCursor(value: unknown, revision: number): { revision: number; seq: number } {
   if (value === null || value === undefined) return { revision, seq: 0 };
@@ -586,6 +626,10 @@ function normaliseState(value: unknown): AppState {
       : raw.weekPlan === null
         ? null
         : validateWeekPlan(raw.weekPlan, 'state.weekPlan');
+  // (#520) Optional and written only when present: absent until the first weigh-in or skip.
+  const bodyLog = raw.bodyLog === undefined ? undefined : validateBodyLog(raw.bodyLog);
+  const bodyPromptSkippedWeek =
+    raw.bodyPromptSkippedWeek === undefined ? undefined : dayKeyText(raw.bodyPromptSkippedWeek, 'state.bodyPromptSkippedWeek');
 
   const ids = new Set<string>();
   for (const workout of [...history, ...(current ? [current] : [])]) {
@@ -605,6 +649,8 @@ function normaliseState(value: unknown): AppState {
     ...(lastBackupAt === undefined ? {} : { lastBackupAt }),
     ...(installNoteDismissals === undefined ? {} : { installNoteDismissals }),
     ...(weekPlan === undefined ? {} : { weekPlan }),
+    ...(bodyLog === undefined ? {} : { bodyLog }),
+    ...(bodyPromptSkippedWeek === undefined ? {} : { bodyPromptSkippedWeek }),
   };
 }
 

@@ -14,7 +14,7 @@ interface Props {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  variant?: 'default' | 'adjust' | 'settings' | 'feedback' | 'switch' | 'gym' | 'player' | 'voice';
+  variant?: 'default' | 'adjust' | 'settings' | 'feedback' | 'switch' | 'gym' | 'player' | 'voice' | 'body';
   headingId?: string;
   /** (#430) A selector inside the sheet that takes first focus instead of Close: a confirm's Cancel. */
   initialFocus?: string;

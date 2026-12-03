@@ -128,6 +128,7 @@ import
 import
  type {
   AppState,
+  BodyEntry,
   PerformedSet,
   WorkoutRecord,
   Profile,
@@ -190,6 +191,11 @@ import type { Picks } from './lib/switchPick';
 import { opensOnSplash, splashAfterAdopt } from './lib/firstScreen';
 import { done, headsUp, problem, toastShows, claimsSave, dropSaveClaim, TOAST_MS, type Notice } from './lib/notices';
 import { DoneToast, MessageCard, NoticeCard } from './components/ui/Notices';
+import BodyCheckIn from './components/BodyCheckIn';
+import BodyEntrySheet from './components/BodyEntrySheet';
+import BodyTrendCard, { AddBodyButton } from './components/BodyTrendCard';
+import { checkInCopy, showCheckIn, upsertEntry } from './lib/bodyLog';
+import { weekKeyOf } from './lib/weeklyStreak';
 import
  Onboarding from './components/Onboarding';
 import
@@ -252,7 +258,9 @@ type SheetState =
   // (#432) Ask's Add exercise: a library row joins the open workout only.
   | { kind: 'add' }
   | { kind: 'confirm'; change: ProfileChange }
-  | { kind: 'delete-workout'; workoutId: string };
+  | { kind: 'delete-workout'; workoutId: string }
+  // (#520) This week's numbers: weight and optional measurements.
+  | { kind: 'body' };
 
 interface SaveUi {
   kind: 'idle' | 'saved' | 'error';
@@ -717,6 +725,13 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   );
 
   const current = state.current;
+  // (#520) Today's Weekly check-in: no weigh-in this Monday–Sunday week, not skipped, no workout open.
+  const checkInShown = showCheckIn({
+    log: state.bodyLog,
+    skippedWeek: state.bodyPromptSkippedWeek,
+    now: today,
+    workoutOpen: Boolean(current),
+  });
   /** (#88) The running session's supersets: the pairs stored when it started, never re-derived. */
   const currentPairs = useMemo(() => (current ? storedPairs(current.exercises) : []), [current]);
   // (#432) The logger with an added library row needs the index now, not at idle, to log it as its family.
@@ -1809,6 +1824,22 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setNotice(done('Workout deleted.'));
   };
 
+  /** (#520) Save a weigh-in; a second save on the same local day replaces that day's entry. */
+  const saveBody = (entry: Omit<BodyEntry, 'id' | 'date'>) => {
+    const at = new Date();
+    closeSheet();
+    setState((currentState) => ({
+      ...currentState,
+      bodyLog: upsertEntry(currentState.bodyLog, { id: uid(), date: at.toISOString(), ...entry }),
+    }));
+  };
+
+  /** (#520) Skip this week's check-in: this Monday–Sunday week only. */
+  const skipBodyWeek = () => {
+    closeSheet();
+    setState((currentState) => ({ ...currentState, bodyPromptSkippedWeek: weekKeyOf(new Date()) }));
+  };
+
   /** (#307) × on Today's install note: this browser's choice, at most two dates. */
   const dismissInstall = () =>
     setState((currentState) => ({
@@ -2219,6 +2250,13 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             now={today}
             week={weekPlan}
             nextNames={nextNames}
+            bodyCheckIn={checkInShown ? (
+              <BodyCheckIn
+                copy={checkInCopy(state.bodyLog, today, unit)}
+                onAdd={() => setSheet({ kind: 'body' })}
+                onSkip={skipBodyWeek}
+              />
+            ) : undefined}
             workoutOpen={Boolean(current)}
             logged={openDone}
             openRow={openRow}
@@ -2328,6 +2366,12 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             // (#294) The empty state's one action: today's preview, as Today's Preview button.
             onStartToday={() => setSheet({ kind: 'preview' })}
             startDisabled={liveProgram.exercises.length === 0}
+            body={
+              <>
+                <BodyTrendCard log={state.bodyLog} unit={unit} />
+                <AddBodyButton onAdd={() => setSheet({ kind: 'body' })} />
+              </>
+            }
           />
         )}
         {tab === 'coach' && (
@@ -2405,6 +2449,17 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         />
       )}
 
+      {sheet.kind === 'body' && profile && (
+        <BodyEntrySheet
+          log={state.bodyLog}
+          unit={unit}
+          now={today}
+          canSkip={checkInShown}
+          onSave={saveBody}
+          onSkip={skipBodyWeek}
+          onClose={closeSheet}
+        />
+      )}
       {sheet.kind === 'length' && profile && (
         <DurationSheet
           options={lengthOptions(defaultProgram, constraints, profile.exclusions ?? [], profile.sessionMinutes ?? 35, (minutes) => programFor({ ...constraints, minutes }), profile.goal, fitPairing)}
