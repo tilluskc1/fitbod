@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { betaReport, formatBetaReport, DUPLICATE_MS, WINDOW_MS } from '../src/lib/betaRetention.ts';
+import { betaReport, formatBetaReport, testerRows, formatTesterRows, DUPLICATE_MS, WINDOW_MS } from '../src/lib/betaRetention.ts';
 import type { UsageEvent } from '../src/lib/events.ts';
 
 const NOW = new Date('2026-12-20T12:00:00Z');
@@ -61,4 +61,16 @@ test('report text shows count and rate', () => {
   const text = formatBetaReport(betaReport([done('a1111111', 10 * DAY), done('a1111111', 9 * DAY), done('b2222222', 10 * DAY)], NOW));
   assert.match(text, /1 of 2 testers, 50%/);
   assert.match(text, /learning signal, not proof/);
+});
+
+test('testerRows lists every tester by 8-character id with workouts and group', () => {
+  const rows = testerRows([
+    done('aaaaaaaa1111', 12 * DAY), done('aaaaaaaa1111', 9 * DAY),
+    done('bbbbbbbb2222', 2 * DAY),
+    ev('cccccccc3333', 'workout-started', ago(DAY)),
+  ], NOW);
+  assert.deepEqual(rows.map((r) => [r.id, r.workouts, r.group]), [
+    ['aaaaaaaa', 2, 'eligible'], ['bbbbbbbb', 1, 'in-window'], ['cccccccc', 0, 'no-workout'],
+  ]);
+  assert.match(formatTesterRows(rows), /aaaaaaaa.*2 workouts/);
 });

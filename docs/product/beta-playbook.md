@@ -8,6 +8,8 @@ Of testers whose first completed workout is a full 7 days old, how many saved a 
 
     node scripts/beta-report.mjs --token "$(gcloud auth print-access-token)" --exclude <test id prefix>,<test id prefix>
 
+Don't know the test ids? Run the same command with `--list` instead of `--exclude`: it prints every tester (8-character id, workouts, first workout date, group) so you can pick the test accounts, then run it again with `--exclude`.
+
 No token? Export the `events` documents to a JSON file and run `node scripts/beta-report.mjs --file events.json`.
 It prints "N of M testers, X%", then two groups kept out of the rate and shown separately: testers still inside their first 7 days, and testers with no completed workout yet.
 Source: anonymous usage events only (#359). Counted: `workout-finished`. Ignored: starts (drafts) and cut-short saves. Two finishes by one tester under 30 minutes apart count as one (duplicate save). Test accounts: pass their tester ids (8-character prefixes are fine, as /admin shows them).

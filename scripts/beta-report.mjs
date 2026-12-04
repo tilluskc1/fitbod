@@ -1,8 +1,8 @@
-// Beta retention report: node scripts/beta-report.mjs (--file events.json | --token <access token>) [--exclude id,id]
+// Beta retention report: node scripts/beta-report.mjs (--file events.json | --token <access token>) [--list | --exclude id,id]
 // Reads anonymous usage events only (tester id, event name, time). Prints the count, the rate and the two groups left out.
 import { readFileSync } from 'node:fs';
 import { eventOf } from '../src/lib/adminData.ts';
-import { betaReport, formatBetaReport } from '../src/lib/betaRetention.ts';
+import { betaReport, formatBetaReport, testerRows, formatTesterRows } from '../src/lib/betaRetention.ts';
 import { FIREBASE } from '../src/lib/firebase.ts';
 
 const args = process.argv.slice(2);
@@ -35,4 +35,5 @@ async function fetchDocs() {
 
 const docs = file ? JSON.parse(readFileSync(file, 'utf8')) : await fetchDocs();
 const events = docs.map(eventOf).filter(Boolean);
-console.log(formatBetaReport(betaReport(events, new Date(), exclude)));
+if (args.includes('--list')) console.log(formatTesterRows(testerRows(events, new Date())));
+else console.log(formatBetaReport(betaReport(events, new Date(), exclude)));

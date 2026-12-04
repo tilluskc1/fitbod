@@ -91,3 +91,34 @@ export function formatBetaReport(report: BetaReport): string {
     `${report.testers} testers seen in total. A 5-10 person beta is a learning signal, not proof of retention.`,
   ].join('\n');
 }
+
+export interface TesterRow {
+  /** First 8 characters of the tester id, as /admin shows it. */
+  id: string;
+  workouts: number;
+  firstWorkout: string | null;
+  group: 'eligible' | 'in-window' | 'no-workout';
+}
+
+/** Every tester, one row each, so a person can pick which ids are test accounts to exclude. */
+export function testerRows(events: UsageEvent[], now: Date): TesterRow[] {
+  const byTester = new Map<string, number[]>();
+  for (const event of events) {
+    const list = byTester.get(event.testerId) ?? [];
+    const time = Date.parse(event.createdAt);
+    if (event.event === 'workout-finished' && Number.isFinite(time)) list.push(time);
+    byTester.set(event.testerId, list);
+  }
+  return [...byTester.entries()].map(([id, times]) => {
+    const done = completedTimes(times);
+    const group: TesterRow['group'] = done.length === 0 ? 'no-workout' : now.getTime() - done[0] < WINDOW_MS ? 'in-window' : 'eligible';
+    return { id: id.slice(0, 8), workouts: done.length, firstWorkout: done.length ? new Date(done[0]).toISOString().slice(0, 10) : null, group };
+  }).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export function formatTesterRows(rows: TesterRow[]): string {
+  return [
+    'Testers (first 8 characters of the id). Pass the test accounts to --exclude id,id:',
+    ...rows.map((r) => `  ${r.id}  ${r.workouts} workouts  first ${r.firstWorkout ?? 'none'}  ${r.group}`),
+  ].join('\n');
+}
