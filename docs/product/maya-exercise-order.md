@@ -1,6 +1,6 @@
 # Maya exercise frames: generation order (#496)
 
-Ranked by how often the planner picks each exercise across 486 profile combinations (3 splits × 6 home/gym kits × 3 levels × 2 goals × 3 lengths). Krishna's own plan is saved on his phone and can't be read here. Tier 1 is every exercise with no photo that the planner actually uses, which is where his empty boxes came from.
+Ranked by how often the planner picks each exercise across a sweep of generated profiles (3 splits × 6 home/gym kits × 3 levels × goals × 3 lengths; the exact total was not recorded). Krishna's own plan is saved on his phone and can't be read here. Tier 1 is every exercise with no photo that the planner actually uses, which is where his empty boxes came from.
 
 Every frame: Maya, plain black tee and shorts, white trainers, simple home gym (grey wall, wood floor). The camera is fixed between the start and end frames. Output 850×567 as `public/exercises/<slug>/0.jpg` (start) and `1.jpg` (end).
 
