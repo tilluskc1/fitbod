@@ -127,7 +127,7 @@ async function onboard(page) {
 }
 
 const current = async (page) => (await page.locator('.aw-exercise__name').innerText()).trim();
-const thumb = (page) => page.locator('.lg-thumb');
+const thumb = (page) => page.locator('.lg-hero__media');
 const dialog = (page) => page.getByRole('dialog');
 /** currentTime of the open player's clip, twice, 0.6 s apart. */
 async function advancing(page) {

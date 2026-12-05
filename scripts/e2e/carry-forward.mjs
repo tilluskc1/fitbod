@@ -114,7 +114,7 @@ try {
     await startWorkout(page);
     await page.waitForSelector('.lg-ex');
     const name = (await page.locator('.aw-exercise__name').innerText()).trim();
-    const target = (await page.locator('.lg-ex__meta').innerText()).match(/Target (\d+) × (\d+)/);
+    const target = (await page.locator('.lg-title__sub').innerText()).match(/Target (\d+) × (\d+)/);
     check(Boolean(target), `${where}: the header names a sets × reps target`);
 
     // The prefilled reps equal the target's reps (the "4 × 8 vs 5" check), and every set starts alike.
@@ -185,7 +185,7 @@ try {
     // typed there one key at a time carries per #306 to the sets after it that held its old load.
     if (unit === 'lb') {
       await page.getByRole('button', { name: new RegExp(`^Set 3, ${heavy} lb × 6, edit$`) }).click();
-      const heading = (await page.locator('.lg-focus__set').innerText()).replace(/\s+/g, ' ').trim();
+      const heading = (await page.locator('.lg-dock__count').innerText()).replace(/\s+/g, ' ').trim();
       check(heading === `Set 3 of ${r.length}`, `${where} (#380): tapping set 3's row puts it on the card (${heading})`);
       const cardWeight = page.getByRole('textbox', { name: /^Set 3 weight/ });
       check(await cardWeight.inputValue() === heavy, `${where} (#380): the card shows set 3's ${heavy} (${await cardWeight.inputValue()})`);

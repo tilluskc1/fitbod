@@ -167,10 +167,12 @@ test('the logger names the equipment, not bodyweight, and shows the prescribed r
     assert.doesNotMatch(press, /\bBW\b|Load Reps/, 'a dumbbell press is not bodyweight');
     // #309: the "Dumbbells 10 15 18" pill row is gone; (#380) the card names the equipment's unit under the number.
     assert.doesNotMatch(press, /Dumbbells 10 15 18/);
-    assert.match(press, /Set 1 of 3 .* kg each .* reps /);
+    assert.match(press, /Target 3 × 8 .* kg each .* reps /);
     for (let index = 0; index < 3; index += 1) session = logSet(session, 0, index, `2026-11-02T10:0${index + 1}:00.000Z`);
     const squat = render(session);
-    assert.match(squat, /Goblet squat/i);
+    // (#557) "Up next" is gone: the other exercises live in the jump list, one tap from "Exercise 1 of 4".
+    assert.match(squat, /Exercise 1 of 4/);
+    assert.doesNotMatch(squat, /Up next/);
     assert.match(squat, /Target 3 × 8 /);
   } finally { await server.close(); }
 });

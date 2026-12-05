@@ -164,17 +164,21 @@ try {
     await page.getByRole('button', { name: "Remove from today's workout" }).click();
     await toast.waitFor({ timeout: 3000 }).catch(() => {});
     check(await toast.count() === 1, `${where}: no toast in the logger`);
+    // (#557) Finish sits in the photo's bar, which scrolls with the page: bring the top into view first.
+    await page.evaluate(() => { window.scrollTo(0, 0); for (const el of document.querySelectorAll('.flow-screen, .lg-body')) el.scrollTop = 0; });
+    await page.waitForTimeout(100);
     await tapLands(page, page.locator('.finish-btn'), 'Finish', where);
     await tapLands(page, page.locator('button.lg-log:not(.lg-log--back):not([disabled])'), 'Log', where);
     // (#380) Removing the exercise ended the rest: log the next set so rest runs. (#522) Rest takes the card's
     // place in the page (no dock): the rest panel is clear of the toast, Skip rest takes a tap, and after it
     // the card's next Log still takes a tap.
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
-    const restPanel = page.locator('.lg-rest[role="timer"]');
+    const restPanel = page.locator('.lg-dock__clock[role="timer"]');
     await restPanel.waitFor({ timeout: 3000 }).catch(() => {});
     check(await restPanel.count() === 1, `${where}: no rest panel after logging a set`);
-    check(await page.locator('.lg-dock').count() === 0, `${where}: a rest dock is back`);
-    await clearOf(page, restPanel, 'the rest panel', where);
+    check(await page.locator('.lg-dock').count() === 1, `${where}: want the one dock`);
+    await page.waitForTimeout(250); // the toast re-places a frame after the dock grows for rest
+    await clearOf(page, page.locator('.lg-dock'), 'the rest dock', where);
     await tapLands(page, page.locator('button.lg-go'), 'Skip rest', where);
     await page.locator('button.lg-go').click();
     await tapLands(page, page.locator('button.lg-log:not(.lg-log--back):not([disabled])'), 'Log after rest', where);

@@ -272,7 +272,7 @@ try {
     await start(page);
     await logSets(page, 1);
     const beforeFinish = JSON.stringify(await stored(page));
-    await page.locator('.lg-header .finish-btn').click();
+    await page.locator('.lg-hero__bar .finish-btn').click();
     await page.getByRole('button', { name: 'Discard this session' }).click();
     check(await sheetTitle(page) === 'Discard Pull?', `${where} D2: Finish's Discard opened "${await sheetTitle(page)}", not the named confirm`);
     check(await page.evaluate(() => document.activeElement?.textContent?.trim()) === 'Cancel', `${where} D2: Cancel does not take first focus`);
@@ -280,7 +280,7 @@ try {
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     state = await stored(page);
     check(state.current !== null && doneSets(state.current).length === 1, `${where} D2: Cancel lost the workout or its set`);
-    await page.locator('.lg-header .finish-btn').click();
+    await page.locator('.lg-hero__bar .finish-btn').click();
     await page.getByRole('button', { name: 'Discard this session' }).click();
     await page.getByRole('button', { name: 'Discard 1 set' }).click();
     await page.waitForSelector('.t7-hero');
@@ -301,8 +301,8 @@ try {
     await page.waitForSelector('.lg-ex');
     check(JSON.stringify(await stored(page)) === kept, `${where} E: Ask changed stored data`);
     // In the logger (no tab bar): the header's Ask opens the same mid-workout sheet; Back writes nothing.
-    const headerAsk = page.locator('.lg-header').getByRole('button', { name: 'Ask', exact: true });
-    for (const [label, target] of [['Ask', headerAsk], ['Finish', page.locator('.lg-header .finish-btn')], ['Minimize', page.getByRole('button', { name: 'Minimize workout' })]]) {
+    const headerAsk = page.locator('.lg-title').getByRole('button', { name: 'Ask', exact: true });
+    for (const [label, target] of [['Ask', headerAsk], ['Finish', page.locator('.lg-hero__bar .finish-btn')], ['Minimize', page.getByRole('button', { name: 'Minimize workout' })]]) {
       const box = await target.boundingBox();
       check(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, `${where} E: the logger's ${label} is not a whole 44px target (${JSON.stringify(box)})`);
     }

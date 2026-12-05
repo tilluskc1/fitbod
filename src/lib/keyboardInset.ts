@@ -29,6 +29,8 @@ export function trackKeyboardInset(win: Window = window): () => void {
     // Keyboard open even when the phone shifted the view up by its full height (inset 0 then).
     // Only on resize: a viewport scroll is the user moving, not the keyboard.
     const open = win.innerHeight - vv.height > 0;
+    // (#557) CSS shrinks the rest dock to its button while typing, so the field and its notice stay above it.
+    root.classList.toggle('kb-up', open);
     const field = win.document.activeElement;
     if (event?.type === 'resize' && open && field && /^(TEXTAREA|INPUT)$/.test(field.tagName)) {
       (field as HTMLElement).scrollIntoView({ block: 'nearest' });

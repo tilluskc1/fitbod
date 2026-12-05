@@ -481,6 +481,21 @@ export function unskipExercise(session: WorkoutRecord, exerciseIndex: number): W
 }
 
 /**
+ * (#557) Add back a skipped exercise: it goes to the end of today's list with its sets untouched, so the
+ * exercise on screen does not change under the lifter's thumb. A skip dissolves a pair, so it always returns
+ * straight. The last one keeps its place.
+ */
+export function addBackExercise(session: WorkoutRecord, exerciseIndex: number): WorkoutRecord {
+  const exercise = session.exercises[exerciseIndex];
+  if (!exercise || !exercise.skipped) return session;
+  const restored = unskipExercise(session, exerciseIndex);
+  if (exerciseIndex === session.exercises.length - 1) return restored;
+  const [entry] = restored.exercises.splice(exerciseIndex, 1);
+  restored.exercises.push(entry);
+  return restored;
+}
+
+/**
  * Swap one exercise's remaining work. Completed sets stay under their original
  * exercise with their values and completion timestamps, exactly once; the
  * replacement inherits exactly the pending working-set budget, never its own

@@ -65,11 +65,11 @@ async function start(page) {
 const logSet = (page) => page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
 /** Runs the clock to the exact second rest reaches zero. */
 async function runOutRest(page) {
-  const timer = page.locator('.lg-rest[role="timer"]');
+  const timer = page.locator('.lg-dock__clock[role="timer"]');
   await timer.waitFor();
   const seconds = Number((await timer.getAttribute('aria-label')).match(/(\d+) seconds/)[1]);
   await page.clock.runFor(seconds * 1000);
-  await page.locator('.lg-rest--over').waitFor({ timeout: 3000 }).catch(() => {});
+  await page.locator('.lg-dock--over').waitFor({ timeout: 3000 }).catch(() => {});
 }
 const shot = async (page, name, where, engine) => {
   if (shots) await page.screenshot({ path: join(shots, `510-${name}-${where}-${engine}.png`) });
@@ -94,11 +94,12 @@ async function runOne(browserType, engine, width, height) {
     await logSet(page);
     const before = await tones(page);
     await runOutRest(page);
-    const over = page.locator('.lg-rest--over');
+    const over = page.locator('.lg-dock--over');
     check(await over.count() === 1, `${tag}: no "Rest over" bar when rest ran out`);
     const overText = squash(await over.innerText().catch(() => ''));
     // (#522) Rest over holds the card's place: "Rest over · Set N of M · Go. · Next set · w × r".
-    check(/^Rest over Set \d+ of \d+ Go\. Next set \S/.test(overText), `${tag}: bar reads "${overText}"`);
+    // (#557) The dock reads the set count, 0:00 "rest over", Mute / Change rest, the reason and "Start set N".
+    check(/^\S.* Set \d+ of \d+ ?next 0:00 rest over .*Start set \d+$/.test(overText), `${tag}: bar reads "${overText}"`);
     check(await tones(page) - before === 2, `${tag}: expected one two-note chime at zero, got ${await tones(page) - before} notes`);
     // The logger's floor follows what covers it (review: the swap kept the countdown's height). (#522) Rest over
     // is in the page, not a dock: nothing covers the logger, so --lg-dock is 0px.
@@ -106,7 +107,8 @@ async function runOne(browserType, engine, width, height) {
       published: getComputedStyle(document.documentElement).getPropertyValue('--lg-dock').trim(),
       docks: document.querySelectorAll('.lg-dock').length,
     }));
-    check(dock.docks === 0 && dock.published === '0px', `${tag}: --lg-dock is ${dock.published} with ${dock.docks} docks, want 0px and none`);
+    // (#557) The dock is in the layout and publishes its measured height, so the list clears it.
+    check(dock.docks === 1 && parseFloat(dock.published) > 0, `${tag}: --lg-dock is ${dock.published} with ${dock.docks} docks, want one dock with a height`);
     await shot(page, 'rest-over', where, engine);
     await page.clock.runFor(1100);
     check(await tones(page) - before === 4, `${tag}: expected the chime to repeat once after 1 s, got ${await tones(page) - before} notes`);
@@ -166,7 +168,7 @@ async function runOne(browserType, engine, width, height) {
     await logSet(set);
     const t1 = await tones(set);
     await runOutRest(set);
-    check(await set.locator('.lg-rest--over').count() === 1, `${tag}: with Off, no "Rest over" bar`);
+    check(await set.locator('.lg-dock--over').count() === 1, `${tag}: with Off, no "Rest over" bar`);
     await set.clock.runFor(1500);
     check(await tones(set) === t1, `${tag}: with Off, a tone still played`);
     await set.close();

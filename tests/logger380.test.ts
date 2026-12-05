@@ -33,20 +33,16 @@ async function withTrain(run: (render: Render) => void) {
   } finally { await server.close(); }
 }
 
-test('the top shows sets done and a tick per set grouped by exercise; no bottom bar or caption', async () => {
+test('(#557) the dock shows the set you are on and sets done; no header ticks, bottom bar or caption', async () => {
   const session = logSet(day([
     { exerciseId: 'barbell-bench-press', name: 'Barbell Bench Press', weight: toKg(135, 'lb'), reps: 5 },
     { exerciseId: 'overhead-press', name: 'Overhead Press', weight: toKg(65, 'lb'), reps: 8, count: 2 },
   ]), 0, 0, at(1));
   await withTrain((render) => {
     const html = render(session);
-    assert.match(html, /<b class="lg-count">1 of 5 sets<\/b>/);
-    const ticks = html.match(/<div class="lg-ticks"[\s\S]*?<\/div>/)?.[0] ?? '';
-    const groups = ticks.match(/<span class="lg-ticks__group">([\s\S]*?)<\/span><\/span>/g) ?? [];
-    assert.equal(groups.length, 2, `one group per exercise: ${ticks}`);
-    assert.equal((groups[0].match(/lg-tick--done/g) ?? []).length, 1, 'the logged set fills');
-    assert.equal((groups[1].match(/class="lg-tick[" ]/g) ?? []).length, 2);
-    assert.doesNotMatch(html, /lg-cap|lg-bar/, 'the bottom bar and its caption are gone');
+    assert.match(plain(render(session, { now: Date.parse(at(1)) + 120_000 })), /1 of 5 sets/, 'the all-sets count is on the dock while logging');
+    assert.doesNotMatch(html, /lg-ticks|lg-count|lg-cap|lg-bar|lg-dots|class="lg-hero__dots/, 'ticks, dots and the old caption are gone');
+    assert.match(html, /<div class="lg-dock"/);
   });
 });
 
@@ -96,14 +92,16 @@ test('(S15) one More in the header beside Finish; no chips, How-to, Later or ⋮
   ]);
   await withTrain((render) => {
     // History, Replace and How-to moved into More (the exercise's actions sheet, which App opens); Later stays in it.
-    const right = (html: string) => [...(html.match(/<div class="flow-header__right">[\s\S]*?<\/div>/)?.[0] ?? '')
-      .matchAll(/<button[^>]*?(?:aria-label="([^"]+)"[^>]*)?>(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/button>/g)].map((m) => m[1] || m[2]);
+    const right = (html: string) => [...(html.match(/<div class="lg-hero__bar">[\s\S]*$/)?.[0].split('</div>')[0] ?? '')
+      .matchAll(/<button[^>]*?>([\s\S]*?)<\/button>/g)].map((m) => (/aria-label="([^"]+)"/.exec(m[0])?.[1] ?? m[1].replace(/<[^>]*>/g, '')));
     for (const extra of [{ onReplace: noop, onLater: noop }, { onLater: noop }]) {
       const html = render(session, extra);
-      assert.deepEqual(right(html), ['More', 'Finish']);
+      assert.deepEqual(right(html), ['Minimize workout', 'Finish'], '(#557) Back and Finish are the only controls on the photo');
+      assert.match(html, /aria-label="More"/);
       assert.match(html, /class="flow-ask flow-more" aria-label="More" aria-haspopup="dialog"/);
       assert.doesNotMatch(html, /class="lg-acts"|More actions for|class="lg-more"/);
-      assert.doesNotMatch(html, />(?:History|Replace|How-to|Later)</, 'no action chip on the screen');
+      // (#557) The dock's meta line carries one History link; no other action chip sits on the screen.
+      assert.doesNotMatch(html.replace(/<button type="button" class="lg-dock__hist">History<\/button>/, ''), />(?:History|Replace|How-to|Later)</, 'no action chip on the screen');
     }
   });
 });
@@ -115,17 +113,18 @@ test('Q2: a superset lists the pair round by round; the card names the half; the
   ]);
   await withTrain((render) => {
     const first = render(session, { pairs: [[0, 1]] });
-    assert.match(first, /<h3 class="lg-focus__set">A1 <span>· set 1 of 3<\/span><\/h3>/);
+    assert.match(plain(first), /Dumbbell Row Round 1 of 3/, 'the dock names the half and the round');
     const order = [...first.matchAll(/<span class="lg-li__n">([AB]\d)<\/span>/g)].map((m) => m[1]);
     assert.deepEqual(order, ['A1', 'B1', 'A2', 'B2', 'A3', 'B3']);
     assert.equal((first.match(/<button type="button" class="lg-li/g) ?? []).length, 3, 'only the shown exercise\'s rows are buttons');
     assert.equal((first.match(/<div class="lg-li lg-li--partner/g) ?? []).length, 3, 'the partner rows are plain, muted');
     // Logging A1 moves the card to B1, labelled B1 (pairedPendingIndex, unchanged), once the rest to it is over (S15).
-    const switching = render(logSet(session, 0, 0, at(1)), { pairs: [[0, 1]] });
+    const switching = render(logSet(session, 0, 0, at(1), 30), { pairs: [[0, 1]] });
     assert.equal(focusedSet(switching), undefined, 'the rest to B1 takes the card\'s place');
-    assert.match(plain(switching), /Skip rest · Next: /);
+    assert.match(plain(switching), /Skip switch, start Incline Dumbbell Press/);
+    assert.doesNotMatch(plain(switching), /Change rest/, 'the 0:30 switch has no Change rest');
     const second = render(logSet(session, 0, 0, at(1)), { pairs: [[0, 1]], now: Date.parse(at(10)) });
-    assert.match(second, /<h3 class="lg-focus__set">B1 <span>· set 1 of 3<\/span><\/h3>/);
+    assert.match(plain(second), /Incline Dumbbell Press Round 1 of 3/);
     assert.match(second, /aria-label="Log set 1"/);
     assert.match(plain(second), /Incline Dumbbell Press/);
   });

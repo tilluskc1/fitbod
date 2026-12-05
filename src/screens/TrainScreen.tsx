@@ -10,7 +10,7 @@ import { MAX_NOTE } from '../lib/notes';
 import './exercises.css';
 import { elapsedMs, idleState, restRemaining, sessionProgress } from '../lib/session';
 import { lastNote } from '../lib/notes';
-import { canMoveLater, pairRound, pairedPendingIndex, partnerOf, restAfterLog } from '../lib/supersets';
+import { canMoveLater, pairRound, pairedPendingIndex, PAIR_SWITCH_SECONDS, partnerOf } from '../lib/supersets';
 import './supersets.css';
 import { cancelRestCue, isRestMuted, playRestCue, primeRestAudio, restEnded, setRestMuted, shouldCue } from '../lib/restCue';
 import { bestCompletedSet, exerciseInWorkout, lastPerformance } from '../lib/plan';
@@ -20,11 +20,15 @@ import { availableLoads, exercisePerformances } from '../lib/progression';
 import { setCallout } from '../lib/setCallout';
 import { weightSteps } from '../lib/weightSteps';
 import { calibrationInputValue, loadLimitMessage, loadValue, repsLimitMessage, typedLoad, typedReps, unitLabel } from '../lib/units';
-import { restLabel } from '../lib/sessionTime';
+import { restClockLabel, restReason, restRole, restRuleText } from '../lib/sessionTime';
+import { leadCompoundId } from '../lib/progression';
+import { undoSecondsLeft } from '../lib/logUndo';
+import type { LogUndo } from '../lib/logUndo';
 import { BAR, GENERAL_WARM_UP_TEXT, generalWarmUpMinutes, liveRampBurst, rampExerciseIndex, rampSets, rampWorking, setWarmUpChecks, showsGeneralWarmUp, warmUpChecks } from '../lib/warmUp';
 import type { WarmUpChecks } from '../lib/warmUp';
-import type { Experience, MuscleGroup, PerformedSet, Profile, Unit, WorkoutExercise, WorkoutRecord } from '../types';
+import type { Experience, Goal, MuscleGroup, PerformedSet, Profile, Unit, WorkoutExercise, WorkoutRecord } from '../types';
 import Demo from '../components/ui/Demo';
+import PhotoFallback from '../components/ui/PhotoFallback';
 import HowTo from '../components/ui/HowTo';
 import Sheet from '../components/ui/Sheet';
 import Icon from '../components/ui/Icon';
@@ -81,13 +85,23 @@ interface Props {
    */
   onLogSet: (exerciseIndex: number, setIndex: number, exerciseId: string, weight?: number) => void;
   onToggleRestPause: () => void;
-  onExtendRest: () => void;
   onOpenActions: (exerciseIndex: number, mode?: 'instructions' | 'history') => void;
   /** (#151) Opens Replace for the remaining sets straight from the quick-action row. */
   onReplace?: (exerciseIndex: number) => void;
   /** (#369) One tap: this exercise moves to Skipped today, the same as Remove today's remaining work. */
   onLater?: (exerciseIndex: number) => void;
   onReturn: (exerciseIndex: number) => void;
+  /** (#557) Each exercise's planned rest, before today's Change rest: the sheet's "planned" and the reason line read it. */
+  plannedRests?: number[];
+  goal?: Goal;
+  /** (#557) The last Log's Undo, while it still shows (8 s for a set, until Next for an exercise's last set). */
+  undo?: LogUndo | null;
+  onUndo?: () => void;
+  /** (#557) The exercise whose last set was just logged: it stays on screen until Next. Null when nothing is held. */
+  holdIndex?: number | null;
+  onNext?: () => void;
+  /** (#557) Change rest for one exercise, today only: -30, 0 or +30 seconds from planned. */
+  onChangeRest?: (exerciseId: string, shift: number) => void;
   /** (#432) An added library row's optional note, saved as it is typed (this workout's note on it). */
   onNote?: (exerciseIndex: number, exerciseId: string, text: string) => void;
 }
@@ -200,6 +214,13 @@ export default function TrainScreen({
   unit,
   targetNotes,
   rests = [],
+  plannedRests = [],
+  goal,
+  undo = null,
+  onUndo,
+  holdIndex = null,
+  onNext,
+  onChangeRest,
   pairs = [],
   goHeavier = {},
   stepDowns = {},
@@ -213,7 +234,6 @@ export default function TrainScreen({
   held = null,
   onLogSet,
   onToggleRestPause,
-  onExtendRest,
   onOpenActions,
   onReplace,
   onLater,
@@ -230,6 +250,12 @@ export default function TrainScreen({
   useEffect(() => () => clearTimeout(holdTimer.current), []);
   // The hold's release lands on the menu, not the photo: closing the menu ends the hold (review 1).
   const closeHold = () => { holding.current = false; setHold(false); };
+  // (#557) The exercise jump list and the Change rest sheet; the exercise the lifter jumped to (in memory only).
+  const [sheet, setSheet] = useState<'jump' | 'rest' | null>(null);
+  const [restDraft, setRestDraft] = useState(0);
+  const [jump, setJump] = useState<{ sessionId: string; index: number } | null>(null);
+  // (#557) "Welcome back": the logger opened with a rest still running and work already logged.
+  const [welcome, setWelcome] = useState(() => restRemaining(session, now) > 0 && session.exercises.some((entry) => entry.performed.some((set) => set.done)));
   /**
    * Set cells (`calibrationKey:setIndex`) whose suggested start the lifter cleared: they stay empty for
    * this visit. Nothing is stored (owner, #315 item 12): after a reload the muted suggestion shows again,
@@ -308,24 +334,16 @@ export default function TrainScreen({
   // the trainer shows a review state instead of quietly landing on the last
   // exercise as if it were current.
   // (#88) In a superset the half that is behind is up: A1, B1, A2, B2.
-  const index = pairedPendingIndex(session, pairs);
+  const pendingIndex = pairedPendingIndex(session, pairs);
+  // (#557) Where the lifter jumped to, or the exercise whose last set was just logged (held until Next), else the one still to do.
+  const jumpIndex = jump !== null && jump.sessionId === session.id && session.exercises[jump.index] && !session.exercises[jump.index].skipped
+    ? jump.index : -1;
+  const index = holdIndex !== null && session.exercises[holdIndex] ? holdIndex : jumpIndex >= 0 ? jumpIndex : pendingIndex;
   const exercise = index === -1 ? undefined : session.exercises[index];
-  // Up next is work still on offer: never a skipped or finished exercise. In a superset it is the
-  // exercise that follows this set: the partner, or A again for the next round.
-  const afterThisSet = exercise ? (() => {
-    const setIndex = exercise.performed.findIndex((set) => !set.done);
-    const exercises = session.exercises.map((entry, entryIndex) => entryIndex !== index ? entry
-      : { ...entry, performed: entry.performed.map((set, i) => (i === setIndex ? { ...set, done: true } : set)) });
-    return pairedPendingIndex({ exercises }, pairs);
-  })() : -1;
-  const next = index === -1 ? undefined
-    : afterThisSet >= 0 && afterThisSet !== index && partnerOf(pairs, index) === afterThisSet ? session.exercises[afterThisSet]
-    : session.exercises
-      .find((entry, entryIndex) => entryIndex > index && !entry.skipped && entry.performed.some((set) => !set.done));
+  /** The exercise Next goes to: the one still to do, when the screen is on a finished exercise. */
+  const upNext = pendingIndex >= 0 && pendingIndex !== index ? session.exercises[pendingIndex] : undefined;
   const round = index === -1 ? null : pairRound(session, index, pairs);
   const partner = index === -1 ? undefined : partnerOf(pairs, index);
-  /** The rest this set starts: 30 s to the partner, the pair's rest after a round (#88), else the role's. */
-  const restAfter = index === -1 || rests[index] === undefined ? undefined : restAfterLog(session, index, rests, pairs);
   // (#510) What "Rest over" points to: the set that is up now.
   const upSet = exercise ? exercise.performed.findIndex((set) => !set.done) : -1;
   const skippedToday = session.exercises
@@ -348,12 +366,25 @@ export default function TrainScreen({
   // (#510) After rest runs out, "Rest over" stays on screen until the next set starts.
   const restOverShown = rest === 0 && restOver && restActive;
   const resting = rest > 0 || restOverShown;
-  // (S15) Rest takes the card's place in the page, so no dock covers the logger (#511): --lg-dock stays 0.
+  // (#557) The dock sits in the layout; --lg-dock is its measured height, so a field scrolled into view and a standing
+  // toast clear it. It follows the dock as it changes (rest, strips, a wrapped line).
+  const dockRef = useRef<HTMLDivElement>(null);
+  const hasDock = index !== -1;
   useLayoutEffect(() => {
-    document.documentElement.style.setProperty('--lg-dock', '0px');
-    // A standing toast places itself on resize: the rest panel coming or going moves the page.
-    window.dispatchEvent(new Event('resize'));
-  }, [resting, restOverShown]);
+    const element = dockRef.current;
+    const apply = () => {
+      document.documentElement.style.setProperty('--lg-dock', `${element?.offsetHeight ?? 0}px`);
+      window.dispatchEvent(new Event('resize'));
+    };
+    apply();
+    if (!element || typeof ResizeObserver === 'undefined') return () => document.documentElement.style.setProperty('--lg-dock', '0px');
+    const watcher = new ResizeObserver(apply);
+    watcher.observe(element);
+    return () => {
+      watcher.disconnect();
+      document.documentElement.style.setProperty('--lg-dock', '0px');
+    };
+  }, [hasDock]);
   // (#510 review) The 1 s repeat never outlives the rest: it stops when rest is cleared or the logger closes.
   useEffect(() => {
     if (!restActive) cancelRestCue();
@@ -387,14 +418,6 @@ export default function TrainScreen({
       <div className="lg-prog">
         <b className="lg-count">{progress.done} of {progress.total} sets</b>
         <span className="lg-clock">{clock(elapsedMs(session, now))}</span>
-      </div>
-      {/* One tick per set, grouped by exercise; a logged set fills lime. */}
-      <div className="lg-ticks" aria-hidden="true">
-        {session.exercises.map((entry, entryIndex) => (
-          <span className="lg-ticks__group" key={entryIndex}>
-            {entry.performed.map((set, setIndex) => <span key={setIndex} className={set.done ? 'lg-tick lg-tick--done' : 'lg-tick'} />)}
-          </span>
-        ))}
       </div>
     </header>
   );
@@ -461,7 +484,7 @@ export default function TrainScreen({
                     )}
                     {entry.skipped && pendingSets > 0 && (
                       <button className="pill-quiet lg-sum__return" onClick={() => onReturn(entryIndex)}>
-                        Return to exercise
+                        Add back {entry.name}
                       </button>
                     )}
                   </div>
@@ -727,7 +750,6 @@ export default function TrainScreen({
     onUpdateSet(index, focused, { reps: nextReps }, { step: true });
   };
   const repWord = holdUnit ? `${repStep} sec` : '1 rep';
-  const doneCount = exercise.performed.filter((row) => row.done).length;
   const from = focusLive && focus.from ? focus.from : { weight: set.weight, reps: set.reps };
   const spacer = <span className="lg-step lg-step--none" aria-hidden="true" />;
 
@@ -740,30 +762,17 @@ export default function TrainScreen({
       // keyboard. When field and Log do not both fit, the field wins (fix 2: it is the one being typed).
       onFocus={(event) => {
         const field = event.target;
-        document.documentElement.style.setProperty('--lg-top', `${document.querySelector('.lg-header')?.clientHeight}px`);
-        // (S15) The steppers stack, so Log's distance below the field is measured, not fixed.
-        const log = event.currentTarget.querySelector('.lg-log');
-        if (log && field instanceof HTMLElement) {
-          const gap = Math.ceil(log.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom) + 12;
-          if (gap > 0) event.currentTarget.style.setProperty('--lg-tail', `${gap}px`);
-        }
+        document.documentElement.style.setProperty('--lg-top', `${document.querySelector('.lg-header')?.clientHeight ?? 0}px`);
+        // (#557) Log is in the dock below the card, which --lg-dock clears: only a small gap sits under the field.
+        event.currentTarget.style.setProperty('--lg-tail', '12px');
         requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' }));
       }}>
-      <div className="lg-focus__head">
-        <h3 className="lg-focus__set">
-          {set.done ? <>Editing set {n}</>
-            : letter ? <>{letter}{n} <span>· set {n} of {exercise.performed.length}</span></> : <>Set {n} <span>of {exercise.performed.length}</span></>}
-        </h3>
-        {set.done ? (
+      {set.done && (
+        <div className="lg-focus__head">
+          <h3 className="lg-focus__set">Editing set {n}</h3>
           <span className="lg-chip lg-chip--dark">Logged {pairText(from.weight, from.reps, (kg) => showPending(kg, focused))}</span>
-        ) : (
-          <span className="lg-dots" role="img" aria-label={`${doneCount} of ${exercise.performed.length} sets logged`}>
-            {exercise.performed.map((row, setIndex) => (
-              <span key={setIndex} className={row.done ? 'lg-dot lg-dot--done' : setIndex === focused ? 'lg-dot lg-dot--now' : 'lg-dot'} />
-            ))}
-          </span>
-        )}
-      </div>
+        </div>
+      )}
       {/* Reserved: the card keeps its height with no history to show. */}
       <p className="lg-ghost">{ghost || ' '}</p>
       <div className={noWeight ? 'lg-fields lg-fields--one' : 'lg-fields'}>
@@ -835,60 +844,21 @@ export default function TrainScreen({
       )}
       {reason && <p className="lg-note" id={reason}>{noLoad ? NEEDS_LOAD_REASON : `Enter ${holdUnit ? 'seconds' : 'reps'} to log this set`}</p>}
       {refused && <p className="lg-note error-text" id={refused} role="alert">{refusal?.text}</p>}
-      {set.done ? (
-        <>
-          {/* Q1 (product default): a logged set's edits save as typed; Save returns to the next set to log. */}
-          <button type="button" className="lg-log lg-log--back" onPointerDown={(event) => event.preventDefault()}
-            onClick={() => { setRefusal(null); setFocus(null); focusNext.current = 'log'; }}>
-            <Icon name="check" size={20} />Save set {n}
-          </button>
-          <button type="button" className="lg-cancel" onPointerDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setRefusal(null);
-              // (#522 review 1) A plain restore, never an edit: no jump check, no carry, no toast.
-              onCancelEdit?.(index, focused, exercise.exerciseId, from, focusLive && focus.opened ? focus.opened : []);
-              setFocus(null);
-              focusNext.current = 'log';
-            }}>
-            Cancel · back to set {activeSet + 1}
-          </button>
-        </>
-      ) : (
-        <>
-          <button type="button" className="lg-log" aria-label={`Log set ${n}`} disabled={noLoad || noReps}
-            aria-describedby={reason}
-            // Keep the keyboard's field focused through the tap, so the card does not jump first.
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => {
-              primeRestAudio();
-              cancelRestCue();
-              setRefusal(null);
-              setFocus(null);
-              focusNext.current = 'log';
-              onLogSet(index, focused, exercise.exerciseId, shownPrefill ?? undefined);
-            }}>
-            <Icon name="check" size={20} />Log set {n}
-          </button>
-          {/* (S15) Always reserved, so Log never moves: the PR target, else the plain prescribed set. */}
-          {target && <p className={`lg-target lg-target--${target.kind}`}>{target.text}</p>}
-        </>
-      )}
+      {/* (S15) The PR target, else the plain prescribed set, under the fields. */}
+      {!set.done && target && <p className={`lg-target lg-target--${target.kind}`}>{target.text}</p>}
     </section>
   );
 
-  // ---------- S15: rest takes the card's place (no dock), then "Rest over" until the next set starts ----------
+  // ---------- (#557) Rest lives in the dock; the card is the fields, or nothing once the exercise is done ----------
   const restShown = resting && !focusLive;
-  const upRow = upSet >= 0 ? exercise.performed[upSet] : undefined;
-  const upKg = upRow ? (upRow.weight > 0 ? upRow.weight : prefillOf(upRow, upSet) ?? 0) : 0;
-  const upText = upRow ? pairText(upKg, upRow.reps, (kg) => (upRow.weight > 0 ? showPending(kg, upSet) : showActual(kg))) : '';
-  const upName = letter ? `${letter}${upSet + 1}` : `set ${upSet + 1}`;
-  const upLast = upSet >= 0 && previous.length > 0 ? previous[Math.min(upSet, previous.length - 1)] : undefined;
-  const restTotal = session.restSeconds ?? 75;
-  const latestRow = latest ? `set ${latest.entry.performed.indexOf(latest.row) + 1} logged ${latest.row.weight > 0
-    ? `${plannedLoad(profileLoads, history, latest.entry.exerciseId, unit)(latest.row.weight)} × ${latest.row.reps}` : `${latest.row.reps}`}` : '';
+  /** A logged set opened for editing: the dock offers Save and Cancel. */
+  const editing = focusLive && set.done;
+  /** Every set of this exercise is logged (held until Next, or jumped to): no card, the dock offers Next. */
+  const exerciseDone = activeSet === -1 && !editing;
   const skipRest = () => {
     cancelRestCue();
     focusNext.current = 'log';
+    setWelcome(false);
     onSkipRest?.();
   };
   const calloutLine = callout && (() => {
@@ -900,48 +870,6 @@ export default function TrainScreen({
       </p>
     );
   })();
-  const restPanel = restOverShown ? (
-    <div className="lg-restview" key={`${exerciseKey}:rest`}>
-      {/* (#510) Seen as well as heard: a tap stops the repeating cue; Start begins the next set. */}
-      <button type="button" className="lg-rest lg-rest--over" onClick={cancelRestCue}>
-        <span className="lg-rest__lab"><span>Rest over</span><span>Set {upSet + 1} of {exercise.performed.length}</span></span>
-        <span className="lg-rest__go">Go.</span>
-        <span className="lg-rest__next">Next {letter ? `${upName} · ${exercise.name}` : 'set'}</span>
-        <span className="lg-rest__big">{upText}</span>
-        <span className="lg-rest__sub">
-          {weighs ? `${unitLabel(unit)}${perSide} × ${holdUnit ? 'sec' : 'reps'}` : holdUnit ? 'seconds' : 'reps'}
-          {upLast ? ` · Last time ${pairText(upLast.weight, upLast.reps, showWeight)}` : ''}
-        </span>
-        <span className="lg-rest__bar" aria-hidden="true"><span style={{ width: '100%' }} /></span>
-      </button>
-      <button type="button" className="lg-go" onClick={skipRest}>Start {upName} · {upText} →</button>
-    </div>
-  ) : (
-    <div className="lg-restview" key={`${exerciseKey}:rest`}>
-      <section className="lg-rest lg-rest--run" role="timer" aria-label={`Rest, ${rest} seconds remaining`}>
-        <div className="lg-rest__lab"><span>Rest{latestRow ? ` · ${latestRow}` : ''}</span><span>Target {restLabel(restTotal)}</span></div>
-        <p className="lg-rest__time">{restClock(rest)}</p>
-        <span className="lg-rest__bar" aria-hidden="true">
-          <span style={{ width: `${Math.max(0, Math.min(100, (rest / Math.max(1, restTotal)) * 100))}%` }} />
-        </span>
-        <div className="lg-rest__ctl">
-          <button type="button" onClick={onExtendRest} aria-label="Add 30 seconds of rest">+30 s</button>
-          <button type="button" onClick={onToggleRestPause}>{restPaused ? 'Resume' : 'Pause'}</button>
-          <button type="button" aria-pressed={muted} aria-label="Mute rest cue"
-            onClick={() => {
-              primeRestAudio();
-              if (!muted) cancelRestCue();
-              setRestMuted(session.id, !muted);
-              setMuted(!muted);
-            }}>
-            {muted ? 'Muted' : 'Mute'}
-          </button>
-        </div>
-      </section>
-      {calloutLine}
-      <button type="button" className="lg-go" onClick={skipRest}>Skip rest · Next: {upName} · {upText}</button>
-    </div>
-  );
 
   // ---------- The list: ramp rows, then every set; a row of this exercise is a button into the card ----------
   const tick = (label?: string) => (
@@ -958,10 +886,12 @@ export default function TrainScreen({
     // (#513) A planned row reads short and muted ("45 × 6"); a logged row keeps its unit and reads strong.
     const shown = row.done || isFocus ? line : line.replace(` ${unitLabel(unit)} ×`, ' ×');
     const state = row.done ? 'lg-li--done' : isFocus ? 'lg-li--now' : 'lg-li--later';
+    // (#557) The set just logged keeps a lime tint while its Undo shows.
+    const justLogged = undo !== null && undo.exerciseIndex === index && undo.setNumber === setIndex + 1 && row.done;
     // (#380 review 1) The name carries the state the tick or "Now" shows.
     const name = `Set ${setIndex + 1}, ${line}, ${row.done ? 'logged, edit' : isFocus ? upWord.toLowerCase() : 'edit'}`;
     const button = (
-      <button type="button" key={rowKey(setIndex)} className={`lg-li ${state}${isFocus && !restShown ? ' lg-li--focus' : ''}`}
+      <button type="button" key={rowKey(setIndex)} className={`lg-li ${state}${isFocus && !restShown ? ' lg-li--focus' : ''}${justLogged ? ' lg-li--hit' : ''}`}
         aria-label={name} aria-current={isFocus ? 'true' : undefined}
         onClick={() => {
           setRefusal(null);
@@ -1062,6 +992,239 @@ export default function TrainScreen({
     );
   });
 
+  // ---------- (#557) The photo: edge to edge, no overlay; Back and Finish are the only controls on it ----------
+  const hero = (
+    <div className="lg-hero">
+      {lib ? (
+        <div className="lg-hero__none">
+          <span className="lg-hero__bell"><PhotoFallback /></span>
+          {libRow && <small>{libRow.muscle}</small>}
+        </div>
+      ) : (
+        <button type="button" className="lg-hero__media" aria-label={`${exercise.name} how-to, hold for actions`} aria-haspopup="dialog"
+          onPointerDown={() => {
+            holding.current = false;
+            release();
+            holdTimer.current = window.setTimeout(() => { holding.current = true; setHold(true); }, 500);
+          }}
+          onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
+          onContextMenu={(event) => event.preventDefault()}
+          onClick={() => { if (holding.current) holding.current = false; else setHowTo(exercise); }}>
+          <Demo exerciseId={exercise.exerciseId} name={exercise.name} eager />
+        </button>
+      )}
+      <div className="lg-hero__bar">
+        <button type="button" className="lg-pill lg-pill--icon" onClick={onMinimize} aria-label="Minimize workout">
+          <Icon name="arrow_back_ios_new" size={22} />
+        </button>
+        <button type="button" className="lg-pill finish-btn" onClick={onFinish}>Finish</button>
+      </div>
+    </div>
+  );
+
+  // ---------- (#557) The strip: the last Log's Undo, a skipped exercise's Add back, or the welcome back ----------
+  const rowLine = (entry: WorkoutExercise, row: PerformedSet) => row.weight > 0
+    ? `${plannedLoad(profileLoads, history, entry.exerciseId, unit)(row.weight)} ${unitLabel(unit)} × ${row.reps}`
+    : `${row.reps} ${setUnit(entry.exerciseId) === 'seconds' ? 'sec' : 'reps'}`;
+  const undoEntry = undo ? session.exercises[undo.exerciseIndex] : undefined;
+  const undoRow = undo && undoEntry ? undoEntry.performed[undo.setNumber - 1] : undefined;
+  const undoLeft = undo ? undoSecondsLeft(undo, now) : null;
+  const undoRounds = undo ? pairRound(session, undo.exerciseIndex, pairs) : null;
+  const skippedFirst = skippedToday.find(({ entry }) => entry.performed.some((item) => !item.done));
+  if (welcome && (rest <= 0 || undo)) setWelcome(false);
+  const strip = undo && undoEntry && undoRow ? (
+    <div className="lg-strip" role="status">
+      <span className="lg-strip__ok" aria-hidden="true"><Icon name="check" size={16} /></span>
+      <span className="lg-strip__text">
+        {undo.exerciseDone
+          ? <><b className="lg-strip__name">{undoEntry.name}</b><span className="lg-strip__tail"> done · {undoEntry.performed.length}/{undoEntry.performed.length}</span></>
+          : undoRounds
+            ? <><b className="lg-strip__name">{undoEntry.name}</b><span className="lg-strip__tail"> logged · round {undo.setNumber}/{undoRounds.rounds}</span></>
+            : <><b>Set {undo.setNumber} logged</b><span className="lg-strip__tail"> · {rowLine(undoEntry, undoRow)}</span></>}
+      </span>
+      <button type="button" className="lg-strip__act" onClick={onUndo}
+        aria-label={undoLeft === null ? 'Undo, until you tap Next' : `Undo, ${undoLeft} s`}>
+        Undo<small>{undoLeft === null ? 'until Next' : `${undoLeft} s`}</small>
+      </button>
+    </div>
+  ) : skippedFirst ? (
+    <div className="lg-strip" role="status">
+      <span className="lg-strip__text"><b className="lg-strip__name">{skippedFirst.entry.name}</b><span className="lg-strip__tail"> skipped</span></span>
+      <button type="button" className="lg-strip__act" aria-label={`Add back ${skippedFirst.entry.name}`}
+        onClick={() => { setJump((at) => (at && at.index > skippedFirst.entryIndex ? { ...at, index: at.index - 1 } : at)); onReturn(skippedFirst.entryIndex); }}>
+        Add back
+      </button>
+    </div>
+  ) : welcome && rest > 0 && upSet >= 0 ? (
+    <div className="lg-strip" role="status">
+      <span className="lg-strip__text"><b>Welcome back.</b> You are on {exercise.name}, set {upSet + 1} of {exercise.performed.length}. Rest is still running.</span>
+    </div>
+  ) : null;
+
+  // ---------- (#557) The title row, and the "Exercise N of M" jump control ----------
+  const titleRow = (
+    <section className="lg-ex lg-title" aria-label={exercise.name}>
+      <div className="lg-title__text">
+        <h1 className="aw-exercise__name lg-title__name">
+          <button className="aw-exercise__name-btn" onClick={() => onOpenActions(index)} aria-haspopup="dialog">
+            {exercise.name}
+          </button>
+        </h1>
+        {lib && (
+          <p className="lg-ex__meta lg-lib-meta">
+            {libRow && <span>{libRow.muscle}</span>}
+            {libRow && <span className="lg-lib-eq">{libRow.equipment}</span>}
+            <span className="lg-lib-tag">Added from library</span>
+          </p>
+        )}
+        <div className="lg-title__sub">
+          <button type="button" className="lg-jump" aria-haspopup="dialog"
+            aria-label={`Exercise ${index + 1} of ${session.exercises.length}. Tap to jump to another exercise`}
+            onClick={() => setSheet('jump')}>
+            Exercise {index + 1} of {session.exercises.length}
+            <span className="lg-jump__chev" aria-hidden="true" />
+          </button>
+          <span className="lg-title__target">Target <b>{shortTarget(exercise)}</b>
+            {partner !== undefined ? <> · with {session.exercises[partner].name}</> : null}</span>
+        </div>
+      </div>
+      <div className="lg-title__ctl">
+        {ask && (
+          <button type="button" className="flow-ask" onClick={ask.onAsk} aria-label="Ask">
+            {ask.voiceBlocked ? <HelpIcon size={22} /> : <Icon name="mic" size={22} />}
+          </button>
+        )}
+        <button type="button" className="flow-ask flow-more" onClick={() => onOpenActions(index)} aria-label="More" aria-haspopup="dialog">
+          <MoreIcon size={22} />
+        </button>
+      </div>
+    </section>
+  );
+
+  // ---------- (#557) The dock: the set you are on or about to do, the rest, and the one primary action ----------
+  const setsTotal = exercise.performed.length;
+  const countedTotal = progress.total - progress.skipped;
+  const showRest = resting && !editing;
+  /** The 30 s hand-over between the halves of a superset: Change rest is hidden, the button says what it skips. */
+  const onSwitch = showRest && !exerciseDone && partner !== undefined && round !== null && session.restSeconds === PAIR_SWITCH_SECONDS;
+  const ownerAt = session.exercises.flatMap((entry) => entry.performed
+    .filter((row) => row.done && row.completedAt)
+    .map((row) => ({ entry, at: Date.parse(row.completedAt ?? '') })))
+    .reduce<{ entry: WorkoutExercise; at: number } | null>((best, item) => (best === null || item.at >= best.at ? item : best), null);
+  const ownerDef = ownerAt ? exerciseById(ownerAt.entry.exerciseId) : undefined;
+  const ownerIndex = ownerAt ? session.exercises.findIndex((entry) => entry.exerciseId === ownerAt.entry.exerciseId) : -1;
+  const leadId = leadCompoundId(session.exercises.map((entry) => entry.exerciseId));
+  const shiftOf = (at: number) => (at >= 0 && rests[at] !== undefined && plannedRests[at] !== undefined ? rests[at] - plannedRests[at] : 0);
+  const restSecondsNow = session.restSeconds ?? 75;
+  // The reason is built by the rest functions (never typed here): the same rule that set the timer.
+  const reasonText = ownerAt && ownerDef
+    ? restReason({ exercise: ownerDef, name: ownerAt.entry.name, lead: ownerAt.entry.exerciseId === leadId, goal,
+      sessionMinutes: session.durationMin, seconds: restSecondsNow, switchTo: onSwitch ? exercise.name : undefined, shift: shiftOf(ownerIndex) })
+    : `${restClockLabel(restSecondsNow)} · rest between sets`;
+  const dockCount = round !== null && partner !== undefined
+    ? <>Round {round.round} of {round.rounds}{exerciseDone ? <em>done</em> : null}</>
+    : exerciseDone ? <>Set {setsTotal} of {setsTotal}<em>done</em></>
+      : restShown ? <>Set {upSet + 1} of {setsTotal}<em>next</em></>
+        : <>Set {focused + 1} of {setsTotal}</>;
+  const goNext = () => {
+    cancelRestCue();
+    setJump(null);
+    setWelcome(false);
+    focusNext.current = 'log';
+    if (upNext) onNext?.();
+    else onFinish();
+  };
+  const timerLabel = onSwitch ? 'switch' : restOverShown ? 'rest over' : restPaused ? 'paused' : exerciseDone ? 'rest before next' : 'rest left';
+  const primary = editing ? (
+    <>
+      {/* Q1 (product default): a logged set's edits save as typed; Save returns to the next set to log. */}
+      <button type="button" className="lg-log lg-log--back" onPointerDown={(event) => event.preventDefault()}
+        onClick={() => { setRefusal(null); setFocus(null); focusNext.current = 'log'; }}>
+        <Icon name="check" size={20} />Save set {n}
+      </button>
+      <button type="button" className="lg-cancel" onPointerDown={(event) => event.preventDefault()}
+        onClick={() => {
+          setRefusal(null);
+          // (#522 review 1) A plain restore, never an edit: no jump check, no carry, no toast.
+          onCancelEdit?.(index, focused, exercise.exerciseId, from, focusLive && focus.opened ? focus.opened : []);
+          setFocus(null);
+          focusNext.current = 'log';
+        }}>
+        {activeSet >= 0 ? `Cancel · back to set ${activeSet + 1}` : 'Cancel'}
+      </button>
+    </>
+  ) : exerciseDone ? (
+    <button type="button" className={upNext ? 'lg-go' : 'lg-go lg-go--finish'} onClick={goNext}>
+      <Icon name={upNext ? 'arrow_forward' : 'check'} size={20} />{upNext ? `Next: ${upNext.name}` : progress.done === 0 ? 'End workout' : 'Finish workout'}
+    </button>
+  ) : restShown ? (
+    <button type="button" className="lg-go" onClick={skipRest}>
+      <Icon name="arrow_forward" size={20} />
+      {restOverShown ? `Start set ${upSet + 1}` : onSwitch ? `Skip switch, start ${exercise.name}` : `Skip rest, start set ${upSet + 1}`}
+    </button>
+  ) : (
+    <button type="button" className="lg-log" aria-label={`Log set ${n}`} disabled={noLoad || noReps}
+      aria-describedby={reason}
+      // Keep the keyboard's field focused through the tap, so the card does not jump first.
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={() => {
+        primeRestAudio();
+        cancelRestCue();
+        setRefusal(null);
+        setFocus(null);
+        setWelcome(false);
+        focusNext.current = 'log';
+        onLogSet(index, focused, exercise.exerciseId, shownPrefill ?? undefined);
+      }}>
+      <Icon name="check" size={20} />Log set {n}
+    </button>
+  );
+  const dock = (
+    <div className={restOverShown && !editing ? 'lg-dock lg-dock--over' : 'lg-dock'} ref={dockRef}
+      // (#510) Seen as well as heard: a tap anywhere on the "rest over" dock stops the repeating cue.
+      onClick={restOverShown ? cancelRestCue : undefined}>
+      <div className="lg-dock__head" role="status" aria-live="polite">
+        <b className="lg-dock__name">{exercise.name}</b>
+        <span className="lg-dock__count">{dockCount}</span>
+      </div>
+      {showRest ? (
+        <div className="lg-dock__timer">
+          <div>
+            <span className="lg-dock__clock" role="timer" aria-label={`Rest, ${rest} seconds remaining`}>{restClockLabel(rest)}</span>
+            <div className="lg-dock__lab">{timerLabel}</div>
+          </div>
+          <div className="lg-dock__tools">
+            <button type="button" className="lg-tool" aria-pressed={muted} aria-label="Mute rest cue"
+              onClick={() => {
+                primeRestAudio();
+                if (!muted) cancelRestCue();
+                setRestMuted(session.id, !muted);
+                setMuted(!muted);
+              }}>
+              {muted ? 'Muted' : 'Mute'}
+            </button>
+            {!onSwitch && (
+              <button type="button" className="lg-tool" aria-haspopup="dialog"
+                onClick={() => { setRestDraft(shiftOf(index)); setSheet('rest'); }}>
+                Change rest
+              </button>
+            )}
+          </div>
+        </div>
+      ) : null}
+      {exerciseDone
+        ? <p className="lg-dock__why">{upNext ? <>Next: {upNext.name} · {shortTarget(upNext)}</> : 'Every set is logged.'}</p>
+        : showRest ? <p className="lg-dock__why">{reasonText}</p> : null}
+      {!showRest && !exerciseDone && !editing && (
+        <div className="lg-dock__meta">
+          <span>{session.name} · <b>{progress.done} of {countedTotal}</b> sets · {clock(elapsedMs(session, now))}</span>
+          <button type="button" className="lg-dock__hist" onClick={() => onOpenActions(index, 'history')}>History</button>
+        </div>
+      )}
+      {primary}
+    </div>
+  );
+
   // (#151) The photo's hold menu: one-tap shortcuts into the same actions the sheet holds (#379, unchanged).
   type Act = [string, ReactNode, () => void];
   const acts: Act[] = [
@@ -1072,9 +1235,74 @@ export default function TrainScreen({
     ...(onLater && canMoveLater(session, index) ? [['Later', null, () => onLater(index)] as Act] : []),
   ];
 
+  // ---------- (#557) The sheets: Change rest, and the jump list ----------
+  const exerciseDef = exerciseById(exercise.exerciseId);
+  const plannedRest = plannedRests[index] ?? 75;
+  const restSheet = sheet === 'rest' && (
+    <Sheet title="Change rest" onClose={() => setSheet(null)} headingId="rest-title">
+      <p className="lg-sheet__rule">
+        {exerciseDef
+          ? restRuleText({ name: exercise.name, role: restRole(exerciseDef, exercise.exerciseId === leadId, goal), goal, sessionMinutes: session.durationMin })
+          : `Today: ${restClockLabel(plannedRest)} for ${exercise.name}.`}
+      </p>
+      <div className="lg-opts" role="group" aria-label="Rest length">
+        {[-30, 0, 30].map((shift) => (
+          <button key={shift} type="button" aria-pressed={restDraft === shift} onClick={() => setRestDraft(shift)}>
+            {shift === 0 ? restClockLabel(plannedRest) : `${shift > 0 ? '+' : '−'}30 s`}
+            <small>{shift === 0 ? 'planned' : restClockLabel(Math.max(15, plannedRest + shift))}</small>
+          </button>
+        ))}
+      </div>
+      <p className="lg-sheet__rule">Applies to {exercise.name} only, today. Other exercises keep their own rest.
+        {partner !== undefined ? ' In a superset a change applies after the pair, not to the 0:30 switch.' : ''}</p>
+      <button type="button" className="lg-go" onClick={() => { onChangeRest?.(exercise.exerciseId, restDraft); setSheet(null); }}>Save rest</button>
+      {restActive && (
+        <button type="button" className="lg-sheet__pause" onClick={onToggleRestPause}>{restPaused ? 'Resume rest' : 'Pause rest'}</button>
+      )}
+    </Sheet>
+  );
+  const jumpSheet = sheet === 'jump' && (
+    <Sheet title="Jump to exercise" onClose={() => setSheet(null)} headingId="jump-title">
+      <div className="lg-jumplist">
+        {session.exercises.map((entry, entryIndex) => {
+          const here = entryIndex === index;
+          const left = entry.performed.filter((item) => !item.done).length;
+          const state = entry.skipped && left > 0 ? 'skipped' : left === 0 ? 'done' : here ? 'you are here' : '';
+          return (
+            <div className="lg-jumplist__row" key={`${entry.exerciseId}-${entryIndex}`}>
+              <button type="button" className="lg-jumplist__main" disabled={Boolean(entry.skipped)}
+                aria-label={entry.skipped ? `${entry.name}, skipped` : `Jump to ${entry.name}`}
+                aria-current={here ? 'true' : undefined}
+                onClick={() => {
+                  setJump(entryIndex === pendingIndex ? null : { sessionId: session.id, index: entryIndex });
+                  onNext?.();
+                  setSheet(null);
+                }}>
+                <b>{entryIndex + 1}. {entry.name}</b>
+                <small>{[shortTarget(entry), state].filter(Boolean).join(' · ')}</small>
+              </button>
+              {entry.skipped && left > 0 && (
+                <button type="button" className="lg-tool" aria-label={`Add back ${entry.name}`}
+                  onClick={() => {
+                    setJump((at) => (at && at.index > entryIndex ? { ...at, index: at.index - 1 } : at));
+                    onReturn(entryIndex);
+                    setSheet(null);
+                  }}>
+                  Add back
+                </button>
+              )}
+              {here && !entry.skipped && <span className="lg-chip lg-chip--dark">Now</span>}
+            </div>
+          );
+        })}
+      </div>
+      <p className="lg-sheet__rule">Tap one to go there. Your sets stay saved. A skipped exercise shows Add back.</p>
+    </Sheet>
+  );
+
   return (
-    <div className="screen flow-screen">
-      {header}
+    <div className="screen flow-screen lg-photo">
+      {hero}
       {howTo && <HowTo exerciseId={howTo.exerciseId} name={howTo.name} onClose={() => setHowTo(null)} />}
       {hold && (
         <Sheet title={exercise.name} onClose={closeHold} headingId="hold-title">
@@ -1087,8 +1315,12 @@ export default function TrainScreen({
           </div>
         </Sheet>
       )}
+      {restSheet}
+      {jumpSheet}
 
       <div className="flow-body lg-body">
+        {strip}
+
         {showsGeneralWarmUp(session) && (
           <section className={warm.general ? 'lg-warm lg-warm--done' : 'lg-warm'} aria-label="Warm-up">
             <div className="lg-warm__text">
@@ -1111,52 +1343,14 @@ export default function TrainScreen({
           </section>
         )}
 
-        {round && partner !== undefined && (
-          <p className="ss-band">
-            <span className="ss-band__tag">Superset</span>
-            <span>Round {round.round} of {round.rounds} · with {session.exercises[partner].name}</span>
-          </p>
-        )}
+        {titleRow}
 
-        <section className="lg-ex" aria-label={exercise.name}>
-          {!lib && <button type="button" className="lg-thumb" aria-label={`${exercise.name} how-to, hold for actions`} aria-haspopup="dialog"
-            onPointerDown={() => {
-              holding.current = false;
-              release();
-              holdTimer.current = window.setTimeout(() => { holding.current = true; setHold(true); }, 500);
-            }}
-            onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
-            onContextMenu={(event) => event.preventDefault()}
-            onClick={() => { if (holding.current) holding.current = false; else setHowTo(exercise); }}>
-            <Demo exerciseId={exercise.exerciseId} name={exercise.name} eager />
-            <span className="lg-thumb__play" aria-hidden="true"><Icon name="play_arrow" size={16} /></span>
-          </button>}
-          <div className="lg-ex__text">
-            <h2 className="aw-exercise__name">
-              <button className="aw-exercise__name-btn" onClick={() => onOpenActions(index)} aria-haspopup="dialog">
-                {exercise.name}
-              </button>
-            </h2>
-            {lib && (
-              <p className="lg-ex__meta lg-lib-meta">
-                {libRow && <span>{libRow.muscle}</span>}
-                {libRow && <span className="lg-lib-eq">{libRow.equipment}</span>}
-                <span className="lg-lib-tag">Added from library</span>
-              </p>
-            )}
-            {/* (S15) The one place "Exercise X of Y" shows. */}
-            <p className="lg-ex__meta">
-              Exercise {index + 1} of {session.exercises.length} · Target <b>{shortTarget(exercise)}</b>
-              {restAfter ? <> · Rest {restLabel(restAfter)}</> : null}
-            </p>
-          </div>
-        </section>
-
-        {coach && <p className="lg-coach">{coach}</p>}
+        {coach && !exerciseDone && <p className="lg-coach">{coach}</p>}
         {/* (#372) Its own line under any coach text, so a heads-up is never hidden; wraps to at most 3 lines. */}
-        {noteLast && <p className="lg-coach lg-coach--note">Last time: {noteLast}</p>}
+        {noteLast && !exerciseDone && <p className="lg-coach lg-coach--note">Last time: {noteLast}</p>}
 
-        {restShown ? restPanel : card}
+        {restShown && !exerciseDone && calloutLine}
+        {!restShown && !exerciseDone ? card : editing ? card : null}
 
         <section className="lg-list" aria-label={pair ? 'Superset sets' : `Sets for ${exercise.name}`}>
           {rampRows.length > 0 && !allRampsTicked && <p className="lg-list__label">Warm-up sets</p>}
@@ -1168,36 +1362,8 @@ export default function TrainScreen({
         <div className="sr-only" role="status" aria-live="polite">
           {restOver ? 'Rest over' : ''}
         </div>
-
-        {next && (
-          <div className="lg-next">
-            <span>Up next · <b>{next.name}</b></span>
-            <span className="lg-next__target">{shortTarget(next)}</span>
-          </div>
-        )}
-
-        {skippedToday.length > 0 && (
-          <section aria-label="Skipped today">
-            <div className="lg-skipped__head">
-              <h2>Skipped today</h2>
-              <span>Nothing recorded</span>
-            </div>
-            {skippedToday.map(({ entry, entryIndex }) => {
-              const pendingSets = entry.performed.filter((item) => !item.done).length;
-              return (
-                <div className="context-row" key={`skipped-${entryIndex}`}>
-                  <span>
-                    {entry.name} · {pendingSets} {pendingSets === 1 ? 'set' : 'sets'}
-                  </span>
-                  <button className="pill-quiet" onClick={() => onReturn(entryIndex)}>
-                    Return to exercise
-                  </button>
-                </div>
-              );
-            })}
-          </section>
-        )}
       </div>
+      {dock}
     </div>
   );
 }

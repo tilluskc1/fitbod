@@ -110,11 +110,12 @@ async function edit(page, change) {
 const card = (page) => page.locator('section.lg-focus');
 const target = (page) => page.locator('section.lg-focus .lg-target');
 const targetText = async (page) => squash(await target(page).innerText());
-/** Log's top inside the card: the same whether or not the PR target shows. */
+/** Log's top: the same whether or not the PR target shows. (#557) Log lives in the dock, so it is measured on the
+ *  screen, and the card's own height is read alongside it (the reserved line keeps both fixed). */
 const logOffset = (page) => page.evaluate(() => {
   const box = document.querySelector('section.lg-focus');
-  const log = document.querySelector('section.lg-focus button.lg-log');
-  return box && log ? Math.round(log.getBoundingClientRect().top - box.getBoundingClientRect().top) : null;
+  const log = document.querySelector('.lg-dock button.lg-log');
+  return box && log ? `${Math.round(log.getBoundingClientRect().top)}/${Math.round(box.getBoundingClientRect().height)}` : null;
 });
 /** (#522 review 1) The reserved line's height, and the set table's top, both measured from the card's top. */
 const layout = (page) => page.evaluate(() => {
@@ -151,11 +152,11 @@ async function shot(page, state, where) {
 }
 /** Runs the installed clock to the second rest reaches zero, then waits for "Rest over". */
 async function runOutRest(page) {
-  const timer = page.locator('.lg-rest[role="timer"]');
+  const timer = page.locator('.lg-dock__clock[role="timer"]');
   await timer.waitFor();
   const seconds = Number((await timer.getAttribute('aria-label')).match(/(\d+) seconds/)[1]);
   await page.clock.runFor(seconds * 1000);
-  await page.locator('.lg-rest--over').waitFor({ timeout: 3000 });
+  await page.locator('.lg-dock--over').waitFor({ timeout: 3000 });
 }
 
 async function runOne(engine, engineName, width, height) {
@@ -199,33 +200,33 @@ async function runOne(engine, engineName, width, height) {
 
     // Log set 1: rest takes the card's place; no dock.
     await page.locator(LOG).first().click();
-    const timer = page.locator('.lg-rest[role="timer"]');
+    const timer = page.locator('.lg-dock__clock[role="timer"]');
     await timer.waitFor();
     check(await card(page).count() === 0, `${where}: the card still shows during rest`);
-    check(await page.locator('.lg-dock').count() === 0, `${where}: a rest dock is back`);
+    check(await page.locator('.lg-dock').count() === 1, `${where}: the rest dock is not the one dock`);
     const skip = page.locator('button.lg-go');
     const skipText = squash(await skip.innerText());
-    check(/^Skip rest · Next: set 2 · \d+ × 6$/.test(skipText), `${where}: Skip reads "${skipText}"`);
+    check(/^(arrow_forward )?Skip rest, start set 2$/.test(skipText), `${where}: Skip reads "${skipText}"`);
     check(await page.getByRole('button', { name: /^Set 2, .*, next$/ }).count() === 1, `${where}: set 2 is not "Next" in the table`);
     check(/^\+3 sets · \d+ × 6 each$/.test(squash(await page.locator('.lg-li--more').innerText())), `${where}: during rest the table does not fold to "+3 sets"`);
     await skip.click();
     await card(page).waitFor();
     check(await timer.count() === 0, `${where}: Skip rest left the timer running`);
-    check(squash(await page.locator('.lg-focus__set').innerText()) === 'Set 2 of 5', `${where}: after Skip the card is not set 2`);
+    check(squash(await page.locator('.lg-dock__count').innerText()) === 'Set 2 of 5', `${where}: after Skip the card is not set 2`);
 
     // Rest runs out: "Rest over", then Start set 3.
     await page.locator(LOG).first().click();
     await runOutRest(page);
-    const over = page.locator('.lg-rest--over');
+    const over = page.locator('.lg-dock--over');
     const overText = squash(await over.innerText());
-    check(/^Rest over Set 3 of 5 Go\. Next set \d+ × 6 lb × reps · Last time/.test(overText) || /^Rest over Set 3 of 5 Go\. Next set \d+ × 6 lb × reps$/.test(overText),
+    check(/^Barbell Bench Press Set 3 of 5 ?next 0:00 rest over Mute Change rest .*Start set 3$/.test(overText),
       `${where}: rest over reads "${overText}"`);
     const startText = squash(await page.locator('button.lg-go').innerText());
-    check(/^Start set 3 · \d+ × 6 →$/.test(startText), `${where}: Start reads "${startText}"`);
+    check(/^(arrow_forward )?Start set 3$/.test(startText), `${where}: Start reads "${startText}"`);
     await shot(page, '7-rest-over', where);
     await page.locator('button.lg-go').dispatchEvent('click');
     await card(page).waitFor();
-    check(squash(await page.locator('.lg-focus__set').innerText()) === 'Set 3 of 5', `${where}: Start did not open set 3`);
+    check(squash(await page.locator('.lg-dock__count').innerText()) === 'Set 3 of 5', `${where}: Start did not open set 3`);
 
     // Editing set 1: Save set 1 and Cancel; Cancel puts the set back.
     const row1 = page.getByRole('button', { name: /^Set 1, .*, logged, edit$/ });
@@ -259,8 +260,9 @@ async function runOne(engine, engineName, width, height) {
     }
     const finish = page.getByRole('button', { name: 'Finish workout' });
     check(await finish.count() === 1, `${where}: all logged has ${await finish.count()} Finish workout buttons`);
-    const sum = squash(await page.locator('.lg-bigsum__count').innerText().catch(() => ''));
-    check(/^(\d+) of \1 sets logged$/.test(sum), `${where}: all logged reads "${sum}"`);
+    // (#557) The last exercise holds on "Set N of N done" with the dock saying so, until Finish.
+    const sum = squash(await page.locator('.lg-dock__why').innerText().catch(() => ''));
+    check(sum === 'Every set is logged.', `${where}: all logged reads "${sum}"`);
     check(await fits(page), `${where}: sideways scroll when all logged`);
     await shot(page, '5-all-logged', where);
     check(errors.length === 0, `${where}: page errors (${errors.join('; ')})`);
@@ -286,7 +288,7 @@ async function runOne(engine, engineName, width, height) {
     const set1 = await targetText(pr);
     check(set1 === beat, `${where}: stepping set 1 moved the line ("${set1}" vs "${beat}")`);
     await pr.locator(LOG).first().click();
-    await pr.locator('.lg-rest[role="timer"]').waitFor();
+    await pr.locator('.lg-dock__clock[role="timer"]').waitFor();
     check(await pr.locator('.lg-callout').count() === 1, `${where}: no S9 line on the rest panel`);
     await shot(pr, '3-rest', where);
     await pr.locator('button.lg-go').click();
@@ -336,7 +338,7 @@ async function runOne(engine, engineName, width, height) {
     check(await weightIn.inputValue() === '50', `${where} F: set 1 is not at 50 (${await weightIn.inputValue()})`);
     const reps = await back.locator('.lg-focus input[aria-label="Set 1 reps"]').inputValue();
     await back.locator(LOG).first().click();
-    await back.locator('.lg-rest[role="timer"]').waitFor();
+    await back.locator('.lg-dock__clock[role="timer"]').waitFor();
     await back.locator('button.lg-go').click();
     await card(back).waitFor();
     const set2 = await back.getByRole('button', { name: /^Set 2, .*, now$/ }).getAttribute('aria-label');

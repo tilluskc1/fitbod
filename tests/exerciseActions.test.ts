@@ -261,15 +261,15 @@ test('before Start, replace and remove are stated as unavailable instead of doin
   });
 });
 
-test('a segment removed for today offers Return to exercise in place of replace and remove', async () => {
+test('a segment removed for today offers Add back in place of replace and remove', async () => {
   const actions = exerciseActions(3, 1, true, true);
   const ids = actions.map((action) => action.id);
   assert.ok(ids.includes('return'));
   assert.ok(!ids.includes('replace') && !ids.includes('remove-today') && !ids.includes('set-all'));
-  assert.equal(actions.find((action) => action.id === 'return')?.label, 'Return to exercise');
+  assert.equal(actions.find((action) => action.id === 'return')?.label, 'Add back');
   await withSheets(({ ExerciseActionsSheet }) => {
     const text = plain(renderToStaticMarkup(createElement(ExerciseActionsSheet, { ...sheetProps({}), skipped: true })));
-    assert.match(text, /Return to exercise/);
+    assert.match(text, /Add back/);
     assert.doesNotMatch(text, /Replace for the remaining sets|remaining work/);
   });
 });
