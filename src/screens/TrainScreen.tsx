@@ -1159,7 +1159,7 @@ export default function TrainScreen({
     </button>
   ) : restShown ? (
     <button type="button" className="lg-go" onClick={skipRest}>
-      <Icon name="skip_next" size={20} />
+      <Icon name="arrow_forward" size={20} />
       {restOverShown ? `Start set ${upSet + 1}` : onSwitch ? `Skip switch, start ${exercise.name}` : `Skip rest, start set ${upSet + 1}`}
     </button>
   ) : (

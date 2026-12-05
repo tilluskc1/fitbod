@@ -6927,6 +6927,7 @@ button.aw-exercise__name-btn {
 .lg-strip__text b { font-weight: 600; }
 .lg-strip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
 .lg-strip__tail { white-space: nowrap; flex: none; }
+.lg-strip__name + .lg-strip__tail { margin-left: 0.3em; } /* a flex item drops the leading space */
 .lg-strip__text:not(:has(.lg-strip__name)) { display: block; }
 
 .lg-strip__act {

@@ -206,7 +206,7 @@ async function runOne(engine, engineName, width, height) {
     check(await page.locator('.lg-dock').count() === 1, `${where}: the rest dock is not the one dock`);
     const skip = page.locator('button.lg-go');
     const skipText = squash(await skip.innerText());
-    check(/^(skip_next )?Skip rest, start set 2$/.test(skipText), `${where}: Skip reads "${skipText}"`);
+    check(/^(arrow_forward )?Skip rest, start set 2$/.test(skipText), `${where}: Skip reads "${skipText}"`);
     check(await page.getByRole('button', { name: /^Set 2, .*, next$/ }).count() === 1, `${where}: set 2 is not "Next" in the table`);
     check(/^\+3 sets · \d+ × 6 each$/.test(squash(await page.locator('.lg-li--more').innerText())), `${where}: during rest the table does not fold to "+3 sets"`);
     await skip.click();
@@ -222,7 +222,7 @@ async function runOne(engine, engineName, width, height) {
     check(/^Barbell Bench Press Set 3 of 5 ?next 0:00 rest over Mute Change rest .*Start set 3$/.test(overText),
       `${where}: rest over reads "${overText}"`);
     const startText = squash(await page.locator('button.lg-go').innerText());
-    check(/^(skip_next )?Start set 3$/.test(startText), `${where}: Start reads "${startText}"`);
+    check(/^(arrow_forward )?Start set 3$/.test(startText), `${where}: Start reads "${startText}"`);
     await shot(page, '7-rest-over', where);
     await page.locator('button.lg-go').dispatchEvent('click');
     await card(page).waitFor();
