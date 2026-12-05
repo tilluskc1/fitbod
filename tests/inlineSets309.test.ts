@@ -75,7 +75,7 @@ test('no Save set, Done, Cancel, Confirm, Skip or reps stepper remains in the lo
   // (S15) The one "Save set" left is the edit card's "Save set N" for a logged set (the story's wording), not the
   // old per-set save row: it appears once, next to "Cancel · back to set K".
   assert.deepEqual(source.match(/Save set[^\n]*/g), ['Save set {n}']);
-  assert.match(source, /Cancel · back to set \{activeSet \+ 1\}/);
+  assert.match(source, /Cancel · back to set \$\{activeSet \+ 1\}/);
 });
 
 test('an empty weight cannot be logged for a loaded lift, without a suggestion or once it is cleared', async () => {
