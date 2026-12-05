@@ -50,6 +50,7 @@ import {
   steppedDown,
 } from './lib/liveProgression';
 import { sessionRests } from './lib/sessionTime';
+import { captureLogUndo, holdLive, nextHold, undoLog, undoShows, type DoneHold, type LogUndo } from './lib/logUndo';
 import { canMoveLater, pairedPendingIndex, restAfterLog, sessionPairs, startPairs, storedPairs, type PairSource } from './lib/supersets';
 import { removeTodayNotice } from './lib/exerciseActions';
 import { cleanNote, noSetsNotice, setExerciseNote, swapDropsNote, swapNotice } from './lib/notes';
@@ -69,6 +70,7 @@ import
   toggleRestPause,
   endRest,
   unskipExercise,
+  addBackExercise,
   editSet,
   setRemaining,
   undoCarry,
@@ -357,6 +359,11 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     /** (#371) A − or + tap is in this burst: Undo puts the edited set back to `origin` too. */
     stepped?: boolean;
   } | null>(null);
+  // (#557) The last Log's Undo and the "Exercise done" hold: in memory only, never stored.
+  const [logUndo, setLogUndo] = useState<LogUndo | null>(null);
+  const [doneHold, setDoneHold] = useState<DoneHold | null>(null);
+  /** (#557) Today-only rest change per exercise, in seconds (-30, 0, +30): the Change rest sheet. In memory only. */
+  const [restShift, setRestShift] = useState<{ sessionId: string; byId: Record<string, number> }>({ sessionId: '', byId: {} });
   // (#369) The exercise a Later toast's Undo brings back; offered only while that very toast shows.
   const [laterUndo, setLaterUndo] = useState<{ message: string; sessionId: string; exerciseIndex: number } | null>(null);
   // A burst whose exercise changed by any other path is over: no Undo, no fixed followers.
@@ -1758,6 +1765,12 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setNotice(null);
   };
 
+  /** (#557) Session rests with today's Change rest applied per exercise. */
+  const shiftedRests = (session: WorkoutRecord, rests: number[]) => {
+    const byId = restShift.sessionId === session.id ? restShift.byId : {};
+    return rests.map((seconds, i) => Math.max(15, seconds + (byId[session.exercises[i]?.exerciseId] ?? 0)));
+  };
+
   /** `weight`: the suggested start an empty cell showed (#309); it is written to that set as it is logged. */
   const logOneSet = (exerciseIndex: number, setIndex: number, exerciseId: string, weight?: number) => {
     const stamp = new Date().toISOString();
@@ -1769,15 +1782,16 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       else setNotice(null);
     }
     setCarryUndo(null);
-    act((currentState) => {
+    /** The session after this log, or null when it records nothing (a stale tap, skipped work, a repeat). */
+    const applyLog = (currentState: AppState): WorkoutRecord | null => {
       const session = currentState.current;
       const exercise = session?.exercises[exerciseIndex];
       // A tap rendered against another exercise, or on work the user set aside, records nothing.
-      if (!session || exercise?.exerciseId !== exerciseId || exercise.skipped) return currentState;
+      if (!session || exercise?.exerciseId !== exerciseId || exercise.skipped) return null;
       // Rest by the exercise's role in the day, the same seconds the minutes were fitted with (#132); in a
       // superset the 30 s switch to its partner, or the pair's rest once a round is done (#88).
       const rest = restAfterLog(session, exerciseIndex,
-        sessionRests(session.exercises.map((item) => item.exerciseId), currentState.profile?.goal, session.durationMin),
+        shiftedRests(session, sessionRests(session.exercises.map((item) => item.exerciseId), currentState.profile?.goal, session.durationMin)),
         storedPairs(session.exercises));
       // Only an empty load takes the suggestion; logSet then carries it to later empty sets (#182).
       const filled = weight !== undefined && weight > 0 && exercise.performed[setIndex]?.weight === 0
@@ -1785,9 +1799,51 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       // (#327 review 1) A held jump's set logs without carrying its load: "Applied to set N only" stays true
       // on a day whose later sets are still empty. Reps still carry.
       const holding = held !== null && heldLive && held.sessionId === session.id && held.exerciseIndex === exerciseIndex && held.setIndex === setIndex;
-      const logged = logSet(filled, exerciseIndex, setIndex, stamp, rest, { carryWeight: !holding });
-      return logged === session ? currentState : { ...currentState, current: logged };
+      const after = logSet(filled, exerciseIndex, setIndex, stamp, rest, { carryWeight: !holding });
+      return after === session ? null : after;
+    };
+    act((currentState) => {
+      const after = applyLog(currentState);
+      return after ? { ...currentState, current: after } : currentState;
     });
+    // (#557) The Undo strip, and the hold that keeps "Exercise done" on screen until Next, read from the
+    // state this tap was rendered against; a log that records nothing sets neither.
+    const before = state.current;
+    const after = before ? applyLog(state) : null;
+    if (before && after) {
+      const hold = nextHold({ before, after, exerciseIndex, setIndex, pairs: storedPairs(before.exercises) });
+      setDoneHold(hold);
+      setLogUndo(captureLogUndo(before, after, exerciseIndex, setIndex, Date.now(), hold !== null));
+    }
+  };
+
+  /** (#557) Undo on the strip: the set, the values it carried and the rest timer go back as they were. */
+  const undoLogged = () => {
+    const undo = logUndo;
+    if (!undo) return;
+    act((currentState) => {
+      const restored = currentState.current ? undoLog(currentState.current, undo) : null;
+      return restored ? { ...currentState, current: restored } : currentState;
+    });
+    setLogUndo(null);
+    setDoneHold(null);
+  };
+
+  /** (#557) Next after "Exercise done": the screen moves on, and there is no Undo past this. */
+  const nextExercise = () => {
+    setDoneHold(null);
+    setLogUndo(null);
+  };
+
+  /** (#557) The Change rest sheet: -30 s, planned or +30 s for this exercise today; a running rest moves with it. */
+  const changeRest = (exerciseId: string, shift: number) => {
+    const sessionId = current?.id ?? '';
+    const old = restShift.sessionId === sessionId ? restShift.byId[exerciseId] ?? 0 : 0;
+    setRestShift({ sessionId, byId: { ...(restShift.sessionId === sessionId ? restShift.byId : {}), [exerciseId]: shift } });
+    const delta = shift - old;
+    if (delta === 0) return;
+    act((currentState) => currentState.current?.restStartedAt
+      ? { ...currentState, current: extendRest(currentState.current, delta) } : currentState);
   };
 
   const closeSheet = () => setSheet({ kind: 'none' });
@@ -2189,11 +2245,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     const name = current?.exercises[exerciseIndex]?.name ?? 'That exercise';
     act((currentState) => {
       if (!currentState.current) return currentState;
-      const restored = unskipExercise(currentState.current, exerciseIndex);
+      // (#557) Add back: the exercise goes to the end of today's list, so nothing moves on screen.
+      const restored = addBackExercise(currentState.current, exerciseIndex);
       return restored === currentState.current
         ? currentState
         : { ...currentState, current: restored };
     });
+    // The exercises after it shift up one place: a held "Exercise done" follows its exercise, an Undo is let go.
+    if (doneHold && doneHold.exerciseIndex > exerciseIndex) setDoneHold({ ...doneHold, exerciseIndex: doneHold.exerciseIndex - 1 });
+    if (logUndo && logUndo.exerciseIndex > exerciseIndex) setLogUndo(null);
     setNotice(done(`${name} is back in today's session.`));
   };
 
@@ -2314,7 +2374,14 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         calibrationLoads={confirmedLoads(constraints.equipment, constraints.loads)}
         experience={state.profile?.experience}
         targetNotes={targetNotes}
-        rests={current ? sessionRests(current.exercises.map((item) => item.exerciseId), profile?.goal, current.durationMin) : []}
+        rests={current ? shiftedRests(current, sessionRests(current.exercises.map((item) => item.exerciseId), profile?.goal, current.durationMin)) : []}
+        plannedRests={current ? sessionRests(current.exercises.map((item) => item.exerciseId), profile?.goal, current.durationMin) : []}
+        goal={profile?.goal}
+        undo={undoShows(logUndo, current, now) ? logUndo : null}
+        onUndo={undoLogged}
+        holdIndex={holdLive(doneHold, current) ? doneHold!.exerciseIndex : null}
+        onNext={nextExercise}
+        onChangeRest={changeRest}
         pairs={currentPairs}
         goHeavier={goHeavier}
         stepDowns={stepDowns}
@@ -2343,13 +2410,6 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
               : currentState,
           );
         }}
-        onExtendRest={() =>
-          act((currentState) =>
-            currentState.current
-              ? { ...currentState, current: extendRest(currentState.current, 30) }
-              : currentState,
-          )
-        }
         onReplace={(exerciseIndex) => { track('replace'); setSheet({ kind: 'swap', exerciseIndex }); }}
         onNote={writeNote}
         onLater={laterExercise}

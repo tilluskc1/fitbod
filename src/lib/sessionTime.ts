@@ -40,6 +40,15 @@ export function warmUpSeconds(sessionMinutes?: number): number {
 
 const CORE = new Set(['core_flexion', 'core_stability']);
 
+export type RestRole = keyof typeof REST_SECONDS;
+
+/** The role that sets an exercise's rest. `lead`: it holds the day's lead slot. */
+export function restRole(exercise: Pick<Exercise, 'pattern' | 'muscles'>, lead: boolean, goal?: Goal): RestRole {
+  if (lead) return goal === 'Get Stronger' ? 'strengthLead' : 'lead';
+  if (CORE.has(exercise.pattern)) return 'core';
+  return isCompound(exercise) ? 'compound' : 'isolation';
+}
+
 /** Rest after a set of this exercise. `lead`: it holds the day's lead slot. */
 export function restSecondsFor(
   exercise: Pick<Exercise, 'pattern' | 'muscles'>,
@@ -48,9 +57,56 @@ export function restSecondsFor(
   sessionMinutes?: number,
 ): number {
   const table = isShort(sessionMinutes) ? SHORT_REST_SECONDS : REST_SECONDS;
-  if (lead) return goal === 'Get Stronger' ? table.strengthLead : table.lead;
-  if (CORE.has(exercise.pattern)) return table.core;
-  return isCompound(exercise) ? table.compound : table.isolation;
+  return table[restRole(exercise, lead, goal)];
+}
+
+/** "2:30": a rest as the dock's timer reads it. */
+export function restClockLabel(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** The sentence that says why this exercise rests this long, from the same rule `restSecondsFor` applies (#557). */
+export function restWhyPhrase(role: RestRole, name: string, short: boolean): string {
+  const base = role === 'lead' ? `${name} leads today`
+    : role === 'strengthLead' ? `${name} leads today, strength goal`
+    : role === 'compound' ? `${name} is a big lift`
+    : role === 'core' ? `${name} is core work`
+    : `${name} is a small lift`;
+  return short ? `${base}, short session` : base;
+}
+
+/**
+ * The dock's one-line rest reason (#557). `seconds` is what the log started (`restAfterLog`); when it is not
+ * the exercise's own rest it is a superset step: the switch to the partner, or the pair's longer rest.
+ * `shift` is the lifter's today-only change from the Change rest sheet.
+ */
+export function restReason(args: {
+  exercise: Pick<Exercise, 'pattern' | 'muscles'>;
+  name: string;
+  lead: boolean;
+  goal?: Goal;
+  sessionMinutes?: number;
+  seconds: number;
+  /** The switch to the partner's name, when this rest is a superset switch. */
+  switchTo?: string;
+  shift?: number;
+}): string {
+  const { exercise, name, lead, goal, sessionMinutes, seconds, switchTo, shift = 0 } = args;
+  const clock = restClockLabel(seconds);
+  if (switchTo) return `${clock} · switch to ${switchTo}`;
+  const planned = restSecondsFor(exercise, lead, goal, sessionMinutes);
+  if (shift !== 0 && seconds === planned + shift) return `${clock} · planned ${restClockLabel(planned)}, ${shift > 0 ? '+' : '−'}${Math.abs(shift)} s`;
+  if (seconds !== planned) return `${clock} · longer of the pair`;
+  return `${clock} · ${restWhyPhrase(restRole(exercise, lead, goal), name, isShort(sessionMinutes))}`;
+}
+
+/** The full rule behind a rest, for the Change rest sheet: the lead's, then every other role's, from the same tables. */
+export function restRuleText(args: { name: string; role: RestRole; goal?: Goal; sessionMinutes?: number }): string {
+  const table = isShort(args.sessionMinutes) ? SHORT_REST_SECONDS : REST_SECONDS;
+  const own = `${restClockLabel(table[args.role])} for ${restWhyPhrase(args.role, args.name, false)}`;
+  const lead = args.goal === 'Get Stronger' ? table.strengthLead : table.lead;
+  const others = `Other big lifts rest ${restClockLabel(table.compound)}, small lifts ${restClockLabel(table.isolation)}, core ${restClockLabel(table.core)}.`;
+  return `Today: ${own}. The lead lift rests ${restClockLabel(lead)}. ${others}${isShort(args.sessionMinutes) ? ' Sessions of 30 minutes or less rest a little less.' : ''}`;
 }
 
 /** Rest per exercise of a session, in order; the lead is the first loaded compound. */
