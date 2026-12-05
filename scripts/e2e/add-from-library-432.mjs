@@ -96,7 +96,8 @@ async function addRow(page, row, chip) {
 /** (#522) Logging hands the card to rest: Skip rest brings the next set back (no-op when no rest shows). */
 async function skipRest(page) {
   const skip = page.locator('button.lg-go:not(.lg-go--finish)');
-  if (await skip.count()) await skip.first().click();
+  // (#557) A finished exercise holds until Next, and the rest runs on: Next, then Skip rest.
+  for (let tap = 0; tap < 3 && (await skip.count()); tap += 1) await skip.first().click();
 }
 
 async function finishBuiltIns(page) {

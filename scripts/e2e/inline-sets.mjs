@@ -136,7 +136,7 @@ try {
     await startWorkout(page);
     await page.waitForSelector('.lg-ex');
     const name = (await page.locator('.aw-exercise__name').innerText()).trim();
-    const target = (await page.locator('.lg-ex__meta').innerText()).match(/Target (\d+) × (\d+)/);
+    const target = (await page.locator('.lg-title__sub').innerText()).match(/Target (\d+) × (\d+)/);
     const reps = target?.[2];
 
     // No weight field, Skip or Confirm above the table; one hint names the suggested start in set 1.
@@ -223,7 +223,7 @@ try {
 
     // Keyboard open: the last set's weight is edited; its row and ✓ sit in the visible band.
     const last = r.length;
-    const headerBottom = (await page.locator('.flow-header').boundingBox()).height;
+    const headerBottom = ({ x: 0, y: 0, width: 0, height: 0 }).height;
     for (const pan of [0, 344 - 60, 344]) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await (await cardCell(page, last)).focus();
@@ -414,9 +414,10 @@ try {
     await page.waitForTimeout(50);
     // (#380) The dock shows only while rest runs; without it the band ends at the window's bottom.
     const dock = (await page.locator('.lg-dock').count()) ? await page.locator('.lg-dock').boundingBox() : { y: 500 };
-    const header = await page.locator('.flow-header').boundingBox();
+    const header = { x: 0, y: 0, width: 0, height: 0 };
     for (const [label, loc] of [['weight cell', (await cardCell(page, last))], ['✓', (await cardLog(page, last))]]) {
-      const seen = await inBand(page, loc, header.y + header.height, dock.y);
+      // (#557) Log is the dock's own button now: it must be fully on screen; the weight cell must clear the dock.
+      const seen = await inBand(page, loc, header.y + header.height, label === '✓' ? 500 : dock.y);
       check(seen.ok, `${where}: set ${last} ${label} not visible above the dock (${JSON.stringify(seen.box)}, dock ${dock.y})`);
     }
     await shot(page, 'after-keyboard-390x500');
@@ -434,13 +435,13 @@ try {
     await page.waitForSelector('.lg-ex');
     await logButton(page, 1).click();
     // (#522) Rest takes the card's place in the page: no dock, nothing fixed over the logger.
-    const rest = page.locator('.lg-rest[role="timer"]');
+    const rest = page.locator('.lg-dock__clock[role="timer"]');
     await rest.waitFor({ timeout: 3000 }).catch(() => {});
-    check(await rest.count() === 1, `${where}: no rest panel after logging set 1`);
-    check(await page.locator('.lg-dock').count() === 0, `${where}: a rest dock is back`);
+    check(await rest.count() === 1, `${where}: no rest timer after logging set 1`);
+    check(await page.locator('.lg-dock').count() === 1, `${where}: want the one dock`);
     if (await rest.count() === 1) {
-      const box = await rest.boundingBox();
-      check(box.width >= width - 40, `${where}: the rest panel is ${Math.round(box.width)}px of ${width} (D1)`);
+      const box = await page.locator('.lg-dock').boundingBox();
+      check(box.width >= width - 40, `${where}: the rest dock is ${Math.round(box.width)}px of ${width} (D1)`);
       // R1: set 2 opened during rest (its "Next" row), the field focused without Playwright's scroll-into-view:
       // the field and "Log set 2" sit fully between the sticky top and the screen's bottom.
       await page.getByRole('button', { name: /^Set 2, .*, next$/ }).click();
@@ -451,7 +452,7 @@ try {
       }
       await weightCell(page, 2).focus();
       await page.waitForTimeout(150);
-      const headerBottom = (await page.locator('.flow-header').boundingBox()).height;
+      const headerBottom = ({ x: 0, y: 0, width: 0, height: 0 }).height;
       for (const [label, loc] of [['set 2 weight field', weightCell(page, 2)], ['Log set 2', logButton(page, 2)]]) {
         const seen = await inBand(page, loc, headerBottom, height);
         check(seen.ok, `${where}: ${label} not fully on screen during rest (${JSON.stringify(seen.box)}) (R1)`);
@@ -459,10 +460,10 @@ try {
       await weightCell(page, 2).blur();
       await page.evaluate(() => { document.querySelector('.flow-screen').scrollTop = 1e6; window.scrollTo(0, 1e6); });
       await page.waitForTimeout(100);
-      const next = await page.locator('.lg-next').boundingBox();
-      check(next && next.y + next.height <= height + 0.5, `${where}: scrolled to the end, Up next (${next && next.y + next.height}) is below the screen (D2)`);
-      const bg = await page.locator('.flow-header').evaluate((el) => getComputedStyle(el).backgroundColor);
-      check(!/rgba\(.*,\s*0?\.\d+\)$/.test(bg), `${where}: the sticky top is see-through (${bg}) (D3)`);
+      // (#557) No Up next and no sticky top: scrolled to the end, the last row ends above the dock.
+      const lastRow = await page.locator('.lg-list > :last-child').boundingBox();
+      const dockTop = (await page.locator('.lg-dock').boundingBox()).y;
+      check(lastRow && lastRow.y + lastRow.height <= dockTop + 0.5, `${where}: scrolled to the end, the last row (${lastRow && lastRow.y + lastRow.height}) sits under the dock (${dockTop}) (D2)`);
     }
     await page.close();
   }
@@ -513,12 +514,12 @@ try {
     await onboard(page);
     await startWorkout(page);
     await page.waitForSelector('.lg-ex');
-    const header = await page.locator('.flow-header').boundingBox();
+    const header = { x: 0, y: 0, width: 0, height: 0 };
     for (const n of [1, 3]) {
       for (const shift of [0, 120]) {
         await page.evaluate(() => window.scrollTo(0, 0));
         await onCard(page, n);
-        const heading = (await page.locator('.lg-focus__set').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+        const heading = (await page.locator('.lg-dock__count').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
         check(heading.startsWith(`Set ${n} of`), `${where}: the card does not show set ${n} (${heading})`);
         await weightCell(page, n).click();
         await page.evaluate(([h, o]) => window.__fakeKeyboard(h, o), [height - KB, shift]);
@@ -526,7 +527,7 @@ try {
         const top = Math.max(shift, header.height);
         const bottom = height - KB + shift;
         const tag = `${where} set ${n} (offsetTop ${shift})`;
-        for (const [label, loc] of [['weight field', weightCell(page, n)], ['Log button', page.locator('section.lg-focus button.lg-log')]]) {
+        for (const [label, loc] of [['weight field', weightCell(page, n)], ['Log button', page.locator('.lg-dock button.lg-log')]]) {
           const seen = await inBand(page, loc, top, bottom);
           check(seen.ok, `${tag}: ${label} outside the visible band ${top}-${bottom} (${JSON.stringify(seen.box)})`);
         }

@@ -12,7 +12,7 @@ Source of truth in this repo: the `:root` block in `src/index.css`. Approved ref
 2. **Calm surface, loud signal.** The page is pale mint and the cards are white. Lime appears only where something is live or ready: the Start button, today's state chip, logged-set ticks. If lime is everywhere it stops meaning anything.
 3. **Large thin numbers.** Key figures are big and light (weight 200 to 300). The number carries the screen; the label under it is small and muted.
 4. **Honest content beats decoration.** Never show a number the app did not compute or the user did not log. If something is not possible, say so in the state chip and offer the fix, rather than hiding the gap.
-5. **Photo for mood, never for data.** One photo hero per screen at most, always under a dark gradient so white text passes contrast.
+5. **Photo for mood, never for data.** One photo hero per screen at most. Today, Plan and other mood screens put it under a dark gradient so white text passes contrast. The workout screen uses the **exercise photo hero** (section 6): no gradient, no text on the photo.
 
 ---
 
@@ -128,6 +128,8 @@ Use tabular numerals (`font-variant-numeric: tabular-nums`) anywhere numbers upd
 
 **Photo hero.** 220px min height, 26px radius. Photo `object-fit: cover`, subject placed right (`object-position: 72% center`). Overlay: a left-to-right dark gradient (0.8 → 0.5 → 0.06) plus a bottom-up one (0.6 → 0) in `rgb(24, 40, 41)`. Content in white: eyebrow 13px, title 28px/400, meta 14px, then the state chip.
 
+**Exercise photo hero (workout logger).** Full width (edge to edge, 390 px at the reference size), aspect ratio 3:2 (390 × 260), bottom corners 26px (`--radius-card`), top corners square to the screen edge. `object-fit: cover`, `object-position: 50% 30%` so the lifter stays in frame. **No dark overlay or gradient** and no text on the photo. The only things on it are two controls, Back and Finish, each a 44px pill filled `--surface-container` with a 1px `--outline-variant` border (they carry their own contrast). No page dots, no pager: switching exercise is the "Exercise N of M" tap-to-jump control under the title (44px tall, opens a list sheet). Alt text names the exercise and the movement. **No photo:** same 3:2 box filled `--surface-container-high`, a 64px barbell icon on `--surface-container-highest`, and the muscle line ("Quads · Glutes · Barbell") in `--on-surface-variant`; never an empty grey box. Loading: the same box in `--surface-container-high` with no spinner; the photo fades in over 150 ms (instant with reduced motion).
+
 **State chip.** Pill 34px tall, 14px/600, leading icon, coloured by state (section 2).
 
 **Dark chip.** `--btn` fill, white 12px/500, 5px 12px padding. For tags such as "Adjusted for today".
@@ -190,6 +192,7 @@ Material Symbols Outlined, subset to the ligatures you use (keeps the font small
 
 - No dark palette of your own: dark mode is the token set in section 14, never a per-screen override or an inverted light screen.
 - No gradients on buttons, no glows, no drop shadows on cards.
+- No gradient or text over the exercise photo hero. No page dots on it.
 - No lime text, lime icons or lime outlines on white or mint.
 - No second primary button on a screen.
 - No search bar or upsell banner on the home screen.
