@@ -239,6 +239,26 @@ try {
     await context.close();
   }
 
+  // 6b. Media frames do not flip: the exercise demo frame stays dark, the Review-changes photo square is a themed well.
+  for (const scheme of ['light', 'dark']) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
+    const page = await context.newPage();
+    await onboard(page);
+    const got = await page.evaluate(() => {
+      const make = (cls) => { const el = document.createElement('div'); el.className = cls; document.body.append(el); const bg = getComputedStyle(el).backgroundColor; el.remove(); return bg; };
+      const probe = document.createElement('div');
+      probe.style.background = 'var(--surface-container-highest)';
+      document.body.append(probe);
+      const well = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { demo: make('lib-photo'), photo: make('review-row__photo'), well };
+    });
+    check(got.demo === rgb('#141a1a'), `${scheme}: demo frame (.lib-photo) is ${got.demo}, wanted a fixed dark frame`);
+    check(got.photo === got.well, `${scheme}: Review-changes photo square is ${got.photo}, wanted the themed well ${got.well}`);
+    check(got.photo !== 'rgba(0, 0, 0, 0)' && (scheme === 'light' || got.photo === rgb('#2c3537')), `${scheme}: photo square is ${got.photo}`);
+    await context.close();
+  }
+
   // 7. Screens, light and dark, at the three phone sizes (screenshots only when E2E_SHOTS is set).
   if (shots) {
     for (const scheme of ['light', 'dark']) {

@@ -140,8 +140,8 @@
     --chart-axis: #3a4547;
     --chart-dot: #5d93ab;
     --chart-dot-latest: #bfe6f5;
-    --chart-fill: #7fc3df;
-    --chart-fill-opacity: 0.12;
+    --chart-fill: #d6f05c;
+    --chart-fill-opacity: 0.16;
     --chart-empty: #3a4547;
     --tick-empty: #3a4547;
     --chevron: #9daca8;
@@ -198,8 +198,8 @@
   --chart-axis: #3a4547;
   --chart-dot: #5d93ab;
   --chart-dot-latest: #bfe6f5;
-  --chart-fill: #7fc3df;
-  --chart-fill-opacity: 0.12;
+  --chart-fill: #d6f05c;
+  --chart-fill-opacity: 0.16;
   --chart-empty: #3a4547;
   --tick-empty: #3a4547;
   --chevron: #9daca8;
@@ -2315,7 +2315,7 @@ textarea:focus-visible {
   aspect-ratio: 3 / 2;
   border-radius: 12px;
   overflow: hidden;
-  background: var(--on-surface);
+  background: #141a1a; /* fixed dark media frame in both themes */
   margin-bottom: 12px;
 }
 
@@ -3490,7 +3490,7 @@ body {
   height: 56px;
   border-radius: 8px;
   flex: none;
-  background: var(--surface-variant, #e8f1ef);
+  background: var(--surface-container-highest);
 }
 
 .review-row__name {

@@ -439,7 +439,7 @@ Every `:root` token has a dark value; aliases follow their source. Dark values a
 | Dropdown chevrons (`.select`) | `#3d4847` | **`#9daca8`** (`--chevron`) |
 | `.unit-toggle button.on` glow (~3832) | current shadow | **`--shadow-selection: none`** (light keeps today's value) |
 | Chart dots / latest dot (`:301`) | `#8fb7c7` / `#2f6f88` | **`#5d93ab`** / **`#bfe6f5`** |
-| Progress chart area fill (`:278`) | `#c5f777` at .28 to 0 | `--chart-fill` `#7fc3df` at **.12** (`--chart-fill-opacity`) to 0; lime at .16 read khaki |
+| Progress chart area fill (`:278`) | `#c5f777` at .28 to 0 | `--chart-fill` `#d6f05c` at **.16** (`--chart-fill-opacity`) to 0, as in the approved render |
 | `AdaptScreen.tsx:126` literal border | `rgba(…)` light | read `--outline-variant` |
 | `<meta name="theme-color">` light | `#e6f2f1` | pair: light `#e6f2f1`, dark **`#13181a`** |
 | `manifest.webmanifest` `theme_color` / `background_color` | `#e6f2f1` | **`#13181a`** for both. Fixed, not synced: a dark splash before a light app is a smaller miss than a white flash at night |
