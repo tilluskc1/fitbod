@@ -13,7 +13,8 @@ test('the manifest has what Android needs to offer Install app', () => {
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.theme_color, '#e6f2f1');
+  assert.equal(manifest.theme_color, '#13181a'); // (#484) fixed dark: no white flash at night
+  assert.equal(manifest.background_color, '#13181a');
   const sizes = manifest.icons.map((icon: { sizes: string; purpose: string; src: string }) => {
     assert.deepEqual(pngSize(`public${icon.src}`), icon.sizes.split('x').map(Number), icon.src);
     return `${icon.sizes}:${icon.purpose}`;

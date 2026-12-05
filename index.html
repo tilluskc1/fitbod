@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#e6f2f1" />
+    <meta name="theme-color" content="#e6f2f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#13181a" media="(prefers-color-scheme: dark)" />
+    <!-- (#484) Apply a forced Light/Dark before first paint so there is no flash of the wrong theme. Mirrors src/lib/theme.ts. -->
+    <script>
+      try {
+        var t = localStorage.getItem('fitbod-clone-v1:theme');
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.setAttribute('data-theme', t);
+          var c = t === 'dark' ? '#13181a' : '#e6f2f1';
+          var m = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < m.length; i++) m[i].setAttribute('content', c);
+        }
+      } catch (e) {}
+    </script>
     <title>Home Strength</title>
     <meta name="description" content="A home strength coach that never invents capacity." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

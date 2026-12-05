@@ -40,6 +40,7 @@ import Icon from '../components/ui/Icon';
 import { CheckIcon, LockIcon, PhoneIcon, ShareIcon } from '../components/ui/Icons';
 import { currentDevice, installGuide, installSteps, type InstallGuide } from '../lib/install';
 import { START_OVER_BLOCKED } from '../lib/storage';
+import { applyStoredTheme, readThemePref, writeThemePref, type ThemePref } from '../lib/theme';
 import { canVibrate, previewRestCue, readRestCueMode, writeRestCueMode, type RestCueMode } from '../lib/restCue';
 import { lastBackupLine, startOverBackupNote } from '../lib/backup';
 import { SAFETY_NOTICE } from '../lib/safety';
@@ -1204,6 +1205,7 @@ export function SettingsSheet({
   const minutes = profile.sessionMinutes ?? 35;
   // (#510) Device-local, like the install note: never in the profile, backup or a sync.
   const [restCue, setRestCue] = useState<RestCueMode>(() => readRestCueMode());
+  const [themePref, setThemePref] = useState<ThemePref>(() => readThemePref());
   const vibrates = typeof navigator !== 'undefined' && canVibrate();
   const cueModes: { mode: RestCueMode; label: string }[] = [
     { mode: 'sound', label: 'Sound' },
@@ -1319,6 +1321,25 @@ export function SettingsSheet({
                   lb
                 </button>
               </div>
+            </div>
+            {/* (#484) Appearance: a device preference, stored like the rest-over cue, never in the backup. */}
+            <div className="settings-row settings-row--stack">
+              <div className="settings-row__line settings-row__line--wrap">
+                <span id="appearance-label">Appearance</span>
+                <div className="unit-toggle unit-toggle--three" role="group" aria-labelledby="appearance-label" aria-describedby="appearance-note">
+                  {(['system', 'light', 'dark'] as const).map((pref) => (
+                    <button key={pref} className={themePref === pref ? 'on' : ''} aria-pressed={themePref === pref}
+                      onClick={() => {
+                        writeThemePref(pref);
+                        applyStoredTheme(pref);
+                        setThemePref(pref);
+                      }}>
+                      {pref === 'system' ? 'System' : pref === 'light' ? 'Light' : 'Dark'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="settings-row__note" id="appearance-note">System follows your phone's setting.</p>
             </div>
           </div>
         </section>

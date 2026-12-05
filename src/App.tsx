@@ -125,6 +125,7 @@ import
   serializeExport,
   uid,
 } from './lib/storage';
+import { applyStoredTheme } from './lib/theme';
 import type { ImportSummary, LoadedState, SaveFailureReason } from './lib/storage';
 import { parseState } from './lib/validate';
 import
@@ -2048,7 +2049,10 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   /** (#263) Erase this browser's data, then boot as a first launch; a refusal is returned to the sheet. */
   const startOver = () => {
     const result = startOverErase(state);
-    if (result.ok) onStartOver();
+    if (result.ok) {
+      applyStoredTheme(); // (#484) Start over returns Appearance to System
+      onStartOver();
+    }
     return result;
   };
 

@@ -123,7 +123,7 @@ export default function AdaptScreen({
                 display: 'grid',
                 placeItems: 'center',
                 background: 'var(--surface-container-high)',
-                border: '1px solid rgba(50,59,48,.6)',
+                border: '1px solid var(--outline-variant)',
                 color: 'var(--on-surface)',
               }}
               aria-hidden="true"

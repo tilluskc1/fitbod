@@ -70,7 +70,7 @@ export default function BodyMap({ selected, shade, areas, onToggle }: Props) {
         ))}
       </div>
       {shaded && (
-        <p className="bm-legend" aria-hidden="true"><span className="bm-swatch" />Darker = trained recently</p>
+        <p className="bm-legend" aria-hidden="true"><span className="bm-swatch" /><span className="bm-legend__darker">Darker = trained recently</span><span className="bm-legend__lighter">Lighter = trained recently</span></p>
       )}
       <p className="sr-only">{mapSummary(selected, shade)}</p>
     </div>

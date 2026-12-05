@@ -509,6 +509,15 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    in one command: check `git stash list` or use `git checkout <ref> -- <path>` to compare.
    Check: `logger-polish-513.mjs` covers the fold; the full `npm run e2e` passes before review.
 
+61. **A sticky bar with a gradient lets the card behind it show through, and a literal colour does not follow a theme.**
+   #484: the Today dock faded to transparent, so the "Not backed up yet" card sat half under it with
+   text on text, in both themes. A scroll-to-end assertion passed vacuously because the card was far
+   above the viewport; raw `#fff` and `rgba(20,26,26,a)` literals ignore a token swap.
+   Rule: a sticky bar is solid, with its fade above it; overlap is asserted by comparing the dock's
+   pixels with and without the card visible. Colours read tokens (`--ink-rgb` for faint ink); a new
+   literal in CSS or SVG needs a token.
+   Check: `today-backup-overlap-484.mjs` and `dark-mode-484.mjs`; `DESIGN.md` section 14.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.

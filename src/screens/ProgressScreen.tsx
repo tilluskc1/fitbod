@@ -293,11 +293,11 @@ export default function ProgressScreen({
                     >
                       <defs>
                         <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#c5f777" stopOpacity="0.28" />
-                          <stop offset="100%" stopColor="#c5f777" stopOpacity="0" />
+                          <stop offset="0%" stopColor="var(--chart-fill)" stopOpacity="var(--chart-fill-opacity)" />
+                          <stop offset="100%" stopColor="var(--chart-fill)" stopOpacity="0" />
                         </linearGradient>
                       </defs>
-                      <line x1="8" y1={CHART_H - 18} x2={CHART_W - 8} y2={CHART_H - 18} stroke="#dde8e6" />
+                      <line x1="8" y1={CHART_H - 18} x2={CHART_W - 8} y2={CHART_H - 18} stroke="var(--chart-axis)" />
                       {points.length > 1 && (
                         <polygon
                           points={`${path} ${points[points.length - 1].x},${CHART_H - 18} ${points[0].x},${CHART_H - 18}`}
@@ -308,7 +308,7 @@ export default function ProgressScreen({
                         <polyline
                           points={path}
                           fill="none"
-                          stroke="#5c9ab5"
+                          stroke="var(--chart-line)"
                           strokeWidth="2.4"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -320,7 +320,7 @@ export default function ProgressScreen({
                           cx={point.x}
                           cy={point.y}
                           r={index === points.length - 1 ? 4.5 : 3}
-                          fill={index === points.length - 1 ? '#2f6f88' : '#8fb7c7'}
+                          fill={index === points.length - 1 ? 'var(--chart-dot-latest)' : 'var(--chart-dot)'}
                         />
                       ))}
                     </svg>

@@ -643,7 +643,7 @@ export default function TodayScreen({
               {loads.length > 1 ? (
                 <polyline
                   fill="none"
-                  stroke="#5c9ab5"
+                  stroke="var(--chart-line)"
                   strokeWidth="4"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -658,7 +658,7 @@ export default function TodayScreen({
                     .join(' ')}
                 />
               ) : (
-                <line x1="10" y1="60" x2="270" y2="60" stroke="#cfe6ee" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <line x1="10" y1="60" x2="270" y2="60" stroke="var(--chart-empty)" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               )}
             </svg>
             <div className="t7-lift__foot">
