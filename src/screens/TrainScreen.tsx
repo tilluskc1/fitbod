@@ -180,7 +180,7 @@ function SetCell({ id, label, shown, inputMode, enterKeyHint, empty, onText, onE
       // (#380 review 1) A load of 5 or more characters ("102.5") takes the tighter style that fits at 360.
       className={`lg-cell lg-input${empty ? ' lg-cell--empty' : ''}${(text ?? shown).length > 4 ? ' lg-input--long' : ''}`}
       inputMode={inputMode} enterKeyHint={enterKeyHint} autoComplete="off" aria-label={label}
-      placeholder="—" value={text ?? shown}
+      placeholder="—" value={text ?? shown} data-wide={(text ?? shown).length >= 4 ? '' : undefined}
       onFocus={(event) => { setText(shown); event.currentTarget.select(); onFocusChange?.(true); }}
       onChange={(event) => {
         const typed = event.target.value.replace(',', '.');
@@ -669,8 +669,8 @@ export default function TrainScreen({
   // "lb · bar": the load on the card is the empty barbell (#380).
   const onBar = equipment === 'Barbell' && weightShown !== '' && Math.abs(Number(weightShown) - BAR[unit]) < 0.001;
   // (S15) "lb · 5 lb steps" when − and + move by the same amount.
-  const stepNote = steps && steps.step > 0 && steps.downBy === steps.upBy ? ` · ${steps.upBy} ${unitLabel(unit)} steps` : '';
-  const weightUnit = `${unitLabel(unit)}${perSide}${onBar ? ' · bar' : ''}${stepNote}`;
+  // (#557 review 1) The −5 / +5 chips name the step now, as the approved render: the unit line stays short.
+  const weightUnit = `${unitLabel(unit)}${perSide}${onBar ? ' · bar' : ''}`;
   // (#88) In a superset the card names the half by its place in the pair: A is the first, B the second.
   const pair = round && partner !== undefined ? pairs.find(([a, b]) => a === index || b === index) : undefined;
   const letterOf = (entryIndex: number) => (pair ? (entryIndex === Math.min(...pair) ? 'A' : 'B') : '');
@@ -788,7 +788,7 @@ export default function TrainScreen({
             {steps && steps.step > 0 ? (
               <button type="button" className="lg-step" disabled={steps.down === null} onClick={() => stepTo(steps.down)}
                 aria-label={`− ${steps.downBy} ${unitLabel(unit)}`}>
-                <span aria-hidden="true">−</span>
+                <span aria-hidden="true">−{steps.downBy}</span>
               </button>
             ) : spacer}
             <label className="lg-field__num">
@@ -804,7 +804,7 @@ export default function TrainScreen({
             {steps && steps.step > 0 ? (
               <button type="button" className="lg-step" disabled={steps.up === null} onClick={() => stepTo(steps.up)}
                 aria-label={`+ ${steps.upBy} ${unitLabel(unit)}`}>
-                <span aria-hidden="true">+</span>
+                <span aria-hidden="true">+{steps.upBy}</span>
               </button>
             ) : spacer}
           </div>
@@ -1037,7 +1037,7 @@ export default function TrainScreen({
       <span className="lg-strip__ok" aria-hidden="true"><Icon name="check" size={16} /></span>
       <span className="lg-strip__text">
         {undo.exerciseDone
-          ? <><b className="lg-strip__name">{undoEntry.name}</b><span className="lg-strip__tail"> done · {undoEntry.performed.length}/{undoEntry.performed.length}</span></>
+          ? <><b className="lg-strip__name">{undoEntry.name}</b><span className="lg-strip__tail"> done · all {undoEntry.performed.length} sets</span></>
           : undoRounds
             ? <><b className="lg-strip__name">{undoEntry.name}</b><span className="lg-strip__tail"> logged · round {undo.setNumber}/{undoRounds.rounds}</span></>
             : <><b>Set {undo.setNumber} logged</b><span className="lg-strip__tail"> · {rowLine(undoEntry, undoRow)}</span></>}
@@ -1122,9 +1122,9 @@ export default function TrainScreen({
       sessionMinutes: session.durationMin, seconds: restSecondsNow, switchTo: onSwitch ? exercise.name : undefined, shift: shiftOf(ownerIndex) })
     : `${restClockLabel(restSecondsNow)} · rest between sets`;
   const dockCount = round !== null && partner !== undefined
-    ? <>Round {round.round} of {round.rounds}{exerciseDone ? <em>done</em> : null}</>
-    : exerciseDone ? <>Set {setsTotal} of {setsTotal}<em>done</em></>
-      : restShown ? <>Set {upSet + 1} of {setsTotal}<em>next</em></>
+    ? <>Round {round.round} of {round.rounds}{exerciseDone ? <>{' '}<em>done</em></> : null}</>
+    : exerciseDone ? <>Set {setsTotal} of {setsTotal}{' '}<em>done</em></>
+      : restShown ? <>Set {upSet + 1} of {setsTotal}{' '}<em>next</em></>
         : <>Set {focused + 1} of {setsTotal}</>;
   const goNext = () => {
     cancelRestCue();

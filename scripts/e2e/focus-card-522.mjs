@@ -128,6 +128,9 @@ const exerciseOfCount = async (page) => ((await page.locator('#root').innerText(
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 /** (S7, #514) Every visible control in this state is at least 44x44 (the same rule as tap-targets-514). */
 async function targets(page, state, where) {
+  // Settle first: a sheet or toast measured mid-slide/scale reads 43.x and flakes (#557 round 2). The 44px rule itself is unchanged.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const small = await page.evaluate(() => {
     const out = [];
     for (const el of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button]')) {
@@ -185,6 +188,17 @@ async function runOne(engine, engineName, width, height) {
     check(await page.locator('.lg-list button.lg-li:not(.lg-li--more)').count() === 1, `${where}: the folded table shows more than set 1`);
     check(await fits(page), `${where}: sideways scroll on the card`);
     await shot(page, '1-start', where);
+    // (#557 review 1) Weight, reps and Log are all on screen at once, above the dock, with nothing scrolled.
+    const reach = await page.evaluate(() => {
+      const dock = document.querySelector('.lg-dock').getBoundingClientRect().top;
+      const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+      const w = box('.lg-field--w .lg-field__num'); const r = box('.lg-field--r .lg-field__num');
+      return { dock, w: w && { top: w.top, bottom: w.bottom, left: w.left }, r: r && { top: r.top, bottom: r.bottom, left: r.left },
+        sideBySide: Boolean(w && r && Math.abs(w.top - r.top) < 4 && r.left > w.left), scrolled: (document.querySelector('.flow-screen')?.scrollTop ?? 0) + window.scrollY };
+    });
+    check(reach.w && reach.r && reach.w.bottom <= reach.dock && reach.r.bottom <= reach.dock && reach.scrolled === 0,
+      `${where}: weight or reps hidden under the dock without scrolling (${JSON.stringify(reach)})`);
+    check(reach.sideBySide, `${where}: weight and reps are not side by side (${JSON.stringify(reach)})`);
     // More: How-to, History and Replace live in the header's More, not on the card.
     check(await page.locator('.lg-acts').count() === 0, `${where}: the chip row is still on the card`);
     await page.getByRole('button', { name: 'More', exact: true }).click();

@@ -152,9 +152,47 @@ try {
     check(skipped.includes(first), `${where}: ${first} not under Skipped today (${JSON.stringify(skipped)})`);
     await shot(page, `${width}-after-later`);
 
-    // Add back (the strip's link) brings it back at the end of the list; the strip goes.
+    // (#557) The jump sheet lists today's exercises in order, with "skipped" where one was moved to later.
+    const jumpList = async () => {
+      await page.getByRole('button', { name: /Tap to jump to another exercise/ }).click();
+      const rows = page.getByRole('dialog').locator('.lg-jumplist__row');
+      await rows.first().waitFor();
+      const list = await rows.evaluateAll((els) => els.map((el) => ({
+        name: el.querySelector('b').textContent.replace(/^\d+\.\s*/, '').trim(),
+        skipped: /skipped/.test(el.querySelector('small').textContent),
+      })));
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached' }).catch(() => {});
+      return list;
+    };
+
+    // The Later toast reads "<name> moved to later." and carries its own Undo.
+    const toast = page.locator('.done-toast');
+    const toastText = (await toast.locator('.done-toast__text').innerText().catch(() => '')).trim();
+    check(toastText === `${first} moved to later.`, `${where}: toast reads "${toastText}"`);
+    const undo = toast.getByRole('button', { name: 'Undo' });
+    check((await undo.count()) === 1, `${where}: no Undo on the Later toast`);
+    if ((await undo.count()) === 1) {
+      await undo.click();
+      await page.waitForFunction((name) => document.querySelector('.aw-exercise__name')?.textContent?.trim() === name, first, { timeout: 3000 }).catch(() => {});
+      check((await current(page)) === first, `${where}: Undo did not bring ${first} back as current (${await current(page)})`);
+      check(!(await skippedNames(page)).includes(first), `${where}: ${first} still skipped after Undo`);
+      check((await toast.count()) === 0, `${where}: the Later toast stayed after Undo`);
+      await shot(page, `${width}-after-undo`);
+    }
+
+    // Add back (the strip's link) puts it at the END of today's list, with the toast that has no Undo.
+    await (await later(page))?.click();
+    const before = (await jumpList()).map((item) => item.name);
+    check(before[0] === first, `${where}: ${first} is not first in the list before Add back (${before.join(', ')})`);
     await page.getByRole('button', { name: `Add back ${first}` }).first().click();
     check(!(await skippedNames(page)).includes(first), `${where}: ${first} still skipped after Add back`);
+    const after = (await jumpList()).map((item) => item.name);
+    check(after[after.length - 1] === first && after.length === before.length,
+      `${where}: Add back did not put ${first} at the end (${after.join(', ')})`);
+    const returned = (await toast.locator('.done-toast__text').innerText().catch(() => '')).trim();
+    check(/is back in today's session\.$/.test(returned), `${where}: Add back's toast reads "${returned}"`);
+    check((await toast.getByRole('button', { name: 'Undo' }).count()) === 0, `${where}: Add back's toast offers the Later Undo`);
     await shot(page, `${width}-after-add-back`);
 
     // Later hides on the only exercise with work left: move every other one to later.
@@ -163,7 +201,9 @@ try {
       if (!row) break;
       await row.click();
     }
-    const total = Number((await page.locator('.lg-title__sub').innerText()).match(/of (\d+)/)?.[1]);
+    const list = await jumpList();
+    const left = list.filter((item) => item.skipped).length;
+    check(left === list.length - 1, `${where}: Later hid with ${left} of ${list.length - 1} others skipped`);
     check((await later(page)) === null, `${where}: Later shows on the last exercise with work left`);
     await shot(page, `${width}-last-exercise`);
 

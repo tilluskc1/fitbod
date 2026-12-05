@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSession, extendRest, logSet, startRest } from '../src/lib/session.ts';
-import { captureLogUndo, completesExercise, nextHold, undoLog, undoSecondsLeft, undoShows, UNDO_SET_MS } from '../src/lib/logUndo.ts';
+import { captureLogUndo, completesExercise, nextHold, restoredHold, undoLog, undoSecondsLeft, undoShows, UNDO_SET_MS } from '../src/lib/logUndo.ts';
 import type { WorkoutRecord } from '../src/types.ts';
 
 const T0 = '2026-01-01T10:00:00.000Z';
@@ -91,4 +91,17 @@ test('nextHold: only a completing log holds', () => {
   assert.deepEqual(nextHold({ before, after, exerciseIndex: 0, setIndex: 1, pairs: [] }), { sessionId: 's1', exerciseIndex: 0 });
   const first = logSet(make(), 0, 0, T0, 1);
   assert.equal(nextHold({ before: make(), after: first, exerciseIndex: 0, setIndex: 0, pairs: [] }), null);
+});
+
+test('a reload while Exercise done is held restores the hold from the stored session (#557)', () => {
+  const half = logSet(make(), 0, 0, T0, 150);
+  const stamp = '2026-01-01T10:05:00.000Z';
+  const done = logSet(half, 0, 1, stamp, 150);
+  assert.deepEqual(restoredHold(done, []), { sessionId: 's1', exerciseIndex: 0 });
+  assert.equal(restoredHold(half, []), null, 'a half-logged exercise is not held');
+  // The stored rest belongs to a later set of another exercise: nothing to hold.
+  const moved = logSet(done, 1, 0, '2026-01-01T10:09:00.000Z', 150);
+  assert.deepEqual(restoredHold(moved, []), { sessionId: 's1', exerciseIndex: 1 });
+  assert.equal(restoredHold(make(), []), null);
+  assert.equal(restoredHold(null, []), null);
 });

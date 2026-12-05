@@ -88,3 +88,19 @@ export function holdLive(hold: DoneHold | null, session: WorkoutRecord | null): 
   const entry = session.exercises[hold.exerciseIndex];
   return Boolean(entry) && !entry.skipped && entry.performed.length > 0 && entry.performed.every((set) => set.done);
 }
+
+/**
+ * (#557) The hold after a reload, read from the stored session (nothing new is stored): the exercise whose
+ * last logged set started the rest that is still on record, when it is fully logged. null when the stored
+ * rest came from another exercise, or the exercise is not finished.
+ */
+export function restoredHold(session: WorkoutRecord | null, pairs: [number, number][]): DoneHold | null {
+  if (!session?.restStartedAt) return null;
+  const index = session.exercises.findIndex((entry) => !entry.skipped && entry.performed.length > 0
+    && entry.performed.every((set) => set.done)
+    && entry.performed.some((set) => set.completedAt === session.restStartedAt));
+  if (index < 0) return null;
+  const partner = partnerOf(pairs, index);
+  if (partner !== undefined && pending(session, partner)) return null;
+  return { sessionId: session.id, exerciseIndex: index };
+}

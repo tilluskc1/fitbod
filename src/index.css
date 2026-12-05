@@ -7035,7 +7035,12 @@ button.aw-exercise__name-btn {
 /* (#557) With the keyboard up the dock keeps only its timer and button, so the field and its Heads-up stay above it. */
 .kb-up .lg-dock__head,
 .kb-up .lg-dock__why,
-.kb-up .lg-dock__meta { display: none; }
+.kb-up .lg-dock__meta,
+.kb-up .lg-dock__tools,
+.kb-up .lg-dock__lab { display: none; }
+.kb-up .lg-dock__clock { font-size: 28px; }
+/* The dock rides on the keyboard, so the page needs room for the keyboard and the dock under the last row. */
+.kb-up .lg-body { padding-bottom: calc(20px + var(--kb, 0px) + var(--vv-top, 0px) + var(--lg-dock, 0px)); }
 
 .lg-dock .lg-log,
 .lg-dock .lg-go { margin-top: 0; }
@@ -7071,3 +7076,45 @@ button.aw-exercise__name-btn {
 .lg-jumplist__main:disabled { opacity: 0.6; }
 .lg-jumplist__main b { font-weight: 500; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg-jumplist__main small { font-size: 13px; color: var(--on-surface-variant); }
+
+/* ---------- (#557 review 1) Weight and reps side by side, as the approved render (m1/m3) ----------
+   Weight: −5 · 45 · +5 chips; reps: − · 6 · +. Both stay above the dock at 360x780 with the warm-up row up. */
+.lg-fields { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.lg-fields.lg-fields--one { grid-template-columns: minmax(0, 1fr); }
+.lg-fields > .lg-note { grid-column: 1 / -1; order: 3; }
+.lg-fields .lg-field {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 0;
+  min-height: 76px;
+  padding: 0 4px;
+  background: var(--surface-container-low, var(--surface-container-high));
+  border: 1px solid var(--outline-variant);
+}
+.lg-fields .lg-field__num { min-height: 64px; }
+.lg-fields .lg-step { width: 44px; height: 44px; font-size: 22px; }
+.lg-fields .lg-field--w .lg-step { font-size: 13px; font-weight: 600; letter-spacing: -0.02em; }
+.lg-fields .lg-field--w .lg-step--none { display: none; }
+.lg-fields .lg-field--w:has(.lg-step--none) { grid-template-columns: minmax(0, 1fr); }
+.lg-focus .lg-fields .lg-input,
+.lg-focus .lg-fields .lg-input:focus,
+.lg-focus .lg-fields .lg-cell--empty.lg-input { font-size: 38px; height: 44px; }
+.lg-focus .lg-fields .lg-input.lg-input--long,
+.lg-focus .lg-fields .lg-input.lg-input--long:focus { font-size: 30px; }
+.lg-focus { padding: 10px 14px 10px; gap: 4px; }
+@media (max-width: 374px) {
+  .lg-focus .lg-fields .lg-input,
+  .lg-focus .lg-fields .lg-input:focus,
+  .lg-focus .lg-fields .lg-cell--empty.lg-input { font-size: 34px; }
+  .lg-focus .lg-fields .lg-input.lg-input--long,
+  .lg-focus .lg-fields .lg-input.lg-input--long:focus { font-size: 26px; }
+}
+.lg-fields { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.lg-fields .lg-field--r { padding: 0 2px; }
+.lg-fields .lg-field__num small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.lg-fields { grid-template-columns: minmax(0, 1fr) minmax(140px, 0.9fr); }
+.lg-fields .lg-field--r { grid-template-columns: 44px minmax(44px, 1fr) 44px; }
+.lg-fields .lg-field--w { grid-template-columns: 44px minmax(44px, 1fr) 44px; }
+.lg-fields .lg-field--w:has(.lg-step--none) { grid-template-columns: minmax(0, 1fr); }
+/* A long load ("102.5", "1000") needs the full row at 32px+: weight alone, reps under it. */
+.lg-fields:has(.lg-field--w .lg-input[data-wide]) { grid-template-columns: minmax(0, 1fr); }
+.lg-fields:has(.lg-field--w .lg-input[data-wide]) .lg-field--w .lg-input { font-size: 38px; }

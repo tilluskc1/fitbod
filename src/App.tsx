@@ -50,7 +50,7 @@ import {
   steppedDown,
 } from './lib/liveProgression';
 import { sessionRests } from './lib/sessionTime';
-import { captureLogUndo, holdLive, nextHold, undoLog, undoShows, type DoneHold, type LogUndo } from './lib/logUndo';
+import { captureLogUndo, holdLive, nextHold, restoredHold, undoLog, undoShows, type DoneHold, type LogUndo } from './lib/logUndo';
 import { canMoveLater, pairedPendingIndex, restAfterLog, sessionPairs, startPairs, storedPairs, type PairSource } from './lib/supersets';
 import { removeTodayNotice } from './lib/exerciseActions';
 import { cleanNote, noSetsNotice, setExerciseNote, swapDropsNote, swapNotice } from './lib/notes';
@@ -362,6 +362,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   // (#557) The last Log's Undo and the "Exercise done" hold: in memory only, never stored.
   const [logUndo, setLogUndo] = useState<LogUndo | null>(null);
   const [doneHold, setDoneHold] = useState<DoneHold | null>(null);
+  // (#557) Next was tapped for the rest that started at this stamp: a reload must not bring the hold back. Tab-only, not stored data.
+  const [nextTapped, setNextTapped] = useState<string>(() => { try { return sessionStorage.getItem('fitbod.holdNext') ?? ''; } catch { return ''; } });
   /** (#557) Today-only rest change per exercise, in seconds (-30, 0, +30): the Change rest sheet. In memory only. */
   const [restShift, setRestShift] = useState<{ sessionId: string; byId: Record<string, number> }>({ sessionId: '', byId: {} });
   // (#369) The exercise a Later toast's Undo brings back; offered only while that very toast shows.
@@ -891,6 +893,9 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setHeld(null);
     if (notice?.text === held.text) setNotice(null);
   }
+  // (#557) "Exercise done" holds until Next, also after a reload: read from the stored session when nothing is held in memory.
+  const shownHold = holdLive(doneHold, current) ? doneHold
+    : doneHold === null && current && nextTapped !== `${current.id}|${current.restStartedAt}` ? restoredHold(current, currentPairs) : null;
   /**
    * (#219) A described day's status and reasons, read as its preview did; null on a planned day.
    * (#430, ruling 4a) Today shows the plan while a workout is open, so this always reads the plan's day.
@@ -1831,6 +1836,9 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
 
   /** (#557) Next after "Exercise done": the screen moves on, and there is no Undo past this. */
   const nextExercise = () => {
+    const key = `${current?.id}|${current?.restStartedAt}`;
+    setNextTapped(key);
+    try { sessionStorage.setItem('fitbod.holdNext', key); } catch { /* private mode: the hold just returns after a reload */ }
     setDoneHold(null);
     setLogUndo(null);
   };
@@ -2379,7 +2387,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         goal={profile?.goal}
         undo={undoShows(logUndo, current, now) ? logUndo : null}
         onUndo={undoLogged}
-        holdIndex={holdLive(doneHold, current) ? doneHold!.exerciseIndex : null}
+        holdIndex={shownHold ? shownHold.exerciseIndex : null}
         onNext={nextExercise}
         onChangeRest={changeRest}
         pairs={currentPairs}
