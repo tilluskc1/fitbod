@@ -198,7 +198,7 @@ try {
         await page.screenshot({ path: join(shots, `360-app-logger-${where}.png`) });
       }
       // (#379) Its photo opens the how-to player: the Storage photo, no clip yet, its own cues.
-      await page.locator('.lg-thumb').click();
+      await page.locator('.lg-hero__media').click();
       const player = page.getByRole('dialog');
       check(await player.locator('.howto-media img[src*="firebasestorage.googleapis.com"]').count() >= 1, `${where}: the player shows Landmine Press's Storage photo`);
       check(await player.getByText('No video yet').count() === 1, `${where}: the player does not say "No video yet" for Landmine Press`);

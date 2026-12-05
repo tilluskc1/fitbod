@@ -1063,9 +1063,9 @@ export default function TrainScreen({
 
   // ---------- (#557) The title row, and the "Exercise N of M" jump control ----------
   const titleRow = (
-    <div className="lg-title">
+    <section className="lg-ex lg-title" aria-label={exercise.name}>
       <div className="lg-title__text">
-        <h1 className="lg-title__name">
+        <h1 className="aw-exercise__name lg-title__name">
           <button className="aw-exercise__name-btn" onClick={() => onOpenActions(index)} aria-haspopup="dialog">
             {exercise.name}
           </button>
@@ -1098,7 +1098,7 @@ export default function TrainScreen({
           <MoreIcon size={22} />
         </button>
       </div>
-    </div>
+    </section>
   );
 
   // ---------- (#557) The dock: the set you are on or about to do, the rest, and the one primary action ----------
@@ -1154,7 +1154,7 @@ export default function TrainScreen({
       </button>
     </>
   ) : exerciseDone ? (
-    <button type="button" className="lg-go" onClick={goNext}>
+    <button type="button" className={upNext ? 'lg-go' : 'lg-go lg-go--finish'} onClick={goNext}>
       <Icon name={upNext ? 'arrow_forward' : 'check'} size={20} />{upNext ? `Next: ${upNext.name}` : progress.done === 0 ? 'End workout' : 'Finish workout'}
     </button>
   ) : restShown ? (
@@ -1180,7 +1180,7 @@ export default function TrainScreen({
     </button>
   );
   const dock = (
-    <div className="lg-dock" ref={dockRef}>
+    <div className={restOverShown && !editing ? 'lg-dock lg-dock--over' : 'lg-dock'} ref={dockRef}>
       <div className="lg-dock__head" role="status" aria-live="polite">
         <b className="lg-dock__name">{exercise.name}</b>
         <span className="lg-dock__count">{dockCount}</span>

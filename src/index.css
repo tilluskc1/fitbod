@@ -4545,7 +4545,7 @@ button.aw-exercise__name-btn {
 
 .lg-note--held .notice-card {
   scroll-margin-top: calc(var(--lg-top, 104px) + 12px + var(--vv-top, 0px));
-  scroll-margin-bottom: calc(16px + max(var(--kb, 0px), var(--lg-dock, 0px)));
+  scroll-margin-bottom: calc(16px + var(--kb, 0px) + var(--lg-dock, 0px));
 }
 
 /* (#309) The weight and reps cells are the inputs: tap, type, Log. (#380) They sit in the focus card. */
@@ -4562,7 +4562,7 @@ button.aw-exercise__name-btn {
      (--lg-tail below the field) clear of the keyboard (lesson 16) or, with no keyboard up, of the rest
      dock (--lg-dock, its measured height while rest runs; the keyboard covers it when up). */
   scroll-margin-top: calc(var(--lg-top, 104px) + 12px + var(--vv-top, 0px));
-  scroll-margin-bottom: calc(var(--lg-tail, 132px) + max(var(--kb, 0px), var(--lg-dock, 0px)));
+  scroll-margin-bottom: calc(var(--lg-tail, 12px) + var(--kb, 0px) + var(--lg-dock, 0px));
 }
 
 .lg-input::placeholder {
@@ -4829,7 +4829,7 @@ button.aw-exercise__name-btn {
 .lg-log {
   margin-top: 4px;
   scroll-margin-top: calc(var(--lg-top, 104px) + 12px + var(--vv-top, 0px));
-  scroll-margin-bottom: calc(16px + max(var(--kb, 0px), var(--lg-dock, 0px)));
+  scroll-margin-bottom: calc(16px + var(--kb, 0px) + var(--lg-dock, 0px));
 }
 
 .lg-log:disabled {
@@ -6977,7 +6977,8 @@ button.aw-exercise__name-btn {
 /* The dock: a solid bar in the layout (never over a field), with a soft fade above it. */
 .lg-dock {
   position: sticky;
-  bottom: 0;
+  /* With the keyboard up, the dock rides on top of it (--kb: src/lib/keyboardInset.ts), so Log is never behind it. */
+  bottom: var(--kb, 0px);
   z-index: 15;
   margin-top: auto;
   flex: none;
@@ -7033,6 +7034,7 @@ button.aw-exercise__name-btn {
 .lg-dock .lg-log,
 .lg-dock .lg-go { margin-top: 0; }
 .lg-dock .lg-cancel { min-height: 44px; }
+.lg-dock .lg-go.lg-go--finish { width: 100%; min-width: 0; min-height: 52px; margin: 0; padding: 0 18px; }
 
 /* The Change rest and Jump sheets. */
 .lg-sheet__rule { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--on-surface-muted); }

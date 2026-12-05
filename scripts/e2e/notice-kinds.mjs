@@ -170,7 +170,7 @@ try {
     // place in the page (no dock): the rest panel is clear of the toast, Skip rest takes a tap, and after it
     // the card's next Log still takes a tap.
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
-    const restPanel = page.locator('.lg-rest[role="timer"]');
+    const restPanel = page.locator('.lg-dock__clock[role="timer"]');
     await restPanel.waitFor({ timeout: 3000 }).catch(() => {});
     check(await restPanel.count() === 1, `${where}: no rest panel after logging a set`);
     check(await page.locator('.lg-dock').count() === 0, `${where}: a rest dock is back`);

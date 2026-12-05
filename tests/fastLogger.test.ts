@@ -59,7 +59,7 @@ test('the logger is one row per set, pre-filled from the prescription; the next 
     const html = render(pressDay());
     const text = plain(html);
     assert.match(text, /Exercise 1 of 2 Target 3 × 8/);
-    assert.match(html, /<h1 class="lg-title__name"><button class="aw-exercise__name-btn"/, 'the exercise name stays a heading');
+    assert.match(html, /<h1 class="aw-exercise__name lg-title__name"><button class="aw-exercise__name-btn"/, 'the exercise name stays a heading');
     assert.match(html, /aria-label="Exercise 1 of 2\. Tap to jump to another exercise"/);
     assert.match(html, /aria-label="Dumbbell Floor Press how-to, hold for actions"/);
     // (#380) The card holds set 1, its unit under the number; every set has its row below.

@@ -79,10 +79,10 @@ try {
     check(await showing(page, /is up\. Skipped/), `${where}: the Switch message does not show on Today`);
     await shot(page, 'today-message', where);
     await startWorkout(page);
-    await page.waitForSelector('.lg-header');
+    await page.waitForSelector('.lg-hero');
     check(!(await showing(page, /is up\. Skipped/)), `${where}: the Switch message followed the user into the logger`);
-    const header = await page.locator('.lg-header').boundingBox();
-    check(header && header.y < 20, `${where}: the logger header is pushed down to ${header && Math.round(header.y)}px`);
+    const header = await page.locator('.lg-hero').boundingBox();
+    check(header && header.y < 20, `${where}: the logger photo is pushed down to ${header && Math.round(header.y)}px`);
     await shot(page, 'logger', where);
 
     // A message raised while leaving the logger shows where it lands (Today).
@@ -96,7 +96,7 @@ try {
 
     // A recap message does not follow the user into Coach.
     await startWorkout(page);
-    await page.waitForSelector('.lg-header');
+    await page.waitForSelector('.lg-hero');
     await logOneSet(page);
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await page.getByRole('button', { name: /Save completed work/ }).click();

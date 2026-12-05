@@ -89,7 +89,7 @@ async function runOne(browserType, engine, width, height) {
 
     // Lead lift: rest running, then Rest over.
     await logSet(page);
-    const timer = page.locator('.lg-rest[role="timer"]');
+    const timer = page.locator('.lg-dock__clock[role="timer"]');
     await timer.waitFor();
     let result = await underDock(page);
     check(!result.missing, `${tag}: no rest panel after logging a set`);
@@ -99,7 +99,7 @@ async function runOne(browserType, engine, width, height) {
     if (shots) await page.screenshot({ path: join(shots, `511-rest-running-end-${where}-${engine}.png`) });
     const seconds = Number((await timer.getAttribute('aria-label')).match(/(\d+) seconds/)[1]);
     await page.clock.runFor(seconds * 1000);
-    await page.locator('.lg-rest--over').waitFor({ timeout: 3000 });
+    await page.locator('.lg-dock--over').waitFor({ timeout: 3000 });
     result = await underDock(page);
     check(result.hidden.length === 0, `${tag}: out of reach on Rest over, at scroll end: ${result.hidden.join(' | ')}`);
     if (shots) await page.screenshot({ path: join(shots, `511-rest-over-end-${where}-${engine}.png`) });

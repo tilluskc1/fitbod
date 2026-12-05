@@ -65,11 +65,11 @@ async function start(page) {
 const logSet = (page) => page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
 /** Runs the clock to the exact second rest reaches zero. */
 async function runOutRest(page) {
-  const timer = page.locator('.lg-rest[role="timer"]');
+  const timer = page.locator('.lg-dock__clock[role="timer"]');
   await timer.waitFor();
   const seconds = Number((await timer.getAttribute('aria-label')).match(/(\d+) seconds/)[1]);
   await page.clock.runFor(seconds * 1000);
-  await page.locator('.lg-rest--over').waitFor({ timeout: 3000 }).catch(() => {});
+  await page.locator('.lg-dock--over').waitFor({ timeout: 3000 }).catch(() => {});
 }
 const shot = async (page, name, where, engine) => {
   if (shots) await page.screenshot({ path: join(shots, `510-${name}-${where}-${engine}.png`) });
@@ -94,7 +94,7 @@ async function runOne(browserType, engine, width, height) {
     await logSet(page);
     const before = await tones(page);
     await runOutRest(page);
-    const over = page.locator('.lg-rest--over');
+    const over = page.locator('.lg-dock--over');
     check(await over.count() === 1, `${tag}: no "Rest over" bar when rest ran out`);
     const overText = squash(await over.innerText().catch(() => ''));
     // (#522) Rest over holds the card's place: "Rest over · Set N of M · Go. · Next set · w × r".
@@ -166,7 +166,7 @@ async function runOne(browserType, engine, width, height) {
     await logSet(set);
     const t1 = await tones(set);
     await runOutRest(set);
-    check(await set.locator('.lg-rest--over').count() === 1, `${tag}: with Off, no "Rest over" bar`);
+    check(await set.locator('.lg-dock--over').count() === 1, `${tag}: with Off, no "Rest over" bar`);
     await set.clock.runFor(1500);
     check(await tones(set) === t1, `${tag}: with Off, a tone still played`);
     await set.close();
