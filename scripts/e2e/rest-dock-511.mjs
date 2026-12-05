@@ -55,7 +55,7 @@ async function underDock(page) {
     if (screen) screen.scrollTop = screen.scrollHeight;
     window.scrollTo(0, document.documentElement.scrollHeight);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const panel = document.querySelector('.lg-rest');
+    const panel = document.querySelector('.lg-dock');
     if (!panel) return { missing: true, hidden: [], docks: 0 };
     const floor = window.innerHeight;
     const headerBottom = document.querySelector('.flow-header')?.getBoundingClientRect().bottom ?? 0;
@@ -92,9 +92,9 @@ async function runOne(browserType, engine, width, height) {
     const timer = page.locator('.lg-dock__clock[role="timer"]');
     await timer.waitFor();
     let result = await underDock(page);
-    check(!result.missing, `${tag}: no rest panel after logging a set`);
-    check(result.docks === 0, `${tag}: a rest dock is back (#522)`);
-    check(result.upNext, `${tag}: no "Up next" row to check`);
+    check(!result.missing, `${tag}: no rest dock after logging a set`);
+    check(result.docks === 1, `${tag}: ${result.docks} docks, want the one (#557)`);
+    // (#557) The "Up next" row is gone: the dock names the next exercise once this one is done.
     check(result.hidden.length === 0, `${tag}: out of reach while rest runs, at scroll end: ${result.hidden.join(' | ')}`);
     if (shots) await page.screenshot({ path: join(shots, `511-rest-running-end-${where}-${engine}.png`) });
     const seconds = Number((await timer.getAttribute('aria-label')).match(/(\d+) seconds/)[1]);
@@ -113,7 +113,6 @@ async function runOne(browserType, engine, width, height) {
     await logSet(page);
     await timer.waitFor();
     result = await underDock(page);
-    check(result.upNext, `${tag}: no "Up next" row on exercise 2`);
     check(result.hidden.length === 0, `${tag}: out of reach on exercise 2 at scroll end: ${result.hidden.join(' | ')}`);
     console.log(`${tag}: ok`);
   } finally {

@@ -190,7 +190,7 @@ try {
       await page.waitForSelector('.lg-ex');
       check((await page.locator('.lg-ex').first().innerText()).includes('Landmine Press'), `${where}: the logger now runs Landmine Press`);
       // Its photo shows where a built-in one does, from Storage.
-      const img = page.locator('.lg-ex img[src*="firebasestorage.googleapis.com"]').first();
+      const img = page.locator('.lg-hero img[src*="firebasestorage.googleapis.com"]').first();
       check(await img.count() === 1, `${where}: Landmine Press shows its Storage photo in the logger`);
       if (await img.count()) await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await img.elementHandle());
       if (shots) {

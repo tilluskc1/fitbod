@@ -123,7 +123,8 @@ try {
     const first = await current(page);
     const row = await chipRow(page);
     const labels = row.chips.map((chip) => chip.text);
-    check(labels.slice(-2).join() === 'More,Finish', `${where}: header actions read ${JSON.stringify(labels)}`);
+    // (#557) Finish is the neutral pill in the dock (README point 7); the header keeps Ask and More.
+    check(labels.join() === 'Ask,More', `${where}: header actions read ${JSON.stringify(labels)}`);
     const tops = row.chips.map((chip) => chip.top);
     check(Math.max(...tops) - Math.min(...tops) <= 1, `${where}: header actions not on one line (tops ${tops.join(', ')})`);
     check(!row.rowScrolls, `${where}: header actions scroll sideways`);

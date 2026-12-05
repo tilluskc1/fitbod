@@ -368,10 +368,10 @@ try {
         await page.keyboard.press('8');
         await page.keyboard.press('0');
         await page.waitForTimeout(100);
-        // (#380 fix 2) The band starts under the sticky top (opaque since #380), not at the window's top.
-        const headerBottom = (await page.locator('.lg-hero__bar').boundingBox()).height;
-        const top = Math.max(shift, headerBottom);
-        const bottom = height - KB + shift;
+        // (#557) No sticky top any more (the hero bar scrolls away); the dock rides on the keyboard, so the band
+        // ends at the dock's top, and a field behind it fails.
+        const top = shift;
+        const bottom = (await page.locator('.lg-dock').boundingBox()).y;
         const tag = `${where} set ${n} (offsetTop ${shift})`;
         check(await card(page).count() === 1, `${tag}: the Heads-up shows`);
         for (const [label, loc] of [['notice', card(page)], ['Apply to all', card(page).getByRole('button', { name: 'Apply to all' })], ['weight cell', weightCell(page, n)]]) {
@@ -423,9 +423,8 @@ try {
           for (const callback of window.__held) callback(performance.now());
         });
         await page.waitForTimeout(150);
-        const headerBottom = (await page.locator('.lg-hero__bar').boundingBox()).height;
-        const top = Math.max(shift, headerBottom);
-        const bottom = height - KB + shift;
+        const top = shift;
+        const bottom = (await page.locator('.lg-dock').boundingBox()).y;
         const tag = `${where} keyboard already up, set 3 (offsetTop ${shift}, top +${taller}px)`;
         check(await card(page).count() === 1, `${tag}: the Heads-up shows`);
         for (const [label, loc] of [['weight cell', weightCell(page, 3)], ['notice', card(page)], ['Apply to all', card(page).getByRole('button', { name: 'Apply to all' })]]) {

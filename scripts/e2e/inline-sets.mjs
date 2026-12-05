@@ -416,7 +416,8 @@ try {
     const dock = (await page.locator('.lg-dock').count()) ? await page.locator('.lg-dock').boundingBox() : { y: 500 };
     const header = { x: 0, y: 0, width: 0, height: 0 };
     for (const [label, loc] of [['weight cell', (await cardCell(page, last))], ['✓', (await cardLog(page, last))]]) {
-      const seen = await inBand(page, loc, header.y + header.height, dock.y);
+      // (#557) Log is the dock's own button now: it must be fully on screen; the weight cell must clear the dock.
+      const seen = await inBand(page, loc, header.y + header.height, label === '✓' ? 500 : dock.y);
       check(seen.ok, `${where}: set ${last} ${label} not visible above the dock (${JSON.stringify(seen.box)}, dock ${dock.y})`);
     }
     await shot(page, 'after-keyboard-390x500');
@@ -436,11 +437,11 @@ try {
     // (#522) Rest takes the card's place in the page: no dock, nothing fixed over the logger.
     const rest = page.locator('.lg-dock__clock[role="timer"]');
     await rest.waitFor({ timeout: 3000 }).catch(() => {});
-    check(await rest.count() === 1, `${where}: no rest panel after logging set 1`);
-    check(await page.locator('.lg-dock').count() === 0, `${where}: a rest dock is back`);
+    check(await rest.count() === 1, `${where}: no rest timer after logging set 1`);
+    check(await page.locator('.lg-dock').count() === 1, `${where}: want the one dock`);
     if (await rest.count() === 1) {
-      const box = await rest.boundingBox();
-      check(box.width >= width - 40, `${where}: the rest panel is ${Math.round(box.width)}px of ${width} (D1)`);
+      const box = await page.locator('.lg-dock').boundingBox();
+      check(box.width >= width - 40, `${where}: the rest dock is ${Math.round(box.width)}px of ${width} (D1)`);
       // R1: set 2 opened during rest (its "Next" row), the field focused without Playwright's scroll-into-view:
       // the field and "Log set 2" sit fully between the sticky top and the screen's bottom.
       await page.getByRole('button', { name: /^Set 2, .*, next$/ }).click();

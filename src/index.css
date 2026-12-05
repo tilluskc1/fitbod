@@ -7031,6 +7031,11 @@ button.aw-exercise__name-btn {
 
 .lg-tool[aria-pressed='true'] { background: var(--btn); color: var(--on-btn); border-color: transparent; }
 
+/* (#557) With the keyboard up the dock keeps only its timer and button, so the field and its Heads-up stay above it. */
+.kb-up .lg-dock__head,
+.kb-up .lg-dock__why,
+.kb-up .lg-dock__meta { display: none; }
+
 .lg-dock .lg-log,
 .lg-dock .lg-go { margin-top: 0; }
 .lg-dock .lg-cancel { min-height: 44px; }

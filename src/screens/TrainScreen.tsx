@@ -1180,7 +1180,9 @@ export default function TrainScreen({
     </button>
   );
   const dock = (
-    <div className={restOverShown && !editing ? 'lg-dock lg-dock--over' : 'lg-dock'} ref={dockRef}>
+    <div className={restOverShown && !editing ? 'lg-dock lg-dock--over' : 'lg-dock'} ref={dockRef}
+      // (#510) Seen as well as heard: a tap anywhere on the "rest over" dock stops the repeating cue.
+      onClick={restOverShown ? cancelRestCue : undefined}>
       <div className="lg-dock__head" role="status" aria-live="polite">
         <b className="lg-dock__name">{exercise.name}</b>
         <span className="lg-dock__count">{dockCount}</span>
