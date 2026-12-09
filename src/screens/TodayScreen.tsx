@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { goalLine } from '../lib/goalLine';
-import type { MouseEvent } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { INSTALL_NOTE } from '../lib/install';
 import type { ReactNode } from 'react';
 import type { Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
 import { lastPerformance } from '../lib/plan';
 import { weekCard } from '../lib/weeklyStreak';
-import { doneToday } from '../lib/todayDone';
+import { doneToday, partialToday } from '../lib/todayDone';
 import WeeklyStreakCards from '../components/WeeklyStreakCards';
 import { rowKind } from '../lib/openWorkout';
 import { sessionProgress } from '../lib/session';
@@ -66,6 +66,8 @@ interface Props {
   current?: WorkoutRecord | null;
   /** Opens today's preview, where Start is the only way to start (#430). */
   onPreview: () => void;
+  /** (#hero-tap) Resumes the open workout; the hero tap runs this instead of Preview while one is open. */
+  onResume?: () => void;
   onAdjust: () => void;
   onWhy: () => void;
   onRestore: () => void;
@@ -232,6 +234,7 @@ export default function TodayScreen({
   openRow,
   current = null,
   onPreview,
+  onResume,
   onAdjust,
   onWhy,
   onRestore,
@@ -318,6 +321,8 @@ export default function TodayScreen({
             : { tone: 'ready', label: 'Ready', icon: 'check' };
   const chip = status;
   const docked = !done && !current && !workoutOpen;
+  // The hero tap runs the one action the dock or resume row already offers; nothing when Done.
+  const heroTap = current ? onResume : docked && adapted.exercises.length > 0 ? onPreview : undefined;
   const heroName = program.name;
   const heroSlot = slotLabel;
   const leadId = leadCompoundId(adapted.exercises.map((exercise) => exercise.exerciseId));
@@ -396,8 +401,21 @@ export default function TodayScreen({
         )}
 
         <section
-          className="t7-hero"
+          className={heroTap ? 't7-hero t7-hero--tap' : 't7-hero'}
           aria-label={timed ? `${heroName}, ${minutes} minutes` : heroName}
+          {...(heroTap
+            ? {
+                role: 'button',
+                tabIndex: 0,
+                onClick: heroTap,
+                onKeyDown: (event: KeyboardEvent) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    heroTap();
+                  }
+                },
+              }
+            : {})}
         >
           <img className="t7-hero__photo" src={HERO_PHOTO} alt="" />
           <span className="t7-hero__top">
@@ -679,7 +697,7 @@ export default function TodayScreen({
         </button>
         {/* (#512) Shown only with no workout open, so its one action is Preview (#486's Resume moved to the row). */}
         <button className="pill-primary" onClick={onPreview} disabled={adapted.exercises.length === 0}>
-          Preview workout
+          {partialToday(history, now) ? 'Train more today' : 'Preview workout'}
           <Icon name="arrow_forward" size={20} />
         </button>
       </div>

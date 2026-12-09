@@ -110,15 +110,20 @@ async function runOne(browserType, engine, width, height) {
     // B. Finish and save: no dock, a Done chip inside the hero, the last card clear of the tab bar.
     await page.locator('.rrow__go').click();
     await page.waitForSelector('.lg-ex');
-    await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    await page.getByRole('button', { name: 'Save completed work' }).click();
+    // (P0-3) A session under half its sets is partial and does not read Done: log them all first.
+    for (let i = 0; i < 160 && await page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').count(); i += 1) {
+      await page.locator('button.lg-log:not(.lg-log--back):not([disabled]), button.lg-go:not(.lg-go--finish)').first().click();
+      await page.waitForTimeout(30);
+    }
+    await page.locator('.lg-header .finish-btn, button.lg-go--finish').first().click();
+    await page.getByRole('button', { name: 'Save completed work' }).click({ timeout: 2000 }).catch(() => {});
     await page.waitForSelector('.t7-hero, .recap');
     const back = page.getByRole('button', { name: 'Back to Today' });
     if (await back.count()) await back.click();
     await page.waitForSelector('.t7-hero');
     await page.locator('.t7-state--done').waitFor({ timeout: 3000 }).catch(() => {});
     const done = await chipText(page);
-    check(/^Done · .+ · 1 set · Next: .+/.test(done), `${tag} B: chip reads "${done}"`);
+    check(/^Done · .+ · \d+ sets? · Next: .+/.test(done), `${tag} B: chip reads "${done}"`);
     got = await todayAtEnd(page);
     check(!got.dockShown, `${tag} B: the dock shows after today's workout is done`);
     check(got.chipInHero, `${tag} B: the Done chip spills out of the hero`);

@@ -37,6 +37,8 @@ function finish(state: AppState, exerciseId: string, weight: number, reps: numbe
   for (let set = 0; set < sets; set += 1) {
     session = logSet(updatePerformedSet(session, index, set, { weight, reps }), index, set, `${at}T10:0${set + 1}:00.000Z`);
   }
+  // A finish under half the sets does not move the plan (partial session), so the rest of the day counts as done at no load.
+  session = { ...session, exercises: session.exercises.map((exercise, e) => e === index ? exercise : { ...exercise, performed: exercise.performed.map((set) => ({ ...set, done: true, completedAt: `${at}T10:30:00.000Z` })) }) };
   return applyFinish({ ...state, current: session }, session.id, { early: true, now: `${at}T10:40:00.000Z` });
 }
 

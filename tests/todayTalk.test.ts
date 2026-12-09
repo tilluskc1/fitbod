@@ -680,7 +680,8 @@ test('#193: finishing a custom day records it and leaves the planned day next', 
   assert.equal(finished.todayOverride?.minutes, 45);
   // A planned session still advances exactly as before.
   const planned = createSession({ id: 'p1', name: lower.name, dayIndex: lower.index, ...slotLinkFor(start, false), exercises: liveExercises(live, gym, []), now: '2026-11-07T11:00:00.000Z' });
-  const advanced = applyFinish({ ...start, current: logSet(planned, 0, 0, '2026-11-07T11:05:00.000Z') }, 'p1', { early: true, now: '2026-11-07T11:30:00.000Z' });
+  const allLogged = { ...planned, exercises: planned.exercises.map((exercise) => ({ ...exercise, performed: exercise.performed.map((set) => ({ ...set, done: true, completedAt: '2026-11-07T11:05:00.000Z' })) })) };
+  const advanced = applyFinish({ ...start, current: allLogged }, 'p1', { early: true, now: '2026-11-07T11:30:00.000Z' });
   assert.equal(cursorFor(advanced).seq, cursorFor(start).seq + 1);
 });
 

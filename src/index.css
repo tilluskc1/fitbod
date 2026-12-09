@@ -6822,3 +6822,7 @@ button.aw-exercise__name-btn {
   margin: 4px auto 0;
   padding: 0 28px;
 }
+
+/* Hero tap runs the dock's Preview (or Resume when a workout is open). */
+.t7-hero--tap { cursor: pointer; }
+.t7-hero--tap:focus-visible { outline: 3px solid var(--accent, #4b7a00); outline-offset: 2px; }

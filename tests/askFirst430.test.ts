@@ -296,7 +296,7 @@ test('an empty workout: with no notes it just closes; with notes it waits until 
 /* ---------- the user's own Save and starting ---------- */
 
 test('saveOpenWorkout advances the plan exactly once and ends at last activity', () => {
-  const w = logged(open(), 0, 5 * MIN);
+  const w = logged(logged(open(), 0, 4 * MIN), 1, 5 * MIN); // 2 of 3 sets: not a partial session
   const state = stateWith(w);
   const saved = saveOpenWorkout(state, 'w1', at(50 * MIN).getTime());
   assert.equal(saved.current, null);

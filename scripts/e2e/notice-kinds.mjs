@@ -30,7 +30,7 @@ const { chromium } = await loadPlaywright();
 // already on screen (the preview sheet, a switched or adapted day) is used as is.
 async function startWorkout(p) {
   const start = p.getByRole('button', { name: 'Start workout' });
-  const preview = p.getByRole('button', { name: 'Preview workout' });
+  const preview = p.getByRole('button', { name: /^(Preview workout|Train more today)$/ });
   // (#512, D3) Once today's workout is done Today has no dock. A new day shows once the app comes back
   // (it re-reads the clock then); extra work the same day is a described day ("Plan today with me").
   await start.or(preview).or(p.locator('.t7-state--done')).first().waitFor();
