@@ -267,9 +267,19 @@ export function isDescribedSession(workout: Pick<WorkoutRecord, 'slotSeq' | 'pla
  * a restored duplicate or a session started before a plan change cannot advance
  * the sequence twice or out of order.
  */
+/** A session under half its sets done is a partial one: it is saved, but the plan day stays on offer. */
+export const MIN_ADVANCE_SHARE = 0.5;
+export function isPartialSession(workout: WorkoutRecord): boolean {
+  if (workout.slotSeq === undefined) return false;
+  const sets = workout.exercises.flatMap((exercise) => exercise.performed);
+  if (sets.length === 0) return false;
+  return sets.filter((set) => set.done).length / sets.length < MIN_ADVANCE_SHARE;
+}
+
 export function advanceAfterFinish(state: AppState, workout: WorkoutRecord): AppState {
   if (workout.slotSeq === undefined) return state;
   if (!workout.exercises.some((exercise) => exercise.performed.some((set) => set.done))) return state;
+  if (isPartialSession(workout)) return state;
   if (workout.planRevision !== undefined && workout.planRevision !== planRevisionOf(state)) return state;
   const cursor = cursorFor(state);
   const target = Math.min(MAX_SEQ, Math.max(0, Math.floor(workout.slotSeq)) + 1);

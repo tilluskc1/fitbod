@@ -2540,6 +2540,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             openRow={openRow}
             current={current}
             onPreview={() => setSheet({ kind: 'preview' })}
+            onResume={current ? () => resumeWorkout() : undefined}
             onAdjust={() => setSheet({ kind: 'adjust' })}
             onOpenLength={() => setSheet({ kind: 'length' })}
             onOpenGym={() => setSheet({ kind: 'gym' })}

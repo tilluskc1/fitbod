@@ -7118,3 +7118,7 @@ button.aw-exercise__name-btn {
 /* A long load ("102.5", "1000") needs the full row at 32px+: weight alone, reps under it. */
 .lg-fields:has(.lg-field--w .lg-input[data-wide]) { grid-template-columns: minmax(0, 1fr); }
 .lg-fields:has(.lg-field--w .lg-input[data-wide]) .lg-field--w .lg-input { font-size: 38px; }
+
+/* Hero tap runs the dock's Preview (or Resume when a workout is open). */
+.t7-hero--tap { cursor: pointer; }
+.t7-hero--tap:focus-visible { outline: 3px solid var(--accent, #4b7a00); outline-offset: 2px; }

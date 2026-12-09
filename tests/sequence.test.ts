@@ -63,10 +63,15 @@ function runSlot(state: AppState, options: { sets?: number } = {}): AppState {
     durationMin: adapted.minutes,
   });
   let open = { ...state, current: session };
-  const sets = options.sets ?? 1;
+  const sets = options.sets ?? adapted.totalSets;
   const at = '2026-11-01T10:05:00.000Z';
   // A loaded set needs a load to log (#103).
-  for (let i = 0; i < sets; i += 1) open = { ...open, current: logSet(updatePerformedSet(open.current!, 0, i, { weight: 10 }, at), 0, i, at) };
+  let left = sets;
+  for (let e = 0; e < session.exercises.length && left > 0; e += 1) {
+    for (let i = 0; i < session.exercises[e].performed.length && left > 0; i += 1, left -= 1) {
+      open = { ...open, current: logSet(updatePerformedSet(open.current!, e, i, { weight: 10 }, at), e, i, at) };
+    }
+  }
   return applyFinish(open, open.current!.id, { early: sets < adapted.totalSets, now: '2026-11-01T10:30:00.000Z' });
 }
 
@@ -150,9 +155,18 @@ test('an unfinished session stays resumable and a zero-work discard keeps the cu
   assert.equal(nextSlotIndex(discarded), 0);
 });
 
-test('an adapted or shortened finish advances once and keeps the original requirement', () => {
+test('a finish under half the sets is saved but keeps the same day on offer (partial session)', () => {
   const state = fresh();
   const after = runSlot(state, { sets: 1 });
+  assert.equal(after.history.length, 1);
+  assert.equal(after.history[0].completedEarly, true);
+  assert.equal(nextSlotIndex(after), 0);
+});
+
+test('an adapted or shortened finish at half the sets or more advances once and keeps the original requirement', () => {
+  const state = fresh();
+  const total = slotProgram(profile, currentSlot(state)!, state.history).exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
+  const after = runSlot(state, { sets: Math.ceil(total / 2) });
   assert.equal(after.history.length, 1);
   assert.equal(after.history[0].completedEarly, true);
   assert.ok((after.history[0].exercises[0].originalPlannedSets ?? 0) >= 1);
