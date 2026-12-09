@@ -5668,7 +5668,7 @@ button.aw-exercise__name-btn {
 .sw-else__title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .sw-else__sub { margin: -6px 0 0; font-size: 13px; color: var(--muted); }
 .sw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.sw-chips--parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sw-chips--parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .sw-chip {
   min-height: 44px;
   padding: 0 14px;
@@ -5681,7 +5681,7 @@ button.aw-exercise__name-btn {
 }
 .sw-chip[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); }
 .sw-chip--part {
-  padding: 4px 2px;
+  padding: 4px 0;
   border-radius: 16px;
   display: grid;
   place-content: center;
@@ -5690,7 +5690,7 @@ button.aw-exercise__name-btn {
   min-width: 0;
 }
 .sw-chip__name { font-size: 14px; }
-.sw-chip__rec { font-size: 12px; letter-spacing: -0.01em; font-weight: 400; color: var(--amber); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sw-chip__rec { font-size: 12px; letter-spacing: -0.03em; font-weight: 400; color: var(--amber); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sw-chip[aria-pressed='true'] .sw-chip__rec { color: inherit; opacity: 0.85; }
 .sw-out { display: grid; gap: 8px; }
 .sw-out:empty { display: none; }
