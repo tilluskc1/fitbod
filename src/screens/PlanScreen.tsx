@@ -9,10 +9,12 @@ import { daysSinceTrained, exerciseReasonTag } from '../lib/muscleStatus';
 import { idleState, sessionProgress } from '../lib/session';
 import { sessionPairs } from '../lib/supersets';
 import { dayKey } from '../lib/plan';
-import type { DayType, MuscleGroup, Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
+import type { MuscleGroup, Profile, Unit, WeekPlan, WorkoutRecord } from '../types';
 import Demo from '../components/ui/Demo';
 import TodayOnlyBar from '../components/ui/TodayOnlyBar';
 import WeekStrip, { DAY_TYPE_WORD, WEEKDAY_SHORT } from '../components/WeekStrip';
+import { sequenceLabels } from '../lib/sequenceLabels';
+import { plannedWeekdays } from '../lib/weeklyStreak';
 import type { DayStatus } from '../lib/todayTalk';
 import type { TodayOnly } from '../lib/todayOnly';
 import type { UpcomingDay } from '../lib/switchDay';
@@ -62,6 +64,10 @@ interface Props {
    * line, up-next card and the superset card below all stay hidden rather than guess a week.
    */
   week?: WeekPlan | null;
+  /** The plan's day names from the day up next, in order: the strip, today line and up-next card read them. */
+  sequence?: string[];
+  /** (#7) Today's own workout when a today-only pick replaced the plan's day: the plan's day stays next. */
+  todayName?: string;
   /** (#476) "Change my rotation": opens the split screen. */
   onOpenSplit?: () => void;
 }
@@ -97,6 +103,8 @@ export default function PlanScreen({
   explainer,
   onDismissExplainer,
   week,
+  sequence,
+  todayName,
   onOpenSplit,
 }: Props) {
   const [tab, setTab] = useState<'week' | 'equipment'>('week');
@@ -130,16 +138,12 @@ export default function PlanScreen({
   const exerciseMeta = (exercise: ProgramExercise) =>
     `${exerciseById(exercise.exerciseId)?.muscles[0] ?? ''} · ${exercise.sets} × ${exercise.repRange[0] === exercise.repRange[1] ? exercise.repRange[1] : `${exercise.repRange[0]}–${exercise.repRange[1]}`}`;
 
+  /** (#7) The plan's day names from today on: a today-only pick takes today's slot, the plan's day stays next. */
+  const days = useMemo(() => (sequence?.length ? (todayName ? [todayName, ...sequence] : sequence) : []), [sequence, todayName]);
+
   // (#476 Plan) The status pills: a 2-3 word summary of today's muscle state, from the same day
   // type and idle-core read the "why today" line and the superset card already use (lesson 33).
-  const restingArea: Partial<Record<DayType, string>> = { Upper: 'Legs', Lower: 'Upper' };
-  const statusPills = weekToday
-    ? [
-      `${DAY_TYPE_WORD[weekToday.type]} ready`,
-      restingArea[weekToday.type] ? `${restingArea[weekToday.type]} resting` : null,
-      todayAbsAdded ? 'Core added' : null,
-    ].filter((pill): pill is string => Boolean(pill)).slice(0, 3)
-    : [];
+  const statusPills = todayAbsAdded ? ['Core added'] : [];
 
   const available = useMemo(() => {
     const caps = capabilitiesFor(profile);
@@ -237,11 +241,18 @@ export default function PlanScreen({
            * (plan-page.mjs's shape check), and putting the strip first would push "Then" under the
            * fold on exactly those sizes.
            */}
-          {week && <WeekStrip week={week} now={clock} mode="compact" />}
+          {week && (
+            <WeekStrip
+              week={week}
+              now={clock}
+              mode="compact"
+              labels={days.length ? sequenceLabels(sequence ?? [], weekTodayIndex, plannedWeekdays(week, profile.daysPerWeek), todayName) : undefined}
+            />
+          )}
           {weekToday && (
             <p className="data-note plan-why-today">
               <span>
-                {DAY_TYPE_WORD[weekToday.type]} today{weekToday.changedByYou ? ' — you changed it' : ''}.
+                {days[0] ?? DAY_TYPE_WORD[weekToday.type]} today{todayName || (!days.length && weekToday.changedByYou) ? ' — you changed it' : ''}.
               </span>
               {onOpenSplit && (
                 <button type="button" className="text-link plan-why-today__change" onClick={onOpenSplit}>
@@ -311,8 +322,10 @@ export default function PlanScreen({
             <button type="button" className="card plan-upnext" onClick={onOpenSplit} disabled={!onOpenSplit}>
               <span className="plan-upnext__body">
                 <span className="kicker">Up next</span>
-                <span className="plan-upnext__line">Tomorrow · {DAY_TYPE_WORD[weekNext.type]}{weekNext.supersets ? ' · supersets' : ''}</span>
-                {weekAfterNext && (
+                <span className="plan-upnext__line">{days.length > 1 ? `Next · ${days[1]}` : `Tomorrow · ${DAY_TYPE_WORD[weekNext.type]}${weekNext.supersets ? ' · supersets' : ''}`}</span>
+                {days.length > 2 ? (
+                  <span className="plan-upnext__why">Then {days[2]}.</span>
+                ) : !days.length && weekAfterNext && (
                   <span className="plan-upnext__why">Then {WEEKDAY_SHORT[(weekTodayIndex + 2) % 7]} · {DAY_TYPE_WORD[weekAfterNext.type]}.</span>
                 )}
               </span>
