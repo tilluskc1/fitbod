@@ -717,6 +717,7 @@ export function DaySheet({
   history = [],
   loads = {},
   onStart,
+  startLabel = 'Start workout',
   onClose,
 }: {
   name: string;
@@ -731,6 +732,8 @@ export function DaySheet({
   loads?: Profile['loads'];
   /** Today's Preview: start through the app's one validated start. */
   onStart?: () => void;
+  /** (batch1-5) "Resume workout" when one is open; the start button's label. */
+  startLabel?: string;
   onClose: () => void;
 }) {
   return (
@@ -774,7 +777,7 @@ export function DaySheet({
       <div className="sheet-actions">
         {onStart && (
           <button className="primary" onClick={onStart} disabled={exercises.length === 0}>
-            Start workout
+            {startLabel}
           </button>
         )}
         <button className="secondary" onClick={onClose}>

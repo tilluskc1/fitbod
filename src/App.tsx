@@ -3051,8 +3051,10 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           unit={unit}
           history={state.history}
           loads={profile?.loads}
-          // Preview > Start, the one way to start (#430): with a workout open it resumes the same day or asks.
-          onStart={sheet.kind === 'preview' ? () => { closeSheet(); startWorkout(); } : undefined}
+          // (batch1-5) Preview and Plan's View share one primary: Start workout, or Resume workout when one is open.
+          // A preview start with a workout open resumes the same day or asks (#430).
+          onStart={current && sheet.kind === 'day' ? () => { closeSheet(); resumeWorkout(); } : () => { closeSheet(); startWorkout(); }}
+          startLabel={current ? 'Resume workout' : 'Start workout'}
           onClose={closeSheet}
         />
       )}
