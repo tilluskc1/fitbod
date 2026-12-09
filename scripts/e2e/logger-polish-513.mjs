@@ -99,7 +99,7 @@ async function runOne(browserType, engine, width, height) {
     check(/^Set 1, .* (lb|kg) × \d+, logged, edit$/.test(logged) || /^Set 1, (—|BW) × /.test(logged), `${tag}: a logged row keeps its unit (${logged})`);
 
     // Finish: a 44 px pill.
-    const finish = await page.locator('.flow-header .finish-btn').boundingBox();
+    const finish = await page.locator('.lg-hero__bar .finish-btn').boundingBox();
     check(finish && finish.height >= 44, `${tag}: Finish is ${finish?.height} px tall`);
 
     // How-to glyph: white on a dark disc, when the lift has a thumbnail.

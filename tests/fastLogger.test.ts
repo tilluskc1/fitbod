@@ -58,8 +58,9 @@ test('the logger is one row per set, pre-filled from the prescription; the next 
   await withTrain((render) => {
     const html = render(pressDay());
     const text = plain(html);
-    assert.match(text, /Exercise 1 of 2 · Target 3 × 8/);
-    assert.match(html, /<h2 class="aw-exercise__name"><button/, 'the exercise name stays a heading');
+    assert.match(text, /Exercise 1 of 2 Target 3 × 8/);
+    assert.match(html, /<h1 class="aw-exercise__name lg-title__name"><button class="aw-exercise__name-btn"/, 'the exercise name stays a heading');
+    assert.match(html, /aria-label="Exercise 1 of 2\. Tap to jump to another exercise"/);
     assert.match(html, /aria-label="Dumbbell Floor Press how-to, hold for actions"/);
     // (#380) The card holds set 1, its unit under the number; every set has its row below.
     assert.match(text, /Set 1 of 3/);
@@ -71,7 +72,8 @@ test('the logger is one row per set, pre-filled from the prescription; the next 
     }
     assert.match(html, /aria-label="Log set 1"/, 'one Log for the next set');
     assert.equal(html.match(/aria-label="Log set \d"/g)?.length, 1);
-    assert.match(text, /Up next · Goblet Squat 2 × 10/);
+    assert.doesNotMatch(text, /Up next/, '(#557) no Up next block; the jump list holds the others');
+    assert.match(text, /Set 1 of 3/, 'the dock names the set you are on');
     assert.match(text, /0 of 5 sets/);
     assert.doesNotMatch(html, /save-bar/, 'no separate Log button to scroll to');
 
@@ -81,11 +83,12 @@ test('the logger is one row per set, pre-filled from the prescription; the next 
     // (S15) While rest runs, the rest panel takes the card's place; set 2 is the row marked Next and one tap skips to it.
     assert.equal(focusedSet(logged), undefined, 'no card while rest runs');
     assert.match(logged, /class="lg-li lg-li--now" aria-label="Set 2, 15 kg × 8, next" aria-current="true"/);
-    assert.match(plain(logged), /Skip rest · Next: set 2 · 15 × 8/);
-    assert.match(plain(logged), /1 of 5 sets/);
+    assert.match(plain(logged), /Skip rest, start set 2/);
+    assert.match(plain(logged), /Set 2 of 3 next/, 'while resting the dock shows the set you are about to do');
     assert.match(logged, /role="timer" aria-label="Rest, 75 seconds remaining"/);
-    for (const name of ['Add 30 seconds of rest', 'Mute rest cue']) assert.match(logged, new RegExp(`aria-label="${name}"`));
-    assert.match(plain(logged), /\+30 s Pause Mute/);
+    assert.match(logged, /aria-label="Mute rest cue"/);
+    assert.match(plain(logged), /Mute Change rest/);
+    assert.match(plain(logged), /1:15 · /, 'a one-line reason built from the rest rule');
     // Once rest is over (75 s later), the card moves to set 2.
     const after = render(logSet(pressDay(), 0, 0, at(1)), { now: Date.parse(at(1)) + 80_000 });
     assert.equal(focusedSet(after), 2, 'the card moves to set 2');
@@ -149,9 +152,9 @@ test('Mute reads Muted while pressed, and Up next skips set-aside or finished wo
       now: Date.parse(at(1)), rampLoads: RACK, unit: 'kg', onMinimize: noop, onFinish: noop, onUpdateSet: noop,
       onLogSet: noop, onToggleRestPause: noop, onExtendRest: noop, onOpenActions: noop, onReturn: noop }));
     const rested = logSet(pressDay(), 0, 0, at(1));
-    assert.match(render(rested), /<button type="button" aria-pressed="false" aria-label="Mute rest cue">Mute</);
+    assert.match(render(rested), /<button type="button" class="lg-tool" aria-pressed="false" aria-label="Mute rest cue">Mute</);
     setRestMuted(rested.id, true);
-    assert.match(render(rested), /<button type="button" aria-pressed="true" aria-label="Mute rest cue">Muted</);
+    assert.match(render(rested), /<button type="button" class="lg-tool" aria-pressed="true" aria-label="Mute rest cue">Muted</);
     setRestMuted(rested.id, false);
 
     const day = createSession({ id: 'next', name: 'Push', dayIndex: 0, now: at(0), exercises: [
@@ -159,7 +162,10 @@ test('Mute reads Muted while pressed, and Up next skips set-aside or finished wo
       { exerciseId: 'goblet-squat', name: 'Goblet Squat', ...sets(18, 10, 2) },
       { exerciseId: 'push-up', name: 'Push-Up', ...sets(0, 10, 2) },
     ] });
-    assert.match(plain(render(skipExercise(day, 1))), /Up next · Push-Up/, 'a skipped exercise is not next');
-    assert.doesNotMatch(plain(render(skipExercise(skipExercise(day, 1), 2))), /Up next/, 'nothing pending after it');
+    // (#557) A skipped exercise shows as a strip with Add back, never as "up next".
+    const skippedHtml = render(skipExercise(day, 1));
+    assert.match(plain(skippedHtml), /Goblet Squat skipped/);
+    assert.match(skippedHtml, /aria-label="Add back Goblet Squat"/);
+    assert.doesNotMatch(plain(skippedHtml), /Up next|Return to exercise/);
   } finally { await server.close(); }
 });

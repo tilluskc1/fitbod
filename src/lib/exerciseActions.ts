@@ -51,7 +51,7 @@ function plannerActions(pending: number, done: number, inSession: boolean, skipp
         ? NOTHING_PENDING_DONE
         : NOTHING_PENDING_EMPTY;
   const today: ExerciseAction[] = skipped
-    ? [{ id: 'return', label: 'Return to exercise' }]
+    ? [{ id: 'return', label: 'Add back' }]
     : [
         // #306: change your mind before set 1; every set not yet logged takes the new values.
         { id: 'set-all', label: 'Set all remaining sets to…', blockedReason: blocked },
