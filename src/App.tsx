@@ -2568,6 +2568,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             explainer={planTipShown}
             onDismissExplainer={() => setPlanTipShown(false)}
             week={weekPlan}
+            sequence={nextNames}
             onOpenSplit={() => setView('split')}
           />
         )}

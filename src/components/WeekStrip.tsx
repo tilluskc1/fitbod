@@ -29,6 +29,8 @@ interface Props {
    * for a future wider layout that can afford it.
    */
   mode?: 'full' | 'compact';
+  /** Seven per-day labels (Monday first) that replace the day-type words: null reads as a rest dash. */
+  labels?: (string | null)[];
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * the exact same stored `WeekPlan` instead of two components each deciding their own label for a
  * day type (lesson 33).
  */
-export default function WeekStrip({ week, now, mode = 'compact' }: Props) {
+export default function WeekStrip({ week, now, mode = 'compact', labels }: Props) {
   const todayKey = dayKey(now);
   return (
     <div className={`week-strip week-strip--${mode}`} role="list" aria-label="This week's rotation">
@@ -51,7 +53,7 @@ export default function WeekStrip({ week, now, mode = 'compact' }: Props) {
           >
             <span className="week-strip__weekday">{WEEKDAY_SHORT[index % 7]}</span>
             <span className="week-strip__type">
-              {mode === 'full' ? DAY_TYPE_WORD[day.type] : DAY_TYPE_LETTER[day.type]}
+              {labels ? labels[index] ?? '–' : mode === 'full' ? DAY_TYPE_WORD[day.type] : DAY_TYPE_LETTER[day.type]}
             </span>
             {day.supersets && <span className="week-strip__badge" title="Paired into supersets">SS</span>}
             {day.changedByYou && <span className="week-strip__changed" title="Changed by you">⇄</span>}
