@@ -42,8 +42,8 @@ test('swap-back segments keep their own accepted targets in details, Why, day an
       loadOptions: [15, 20], unit: 'kg', onMinimize: noop, onFinish: noop, onUpdateSet: noop, onLogSet: noop,
       onToggleRestPause: noop, onExtendRest: noop }));
     const train = plain(trainHtml);
-    assert.match(trainHtml, /<h2 class="aw-exercise__name"><button/, 'the exercise name stays a heading');
-    assert.match(train, /Exercise 2 of \d+ · Target 1 × 10/);
+    assert.match(trainHtml, /<h1 class="aw-exercise__name lg-title__name"><button class="aw-exercise__name-btn"/, 'the exercise name stays a heading');
+    assert.match(train, /Exercise 2 of \d+ Target 1 × 10/);
     // (#380) The focus card names the set; the unit sits under the number.
     assert.match(train, /Set 1 of 1/);
     // (S15) The unit line also names the step the − and + buttons move by.

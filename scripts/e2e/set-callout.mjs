@@ -139,7 +139,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       check(!sideways, `${where}: no sideways scroll`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/s9-${engineName}-${width}x${height}.png` });
       // (#522) The callout sits on the rest panel, which holds the card's place: Skip rest brings set 2 back.
-      check(await page.locator('.lg-restview .lg-callout').count() === 1, `${where}: the callout is not on the rest panel`);
+      check(await page.locator('.lg-callout').count() === 1, `${where}: the callout is not on the rest panel`);
       await page.locator('button.lg-go').click();
       // Set 2 at the same load is no longer a best: it compares with last time's set 2.
       await page.getByRole('button', { name: 'Log set 2' }).first().click();

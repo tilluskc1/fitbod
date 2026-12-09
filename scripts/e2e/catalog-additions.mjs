@@ -190,7 +190,7 @@ try {
       await page.waitForSelector('.lg-ex');
       check((await page.locator('.lg-ex').first().innerText()).includes('Landmine Press'), `${where}: the logger now runs Landmine Press`);
       // Its photo shows where a built-in one does, from Storage.
-      const img = page.locator('.lg-ex img[src*="firebasestorage.googleapis.com"]').first();
+      const img = page.locator('.lg-hero img[src*="firebasestorage.googleapis.com"]').first();
       check(await img.count() === 1, `${where}: Landmine Press shows its Storage photo in the logger`);
       if (await img.count()) await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await img.elementHandle());
       if (shots) {
@@ -198,7 +198,7 @@ try {
         await page.screenshot({ path: join(shots, `360-app-logger-${where}.png`) });
       }
       // (#379) Its photo opens the how-to player: the Storage photo, no clip yet, its own cues.
-      await page.locator('.lg-thumb').click();
+      await page.locator('.lg-hero__media').click();
       const player = page.getByRole('dialog');
       check(await player.locator('.howto-media img[src*="firebasestorage.googleapis.com"]').count() >= 1, `${where}: the player shows Landmine Press's Storage photo`);
       check(await player.getByText('No video yet').count() === 1, `${where}: the player does not say "No video yet" for Landmine Press`);
