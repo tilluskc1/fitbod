@@ -1,5 +1,5 @@
 // (P0 review round 2, owner-approved defaults) Hero tap and partial sessions on Today:
-// A. Fresh Today: tapping the hero opens the same Preview the dock button opens.
+// A. Fresh Today: tapping the hero does what the dock's Start workout does (batch1-1): the logger opens.
 // B. Workout open: tapping the hero resumes it (the logger opens).
 // C. Saved with 1 set (under half): the plan day stays on offer, the chip is not Done and the dock reads "Train more today".
 // Checked at 390x844, 360x780 and 390x650 in Chromium and WebKit. Screenshots only when E2E_SHOTS is set.
@@ -84,14 +84,11 @@ async function runOne(browserType, engine, width, height) {
     await onboard(page);
     const heroTitle = squash(await page.locator('.t7-hero__title').innerText());
 
-    // A. Hero tap = Preview.
+    // A. Hero tap = the dock's Start workout (one tap starts today's day).
     check(await page.locator('.t7-hero[role="button"]').count() === 1, `${tag} A: the hero is not a button`);
+    check(await page.locator('.flow-dock').getByRole('button', { name: 'Start workout' }).count() === 1, `${tag} A: the dock has no Start workout`);
     await page.locator('.t7-hero').click();
-    const start = page.getByRole('dialog').getByRole('button', { name: 'Start workout' });
-    await start.waitFor({ timeout: 3000 }).catch(() => check(false, `${tag} A: hero tap did not open the preview`));
-    if (shots) await page.screenshot({ path: join(shots, `hero-tap-preview-${where}-${engine}.png`) });
-    await start.click();
-    await page.waitForSelector('.lg-ex');
+    await page.waitForSelector('.lg-ex', { timeout: 3000 }).catch(() => check(false, `${tag} A: hero tap did not start the workout`));
 
     // B. Open workout: hero tap resumes.
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();

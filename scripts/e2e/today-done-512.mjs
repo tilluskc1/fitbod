@@ -1,6 +1,7 @@
 // (#512, D3, owner-approved; changes #430) Today's dock (Preview workout / Short on time or gear?) steps aside
 // whenever it would point the wrong way:
-// A. A workout is open: the dock is hidden; the resume row is the one Resume control and the hero chip reads
+// (batch1-1: the dock is always on: Start workout, Resume workout or Train more today.)
+// A. A workout is open: the dock reads Resume workout; the resume row also resumes and the hero chip reads
 //    In progress. The last card clears the tab bar.
 // B. Today's workout is saved: the dock is hidden and the hero chip reads "Done · <name> · N sets · Next: …".
 //    The chip stays inside the hero, and the last card on Today clears the tab bar at scroll end.
@@ -88,15 +89,14 @@ async function runOne(browserType, engine, width, height) {
     let got = await todayAtEnd(page);
     check(got.dockShown, `${tag}: no dock on a fresh Today`);
 
-    // A. Open workout: no dock, the row resumes, the chip says In progress.
-    await page.getByRole('button', { name: 'Preview workout' }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+    // A. Open workout: the dock reads Resume workout, the row resumes, the chip says In progress.
+    await page.locator('.flow-dock').getByRole('button', { name: 'Start workout' }).click();
     await page.waitForSelector('.lg-ex');
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
     await page.getByRole('button', { name: 'Minimize workout' }).click();
     await page.waitForSelector('.t7-hero');
     got = await todayAtEnd(page);
-    check(!got.dockShown, `${tag} A: the dock shows while a workout is open`);
+    check(got.dockShown && await page.locator('.flow-dock').getByRole('button', { name: 'Resume workout' }).count() === 1, `${tag} A: the dock does not read Resume workout while a workout is open`);
     check(await page.locator('.rrow__go').count() === 1, `${tag} A: no Resume on the open-workout row`);
     check(/^In progress/.test(await chipText(page)), `${tag} A: chip reads "${await chipText(page)}"`);
     check(got.lastBottom !== null && got.barTop !== null && got.lastBottom <= got.barTop, `${tag} A: last card ends at ${got.lastBottom}, tab bar starts at ${got.barTop}`);
@@ -125,7 +125,7 @@ async function runOne(browserType, engine, width, height) {
     const done = await chipText(page);
     check(/^Done · .+ · \d+ sets? · Next: .+/.test(done), `${tag} B: chip reads "${done}"`);
     got = await todayAtEnd(page);
-    check(!got.dockShown, `${tag} B: the dock shows after today's workout is done`);
+    check(got.dockShown && await page.locator('.flow-dock').getByRole('button', { name: 'Train more today' }).count() === 1, `${tag} B: the dock does not read Train more today after today's workout is done`);
     check(got.chipInHero, `${tag} B: the Done chip spills out of the hero`);
     check(got.lastBottom !== null && got.barTop !== null && got.lastBottom <= got.barTop, `${tag} B: last card ends at ${got.lastBottom}, tab bar starts at ${got.barTop}`);
     check(!got.sideways, `${tag} B: Today scrolls sideways`);
@@ -142,7 +142,7 @@ async function runOne(browserType, engine, width, height) {
     got = await todayAtEnd(page);
     check(got.dockShown, `${tag} C: no dock the next morning`);
     check(await page.locator('.t7-state--done').count() === 0, `${tag} C: the Done chip is still there the next morning`);
-    check(await page.locator('.flow-dock').getByRole('button', { name: 'Preview workout' }).count() === 1, `${tag} C: the dock has no Preview workout`);
+    check(await page.locator('.flow-dock').getByRole('button', { name: 'Start workout' }).count() === 1, `${tag} C: the dock has no Start workout`);
     console.log(`${tag}: ok (${done})`);
   } finally {
     await browser.close();

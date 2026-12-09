@@ -109,7 +109,9 @@ try {
     // Today's hero names the day's minutes; the preview must name the same figure (lesson 12).
     const hero = Number((await page.locator('section.t7-hero').getAttribute('aria-label'))?.match(/(\d+) minutes$/)?.[1]);
     // 1. Preview: the pair in one bracket, the minutes within the 45 asked.
-    await page.getByRole('button', { name: 'Preview workout' }).click();
+    // (batch1-1) Today's dock now starts directly; the preview sheet is Plan's View (same sheet, same Start workout).
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.locator('.plan-row--today').getByRole('button', { name: 'View' }).click();
     const sheet = page.getByRole('dialog').filter({ hasText: 'Start workout' });
     await sheet.waitFor();
     const group = sheet.getByRole('group', { name: /^Superset:/ });

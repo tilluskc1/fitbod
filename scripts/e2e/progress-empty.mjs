@@ -91,7 +91,9 @@ try {
     const todayTitle = flat(await page.locator('.t7-hero__title').innerText());
 
     // Today's own preview, to compare with the one Progress opens.
-    await page.getByRole('button', { name: 'Preview workout' }).click();
+    // (batch1-1) Today's dock now starts directly; the same sheet opens from Plan's View.
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.locator('.plan-row--today').getByRole('button', { name: 'View' }).click();
     const todayPreview = flat(await page.getByRole('dialog').innerText());
     await page.getByRole('dialog').locator('button.secondary', { hasText: 'Close' }).click();
 
