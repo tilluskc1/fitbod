@@ -15,3 +15,8 @@ test('no plan or no week today gives all dashes', () => {
   assert.deepEqual(sequenceLabels([], 1, [0]), Array(7).fill(null));
   assert.deepEqual(sequenceLabels(['Push'], -1, [0]), Array(7).fill(null));
 });
+
+test('a today-only pick labels today but does not enter the rotation', () => {
+  assert.deepEqual(sequenceLabels(['Arms', 'Full body'], 0, [0, 2, 4], 'Chest'), ['Chest', null, 'Arms', null, 'Full', null, null]);
+  assert.deepEqual(sequenceLabels(['Arms', 'Upper', 'Lower'], 0, [0, 1, 3, 5], 'Chest'), ['Chest', 'Arms', null, 'Upper', null, 'Lower', null]);
+});

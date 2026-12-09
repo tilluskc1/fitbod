@@ -246,7 +246,7 @@ export default function PlanScreen({
               week={week}
               now={clock}
               mode="compact"
-              labels={days.length ? sequenceLabels(days, weekTodayIndex, plannedWeekdays(week, profile.daysPerWeek)) : undefined}
+              labels={days.length ? sequenceLabels(sequence ?? [], weekTodayIndex, plannedWeekdays(week, profile.daysPerWeek), todayName) : undefined}
             />
           )}
           {weekToday && (
