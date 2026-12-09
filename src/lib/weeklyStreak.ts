@@ -337,7 +337,15 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
   const names = nextNames.map((name) => name.trim()).filter(Boolean);
   // Every planned day not done (missed and upcoming alike, in weekday order) takes the plan's names in turn.
   const notDone = days.filter((day) => day.planned && day.marker !== 'done');
-  const plannedName = new Map(notDone.map((day, order) => [day.index, names.length ? names[order % names.length] : '']));
+  // (batch1-4) The same rule as Plan's strip (sequenceLabels): when today is a planned day, or already done,
+  // today is the slot up next, later planned days follow it, and a missed day does not use a slot up.
+  const anchored = days[todayIndex].planned || trainedToday;
+  const plannedName = new Map<number, string>();
+  let order = 0;
+  for (const day of notDone) {
+    const missedBefore = anchored && day.index < todayIndex;
+    plannedName.set(day.index, names.length ? names[(missedBefore ? 0 : order++) % names.length] : '');
+  }
   const label = (day: WeekDay) => {
     const name = day.marker === 'done' ? doneName.get(day.date) : plannedName.get(day.index);
     return name ? `${name} ${day.short}` : day.short;

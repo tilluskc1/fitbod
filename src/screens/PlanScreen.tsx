@@ -14,6 +14,7 @@ import Demo from '../components/ui/Demo';
 import TodayOnlyBar from '../components/ui/TodayOnlyBar';
 import WeekStrip, { DAY_TYPE_WORD, WEEKDAY_SHORT } from '../components/WeekStrip';
 import { sequenceLabels } from '../lib/sequenceLabels';
+import { doneTodayName } from '../lib/todayDone';
 import { plannedWeekdays } from '../lib/weeklyStreak';
 import type { DayStatus } from '../lib/todayTalk';
 import type { TodayOnly } from '../lib/todayOnly';
@@ -246,7 +247,7 @@ export default function PlanScreen({
               week={week}
               now={clock}
               mode="compact"
-              labels={days.length ? sequenceLabels(sequence ?? [], weekTodayIndex, plannedWeekdays(week, profile.daysPerWeek), todayName) : undefined}
+              labels={days.length ? sequenceLabels(sequence ?? [], weekTodayIndex, plannedWeekdays(week, profile.daysPerWeek), todayName, current ? undefined : doneTodayName(history, clock) ?? undefined) : undefined}
             />
           )}
           {weekToday && (

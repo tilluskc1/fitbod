@@ -53,6 +53,14 @@ export function doneToday({ history, now, daysPerWeek, week, nextName, open }: D
   return { name, sets, label: parts.join(' · ') };
 }
 
+/** (batch1-4) The name of today's finished (not partial) session, or null: the plan's slot has moved past it. */
+export function doneTodayName(history: WorkoutRecord[], now: Date): string | null {
+  const today = history
+    .filter((workout) => countedSession(workout) && sameLocalDay(workout.date, now))
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  return today && !isPartialSession(today) ? today.name?.trim() || null : null;
+}
+
 /** Today's latest counted session is a partial one (under half its sets), so the dock reads "Train more today". */
 export function partialToday(history: WorkoutRecord[], now: Date): boolean {
   const today = history
