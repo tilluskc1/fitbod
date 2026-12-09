@@ -139,6 +139,11 @@ try {
     await page.getByRole('button', { name: 'Start with this plan' }).click();
     await page.waitForSelector('.plan-row--today');
     check(await page.locator('.week-strip--compact .week-strip__day--today .week-strip__badge').count() === 1, `${where}: no SS badge on Plan's compact strip`);
+    // (#7) The strip's today slot, the line under it and the day itself name the same workout.
+    const stripToday = squash(await page.locator('.week-strip--compact .week-strip__day--today .week-strip__type').innerText());
+    const whyLine = squash(await page.locator(".plan-why-today span").first().innerText());
+    check(stripToday !== '' && whyLine.startsWith(stripToday), `${where}: strip says "${stripToday}" but the line says "${whyLine}"`);
+    check(/you changed it/.test(whyLine), `${where}: today-only day not marked as changed ("${whyLine}")`);
     const whyToday = squash(await page.locator('.plan-why-today').innerText());
     check(/you changed it/.test(whyToday), `${where}: "why today" line reads "${whyToday}"`);
     const band = page.locator('.plan-superset');

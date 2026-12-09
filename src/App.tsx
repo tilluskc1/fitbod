@@ -2638,6 +2638,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
             onDismissExplainer={() => setPlanTipShown(false)}
             week={weekPlan}
             sequence={nextNames}
+            todayName={override?.focus ? todayDay.name : undefined}
             onOpenSplit={() => setView('split')}
           />
         )}

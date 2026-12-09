@@ -55,8 +55,8 @@ export default function WeekStrip({ week, now, mode = 'compact', labels }: Props
             <span className="week-strip__type">
               {labels ? labels[index] ?? '–' : mode === 'full' ? DAY_TYPE_WORD[day.type] : DAY_TYPE_LETTER[day.type]}
             </span>
-            {day.supersets && <span className="week-strip__badge" title="Paired into supersets">SS</span>}
-            {day.changedByYou && <span className="week-strip__changed" title="Changed by you">⇄</span>}
+            {(!labels || isToday) && day.supersets && <span className="week-strip__badge" title="Paired into supersets">SS</span>}
+            {!labels && day.changedByYou && <span className="week-strip__changed" title="Changed by you">⇄</span>}
           </div>
         );
       })}
