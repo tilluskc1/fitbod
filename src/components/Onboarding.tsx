@@ -109,7 +109,7 @@ export default function Onboarding({ onComplete }: Props) {
           <p className="muted">A plan you can keep, built around the equipment you actually own.</p>
 
           <label className="setup-label" htmlFor="onboarding-name">
-            What should the coach call you?
+            What should the coach call you? (optional)
           </label>
           <input
             id="onboarding-name"

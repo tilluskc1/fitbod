@@ -1300,7 +1300,7 @@ export function SettingsSheet({
           </h3>
           <div className="settings-card">
             <div className="settings-row">
-              <label htmlFor="profile-name">Name</label>
+              <label htmlFor="profile-name">Name (optional)</label>
               <input
                 id="profile-name"
                 className="search"
