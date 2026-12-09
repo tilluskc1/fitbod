@@ -83,7 +83,7 @@ export default function SplashScreen({ onStart, installed = false, onRestore }: 
               </label>
             </p>
           ) : (
-            <span className="splash__note">No account. Nothing leaves this browser.</span>
+            <span className="splash__note">No account. Your workouts stay on this phone; only anonymous usage counts are sent.</span>
           )}
         </div>
       </div>
