@@ -103,7 +103,7 @@ const toToday = async (page) => {
  * next planned workout is tomorrow's: come back the next morning first. The logger is open.
  */
 async function start(page) {
-  const preview = page.getByRole('button', { name: 'Preview workout' });
+  const preview = page.getByRole('button', { name: /^(Preview workout|Train more today)$/ });
   await preview.or(page.locator('.t7-state--done')).first().waitFor();
   if (!(await preview.count())) await later(page, new Date(await page.evaluate(() => Date.now()) + DAY));
   await preview.first().click();
@@ -223,7 +223,7 @@ try {
     check(await page.locator('.note-line').count() === 0, `${where} C: an empty workout with no notes showed a note`);
     await page.close();
 
-    // D. The row's `...`: Discard (asks with the count), Hide, then Save (the plan moves once).
+    // D. The row's `...`: Discard (asks with the count), Hide, then Save (1 set is a partial session: the plan stays on the same day, #P0-3).
     page = await fresh(browser, width, height, noon);
     await start(page);
     await logSets(page, 1);
@@ -254,7 +254,7 @@ try {
     await page.waitForSelector('.t7-hero');
     state = await stored(page);
     check(state.current === null && state.history.length === 1 && doneSets(state.history[0]).length === 1, `${where} D: Save left ${state.history.length} record(s)`);
-    check(await offered(page) === 'Pull', `${where} D: after Save, Today offers "${await heroTitle(page)}", not Pull`);
+    check(await offered(page) === 'Push', `${where} D: after Save of 1 set (a partial session), Today offers "${await heroTitle(page)}", not the next day`);
     // Discard with a set logged, through the confirm.
     await start(page);
     await logSets(page, 1);
@@ -266,7 +266,7 @@ try {
     await page.waitForSelector('.t7-hero');
     state = await stored(page);
     check(state.current === null && state.history.length === 1, `${where} D: Discard left the workout open or touched history (${state.history.length})`);
-    check(await offered(page) === 'Pull', `${where} D: Discard moved the plan ("${await heroTitle(page)}")`);
+    check(await offered(page) === 'Push', `${where} D: Discard moved the plan ("${await heroTitle(page)}")`);
 
     // D2. The logger's Finish sheet: "Discard this session" reaches the same named confirm; Cancel keeps it all.
     await start(page);
@@ -274,7 +274,7 @@ try {
     const beforeFinish = JSON.stringify(await stored(page));
     await page.locator('.lg-hero__bar .finish-btn').click();
     await page.getByRole('button', { name: 'Discard this session' }).click();
-    check(await sheetTitle(page) === 'Discard Pull?', `${where} D2: Finish's Discard opened "${await sheetTitle(page)}", not the named confirm`);
+    check(await sheetTitle(page) === 'Discard Push?', `${where} D2: Finish's Discard opened "${await sheetTitle(page)}", not the named confirm`);
     check(await page.evaluate(() => document.activeElement?.textContent?.trim()) === 'Cancel', `${where} D2: Cancel does not take first focus`);
     check(JSON.stringify(await stored(page)) === beforeFinish, `${where} D2: opening the confirm changed stored data`);
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -314,27 +314,27 @@ try {
     await page.waitForSelector('.lg-ex');
     check(JSON.stringify(await stored(page)) === kept, `${where} E: the logger's Ask changed stored data`);
 
-    // F. Switch to Push with a Pull set logged: the conflict sheet; Back keeps everything; Save keeps the set.
+    // F. Switch to Pull with a Push set logged: the conflict sheet; Back keeps everything; Save keeps the set.
     await toToday(page);
     const pullOpen = JSON.stringify(await stored(page));
     await page.getByRole('button', { name: 'Switch workout' }).click();
     await page.locator('.sheet--switch').waitFor();
-    await page.locator('.sheet--switch button.len-opt:not([aria-current])', { hasText: 'Push' }).first().click();
-    await page.getByRole('button', { name: 'Back to Pull' }).waitFor();
-    check(/^Pull is still open 1 set logged$/.test(await sheetTitle(page)), `${where} F: the conflict sheet is titled "${await sheetTitle(page)}"`);
-    check(await page.getByRole('button', { name: 'Save 1 set and start Push' }).count() === 1, `${where} F: no "Save 1 set and start Push"`);
+    await page.locator('.sheet--switch button.len-opt:not([aria-current])', { hasText: 'Pull' }).first().click();
+    await page.getByRole('button', { name: 'Back to Push' }).waitFor();
+    check(/^Push is still open 1 set logged$/.test(await sheetTitle(page)), `${where} F: the conflict sheet is titled "${await sheetTitle(page)}"`);
+    check(await page.getByRole('button', { name: 'Save 1 set and start Pull' }).count() === 1, `${where} F: no "Save 1 set and start Pull"`);
     await shot(page, 'conflict', where);
-    await page.getByRole('button', { name: 'Back to Pull' }).click();
+    await page.getByRole('button', { name: 'Back to Push' }).click();
     check(JSON.stringify(await stored(page)) === pullOpen, `${where} F: Back changed stored data`);
     await page.getByRole('button', { name: 'Switch workout' }).click();
     await page.locator('.sheet--switch').waitFor();
-    await page.locator('.sheet--switch button.len-opt:not([aria-current])', { hasText: 'Push' }).first().click();
-    await page.getByRole('button', { name: 'Save 1 set and start Push' }).click();
+    await page.locator('.sheet--switch button.len-opt:not([aria-current])', { hasText: 'Pull' }).first().click();
+    await page.getByRole('button', { name: 'Save 1 set and start Pull' }).click();
     await page.waitForSelector('.t7-hero');
     state = await stored(page);
     check(state.current === null && state.history.length === 2 && state.history.every((workout) => doneSets(workout).length === 1),
       `${where} F: after Save, ${state.history.length} record(s), current ${state.current ? 'open' : 'closed'}`);
-    check(await offered(page) === 'Push', `${where} F: after Save and switch, Today offers "${await heroTitle(page)}"`);
+    check(await offered(page) === 'Pull', `${where} F: after Save and switch, Today offers "${await heroTitle(page)}"`);
     await page.close();
 
     // H. A described day open with a set: the row's Resume reopens the same session

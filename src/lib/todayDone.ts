@@ -1,5 +1,6 @@
 import type { WeekPlan, WorkoutRecord } from '../types.ts';
 import { sessionProgress } from './session.ts';
+import { isPartialSession } from './sequence.ts';
 import { countedSession, plannedCount, plannedWeekdays, weekDays } from './weeklyStreak.ts';
 
 /**
@@ -37,7 +38,8 @@ export function doneToday({ history, now, daysPerWeek, week, nextName, open }: D
   const today = history
     .filter((workout) => countedSession(workout) && sameLocalDay(workout.date, now))
     .sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (!today) return null;
+  // A partial session (under half its sets) did not move the plan: Today still offers the day, as "Train more today".
+  if (!today || isPartialSession(today)) return null;
   const name = today.name?.trim() || 'Workout';
   const sets = sessionProgress(today).done;
   const parts = ['Done', name, `${sets} ${sets === 1 ? 'set' : 'sets'}`];
@@ -49,4 +51,12 @@ export function doneToday({ history, now, daysPerWeek, week, nextName, open }: D
     parts.push(`Next: ${next}${day ? ` ${day.short}` : ''}`);
   }
   return { name, sets, label: parts.join(' · ') };
+}
+
+/** Today's latest counted session is a partial one (under half its sets), so the dock reads "Train more today". */
+export function partialToday(history: WorkoutRecord[], now: Date): boolean {
+  const today = history
+    .filter((workout) => countedSession(workout) && sameLocalDay(workout.date, now))
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  return Boolean(today && isPartialSession(today));
 }

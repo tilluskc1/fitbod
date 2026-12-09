@@ -92,7 +92,7 @@ export default function RecapScreen({
         <div className="recap-stats">
           <div className="stat">
             <span className="stat-value">{minutesOf(workout)}</span>
-            <span className="stat-label">Minutes</span>
+            <span className="stat-label">{minutesOf(workout) === 1 ? 'Minute' : 'Minutes'}</span>
           </div>
           <div className="stat">
             <span className="stat-value">{setCount}</span>
