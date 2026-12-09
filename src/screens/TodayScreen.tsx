@@ -402,7 +402,7 @@ export default function TodayScreen({
 
         <section
           className={heroTap ? 't7-hero t7-hero--tap' : 't7-hero'}
-          aria-label={timed ? `${heroName}, ${minutes} minutes` : heroName}
+          aria-label={`${heroTap ? (current ? 'Resume workout' : partialToday(history, now) ? 'Train more today' : 'Preview workout') + ', ' : ''}${timed ? `${heroName}, ${minutes} minutes` : heroName}`}
           {...(heroTap
             ? {
                 role: 'button',
