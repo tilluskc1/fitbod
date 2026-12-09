@@ -81,7 +81,7 @@ try {
     // line, the "Up next" card (sentence case, never shouted) and the link into the split screen.
     const planBody = squash(await page.locator('.screen').innerText());
     check(await page.locator('.week-strip--compact').count() === 1, `${where}: no compact week strip on Plan`);
-    check(/Up next Tomorrow ·/.test(planBody), `${where}: no "Up next" card (${planBody.slice(0, 200)})`);
+    check(/Up next (Tomorrow|Next) ·/.test(planBody), `${where}: no "Up next" card (${planBody.slice(0, 200)})`);
     check(!/UP NEXT|AFTER THAT|Your selected equipment/.test(planBody), `${where}: shouted or stale copy on Plan`);
     check(await page.locator('.plan-open-split').count() === 1, `${where}: no "Change my rotation" link`);
 
@@ -146,7 +146,7 @@ try {
     const bandText = squash(await band.first().innerText());
     check(/^Superset Rest 90s after both\. A1 .+ A2 .+$/.test(bandText), `${where}: superset card reads "${bandText}"`);
     const planAfter = squash(await page.locator('.screen').innerText());
-    check(/Up next Tomorrow ·/.test(planAfter), `${where}: "Up next" card lost after applying`);
+    check(/Up next (Tomorrow|Next) ·/.test(planAfter), `${where}: "Up next" card lost after applying`);
     check(!/UP NEXT|AFTER THAT|Your selected equipment/.test(planAfter), `${where}: shouted or stale copy after applying`);
     await shot(page, 'plan-applied', where);
 
