@@ -46,14 +46,16 @@ test('Today shows the plan, the same with or without an open workout (except the
     // (#486) The hero chip reads "In progress · 1 of 8" (the open session's own sets). (#512, D3) The
     // dock steps aside while open: the resume row above is the one Resume control.
     assert.match(text, /In progress · 1 of 8/);
-    assert.match(render(true), /<div class="flow-dock" hidden="">/);
-    assert.doesNotMatch(render(false), /<div class="flow-dock" hidden/);
+    assert.match(render(true), /<button class="pill-primary">Resume workout/);
+    assert.match(render(false), /<button class="pill-primary">Start workout/);
     // (#486) The hero chip and the dock's primary button read the open session on purpose; strip those
     // two elements from the raw markup (rather than their rendered text, which differs by design) before
     // comparing everything else.
     const stripOpenStatus = (html: string) => html
       .replace(/<span class="t7-state[^"]*">[\s\S]*?<\/span>[\s\S]*?<\/span>/, '')
-      .replace(/<button class="pill-primary"[^>]*>[\s\S]*?<\/button>/, '');
+      .replace(/<button class="pill-primary"[^>]*>[\s\S]*?<\/button>/, '')
+      // (batch1-1) "Short on time or gear?" is not offered while a workout is open.
+      .replace(/<button class="text-action">(?:(?!<\/button>)[\s\S])*Short on time or gear\?<\/button>/, '');
     const plainOf = (html: string) => stripOpenStatus(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     const counts = / [01] \/11 sets logged| [01]\/11 sets today/g;
     assert.equal(plainOf(render(false)).replace(counts, ''), plainOf(render(true)).replace(counts, ''),
@@ -87,11 +89,10 @@ test('#512: done today hides the dock behind a Done chip; a described day brings
       onOpenSettings: noop, onOpenExercise: noop,
     }));
     const doneHtml = render(null);
-    assert.match(doneHtml, /<div class="flow-dock" hidden="">/);
-    assert.match(doneHtml, /class="today today--undocked"/);
+    assert.match(doneHtml, /<button class="pill-primary">Train more today/);
     assert.match(doneHtml.replace(/<[^>]+>/g, ''), /Done · Full Body A · 1 set/);
     const extra = render({ status: 'ready', gaps: [], reasons: [] });
-    assert.doesNotMatch(extra, /<div class="flow-dock" hidden/);
+    assert.match(extra, /<button class="pill-primary">Start workout/);
     assert.doesNotMatch(extra, /t7-state--done/);
   } finally {
     await server.close();

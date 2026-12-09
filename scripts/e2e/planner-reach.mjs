@@ -222,7 +222,7 @@ async function walkPlanner(page, where) {
       check(moved, `${where}: Next on step ${step} did not move to the next question`);
     }
   }
-  const start = page.getByRole('button', { name: 'Start this workout' });
+  const start = page.getByRole('button', { name: 'Start workout' });
   await start.waitFor();
   await reachable(page, start, 'summary Start this workout', where);
   await shot(page, `${where}-summary`);

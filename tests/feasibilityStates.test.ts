@@ -112,7 +112,7 @@ test('Today and Plan show Limited and Not enough with alternatives, and nothing 
     assert.equal(rowStats(none.plan)?.[3], undefined, 'no minutes in an empty day row');
     // (#430) The centre button is Ask in every state; Preview is the start, and it is off for an empty day.
     assert.equal(none.adapted.exercises.length, 0, 'an empty workout');
-    assert.match(none.today, /<button[^>]*disabled=""[^>]*>Preview workout/);
+    assert.match(none.today, /<button[^>]*disabled=""[^>]*>Start workout/);
 
     const curls = screens(Today, Plan, noCurls, 'Pull');
     assert.match(curls.today, /<button[^>]*>Allow [^<]+<\/button>/);

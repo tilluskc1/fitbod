@@ -55,8 +55,7 @@ async function runOne(browserType, engine, width, height) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     await onboard(page);
-    await page.getByRole('button', { name: 'Preview workout' }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+    await page.getByRole('button', { name: 'Start workout' }).first().click();
     await page.waitForSelector('.lg-ex');
 
     const total = Number((await page.locator('section.lg-focus').getAttribute('aria-label')).match(/of (\d+)/i)?.[1]);

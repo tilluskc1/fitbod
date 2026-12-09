@@ -58,8 +58,7 @@ async function onboard(page) {
   await page.waitForSelector('.t7-hero');
 }
 async function start(page) {
-  await page.getByRole('button', { name: 'Preview workout' }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+  await page.getByRole('button', { name: 'Start workout' }).first().click();
   await page.waitForSelector('.lg-ex');
 }
 const logSet = (page) => page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();

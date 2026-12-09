@@ -12,8 +12,8 @@ const rule = (selector: string) => { const at = css.indexOf(`${selector} {`); as
 test('the tab bar steps aside while the planner is open on Today', () => {
   // (#430) Today plans the day even while a workout is open, so the planner hides both bars in every state.
   assert.match(read('src/App.tsx'), /\{!\(tab === 'today' && composing\) && <TabBar/);
-  // (#512, D3) The dock is also hidden when today is done or a workout is open; the planner still hides it.
-  assert.match(read('src/screens/TodayScreen.tsx'), /className="flow-dock" hidden=\{docked \? composing : true\}/);
+  // (batch1-1) The dock is always on (one primary button); only the planner hides it.
+  assert.match(read('src/screens/TodayScreen.tsx'), /className="flow-dock" hidden=\{composing\}/);
 });
 
 test("every planner step and the summary keep their actions in the pinned bar", () => {

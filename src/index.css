@@ -2702,7 +2702,8 @@ body {
   /* (#439) Room to scroll the planner's text box and action bar above an on-screen keyboard
      that covers the page: without this the flex item never grows past the screen, so there is
      nothing for position:sticky or scrollIntoView to push against (see src/lib/keyboardInset.ts). */
-  padding-bottom: var(--kb, 0px);
+  /* (batch1-1) The always-on dock follows in flow, so the last card keeps a gap above it. */
+  padding-bottom: max(12px, var(--kb, 0px));
   display: flex;
   flex-direction: column;
   flex: 1;

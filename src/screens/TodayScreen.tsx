@@ -64,8 +64,10 @@ interface Props {
    * them (same `rowKind` the row reads) instead of reading "Ready"/"Preview" while a session is open.
    */
   current?: WorkoutRecord | null;
-  /** Opens today's preview, where Start is the only way to start (#430). */
+  /** Opens today's preview sheet (the "Train more today" action, #512). */
   onPreview: () => void;
+  /** (batch1-1) Starts today's workout in one tap: the dock's "Start workout". */
+  onStart: () => void;
   /** (#hero-tap) Resumes the open workout; the hero tap runs this instead of Preview while one is open. */
   onResume?: () => void;
   onAdjust: () => void;
@@ -234,6 +236,7 @@ export default function TodayScreen({
   openRow,
   current = null,
   onPreview,
+  onStart,
   onResume,
   onAdjust,
   onWhy,
@@ -320,9 +323,13 @@ export default function TodayScreen({
               }
             : { tone: 'ready', label: 'Ready', icon: 'check' };
   const chip = status;
-  const docked = !done && !current && !workoutOpen;
-  // The hero tap runs the one action the dock or resume row already offers; nothing when Done.
-  const heroTap = current ? onResume : docked && adapted.exercises.length > 0 ? onPreview : undefined;
+  // (batch1-1) The dock always shows exactly one primary button: Resume workout (one is open), Train more
+  // today (today done or partly done; opens the preview sheet), else Start workout (starts today's day).
+  const trainMore = Boolean(done) || partialToday(history, now);
+  const dockAction = current && onResume ? onResume : trainMore ? onPreview : onStart;
+  const dockLabel = current ? 'Resume workout' : trainMore ? 'Train more today' : 'Start workout';
+  // The hero tap runs the same action as the dock.
+  const heroTap = current || adapted.exercises.length > 0 ? dockAction : undefined;
   const heroName = program.name;
   const heroSlot = slotLabel;
   const leadId = leadCompoundId(adapted.exercises.map((exercise) => exercise.exerciseId));
@@ -341,7 +348,7 @@ export default function TodayScreen({
 
   return (
     <div className="screen flow-screen">
-      <div className={docked ? 'today' : 'today today--undocked'}>
+      <div className="today">
         <header className="today__greeting">
           <div>
             <p className="today__hello">{greeting(now)}</p>
@@ -687,17 +694,17 @@ export default function TodayScreen({
         )}
       </div>
 
-      {/* (#512, D3 · Krishna 2026-12-02, replacing #430's "the dock never changes"): the dock steps aside
-          once today's workout is done (the hero chip says Done) and while a workout is open (the resume row
-          above is the one Resume control). Start still lives only behind Preview workout. */}
-      <div className="flow-dock" hidden={docked ? composing : true}>
-        <button className="text-action" onClick={onAdjust}>
-          <Icon name="tune" size={16} />
-          Short on time or gear?
-        </button>
-        {/* (#512) Shown only with no workout open, so its one action is Preview (#486's Resume moved to the row). */}
-        <button className="pill-primary" onClick={onPreview} disabled={adapted.exercises.length === 0}>
-          {partialToday(history, now) ? 'Train more today' : 'Preview workout'}
+      {/* (batch1-1, replacing #512's "the dock steps aside"): one primary button, always: Start workout,
+          Resume workout or Train more today. It hides only while the planner composer is open (#256). */}
+      <div className="flow-dock" hidden={composing}>
+        {!current && !done && (
+          <button className="text-action" onClick={onAdjust}>
+            <Icon name="tune" size={16} />
+            Short on time or gear?
+          </button>
+        )}
+        <button className="pill-primary" onClick={dockAction} disabled={!current && adapted.exercises.length === 0}>
+          {dockLabel}
           <Icon name="arrow_forward" size={20} />
         </button>
       </div>

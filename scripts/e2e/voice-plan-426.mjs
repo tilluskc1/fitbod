@@ -137,7 +137,7 @@ async function voiceFlow(browser, where) {
   await page.evaluate(() => window.__voiceSay('thirty minutes, lower back is a bit sore, some biking and upper body'));
   await page.evaluate(() => window.__voiceEnd());
   await page.getByRole('button', { name: 'Yes, build it' }).click();
-  await page.getByRole('button', { name: 'Start this workout' }).waitFor();
+  await page.getByRole('button', { name: 'Start workout' }).waitFor();
   check(!(await page.getByText('Back', { exact: true }).isVisible().catch(() => false)), `${where}: sore Back still offered to train`);
   await shot(page, `${where}-summary`);
   await page.getByRole('button', { name: 'Change answers' }).click();
@@ -213,7 +213,7 @@ async function staleTaps(browser, where) {
   check(await page.locator('.tt-voice-slot__value').getByText('Back', { exact: true }).isVisible(), `${where}: heard-you card dropped the earlier Back tap`);
   check(await page.locator('.tt-voice-slot__value').getByText('Legs', { exact: true }).isVisible(), `${where}: heard-you card missing Legs from "legs"`);
   await page.getByRole('button', { name: 'Yes, build it' }).click();
-  await page.getByRole('button', { name: 'Start this workout' }).waitFor();
+  await page.getByRole('button', { name: 'Start workout' }).waitFor();
   // `.tt-line` echoes `talk.minutes` verbatim (unlike `.tt-meta`, which shows the adapted/approx
   // exercise time), so it proves the build used the same 20-minute tap the card showed.
   check(await page.locator('.tt-line').getByText('20 min').isVisible(), `${where}: built plan did not use the 20 min tap the card showed`);

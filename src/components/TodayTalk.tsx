@@ -351,7 +351,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
         {/* (#256) The planner's own action bar: pinned to the bottom while the tab bar steps aside. */}
         <div className="tt-bar">
           <button type="button" className="pill-primary" onClick={() => onStart(built.talk)} disabled={day.exercises.length === 0}>
-            Start this workout
+            Start workout
           </button>
           <button type="button" className="secondary" onClick={() => go('time')}>Change answers</button>
         </div>

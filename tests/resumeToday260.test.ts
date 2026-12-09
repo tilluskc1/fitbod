@@ -15,7 +15,7 @@ import type { Profile, WorkoutRecord } from '../src/types.ts';
  * plan (its own status chip, Preview and the adjust action), with the open workout reading only in the
  * quiet resume row above it (`openRow`) and in the filled set count. #486 found that left two pieces of
  * Today disagreeing about whether a session was open: the row said "paused", the hero chip below it still
- * said "Ready" and the dock still said "Preview workout". The hero chip and dock action now read the same
+ * said "Ready" and the dock still said "Preview workout" (since batch1-1 it says Start workout / Resume workout). The hero chip and dock action now read the same
  * `current` the row does, so both agree.
  */
 const profile: Profile = {
@@ -54,9 +54,9 @@ test('#260 (#430) / #512 (D3): an open workout leaves Today on the plan, and the
   await withToday((Today) => {
     for (const current of [fresh, twoDone]) {
       const html = render(Today, current, { workoutOpen: true, logged: 2 });
-      assert.match(html, /<div class="flow-dock" hidden="">/, '(#512) no dock while a workout is open: one Resume control, the row');
-      assert.match(html, /class="today today--undocked"/, '(#512) the last card clears the tab bar without the dock');
-      assert.doesNotMatch(html, /Resume workout/);
+      // (batch1-1) The dock stays and is the one primary button: Resume workout, no Start or Preview.
+      assert.match(dockOf(html), /<button class="pill-primary">Resume workout/);
+      assert.doesNotMatch(dockOf(html), /Start workout|Preview workout|Short on time/);
     }
   });
 });
@@ -69,7 +69,7 @@ test('#486: a paused session (idle past the 10-minute suspend mark) reads Paused
     let called = false;
     const html = render(Today, twoDone, { workoutOpen: true, logged: 2, now: later, onResume });
     assert.equal(chipOf(html)?.[3].trim(), 'Paused · 2 of 11', 'hero chip agrees with the row: paused, not Ready');
-    assert.match(html, /<div class="flow-dock" hidden="">/, '(#512) the dock is hidden, so it offers neither Preview nor Resume');
+    assert.match(dockOf(html), /Resume workout/, '(batch1-1) the dock offers Resume workout only');
     assert.doesNotMatch(html, /\bReady\b/, 'no stale Ready chip anywhere on the screen');
     assert.equal(called, false);
   });
@@ -79,7 +79,7 @@ test('#486: an active session (just acted on) reads In progress in the hero chip
   await withToday((Today) => {
     const html = render(Today, twoDone, { workoutOpen: true, logged: 2, now: new Date('2026-11-04T10:05:30.000Z') });
     assert.equal(chipOf(html)?.[3].trim(), 'In progress · 2 of 11');
-    assert.match(html, /<div class="flow-dock" hidden="">/);
+    assert.match(dockOf(html), /Resume workout/);
   });
 });
 
@@ -100,7 +100,7 @@ test('#260: a day with nothing open is unchanged: Ready, Preview and the adjust 
     assert.equal(chipOf(html)?.[2], 'check');
     const dock = dockOf(html);
     assert.match(dock, /Short on time or gear\?/);
-    assert.match(dock, /<button class="pill-primary">Preview workout/);
+    assert.match(dock, /<button class="pill-primary">Start workout/);
     assert.doesNotMatch(html, /Resume workout|In progress/);
   });
 });

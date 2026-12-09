@@ -105,17 +105,18 @@ test('"Why this target" keeps the precise reason', async () => {
 const startControls = (html: string) =>
   (html.match(/<button[\s\S]*?<\/button>/g) ?? []).filter((button) => /Start|Resume/.test(button));
 
-// (#430) The centre button is Ask in every state: Today and the tab bar offer no Start or Resume button,
-// and Preview workout stays whether or not a workout is open (ruling 4a).
-test('Today and the tab bar offer no Start or Resume button, with or without an open workout; Preview stays', async () => {
+// (#430) The centre button is Ask in every state. (batch1-1) The dock is the one Start/Resume button:
+// "Start workout" with nothing open, "Resume workout" when open; the tab bar has none.
+test('the dock is the only Start or Resume button, with or without an open workout', async () => {
   await withServer(async (load) => {
     const { default: Today } = await load('/src/screens/TodayScreen.tsx');
     const { TabBar } = await load('/src/components/ui/Chrome.tsx');
     for (const open of [false, true]) {
       const html = renderToday(Today, profile, [], null, open) + renderToStaticMarkup(createElement(TabBar as never,
         { active: 'today', onChange: noop, ask: { onAsk: noop, voiceBlocked: false } }));
-      assert.equal(startControls(html).length, 0, open ? 'no Resume button' : 'no Start button');
-      assert.ok(html.includes('Preview workout'), 'Preview stays');
+      assert.equal(startControls(html).length, 1, 'exactly one Start or Resume button');
+      assert.ok(html.includes('Start workout'), 'the dock reads Start workout');
+      assert.ok(!html.includes('Preview workout'), 'no Preview workout label');
       assert.match(html, /aria-label="Ask"/, 'the centre button is Ask');
     }
   });
