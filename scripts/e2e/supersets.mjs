@@ -70,23 +70,28 @@ const text = async (page, selector) => {
 };
 const screen = async (page) => ({
   name: await text(page, '.lg-ex .aw-exercise__name'),
-  band: await text(page, '.ss-band'),
-  rest: await text(page, '.lg-rest__time'),
-  next: await text(page, '.lg-next'),
+  // (#557) The dock names the round; the title row names the partner.
+  band: `${await text(page, '.lg-dock__count')} ${await text(page, '.lg-title__target')}`,
+  rest: await text(page, '.lg-dock__clock'),
+  next: await text(page, '.lg-title__target'),
 });
 
 /** Logs the next set of the exercise on screen, typing a load first when its cell is empty. */
-async function logNext(page) {
+async function reachLog(page) {
   // (#522) Rest from the set before holds the card's place: Skip rest first.
+  // (#557) "Exercise done" holds until Next, and the rest still runs on the next exercise: Next, then Skip rest.
   const skip = page.locator('button.lg-go:not(.lg-go--finish)');
-  if (await skip.count()) await skip.first().click();
-  const button = page.locator('.lg-focus button.lg-log:not(.lg-log--back):not(:disabled)').first();
+  for (let tap = 0; tap < 3 && (await skip.count()); tap += 1) await skip.first().click();
+}
+async function logNext(page) {
+  await reachLog(page);
+  const button = page.locator('.lg-dock button.lg-log:not(.lg-log--back):not(:disabled)').first();
   if (!(await button.count())) {
     const cell = page.locator('.lg-focus input.lg-input').first();
     await cell.fill('20');
     await cell.press('Enter');
   }
-  await page.locator('.lg-focus button.lg-log:not(.lg-log--back):not(:disabled)').first().click();
+  await page.locator('.lg-dock button.lg-log:not(.lg-log--back):not(:disabled)').first().click();
 }
 
 const browser = await chromium.launch();
@@ -121,40 +126,45 @@ try {
 
     // 2. Lead and the row run straight; then Overhead Press and Chin-Up alternate.
     const order = [];
-    for (let step = 0; step < 8; step += 1) {
+    // (#557) A finished exercise holds on "Exercise done" until Next, so count sets logged, not passes.
+    while (order.length < 8) {
+      await reachLog(page);
       order.push((await screen(page)).name);
       await logNext(page);
     }
+    await page.locator('button.lg-go:not(.lg-go--finish)').first().click(); // Next, off the held Row
+    await page.locator('button.lg-go:not(.lg-go--finish)').first().click(); // Skip rest
     const seen = await screen(page);
     check(order.slice(0, 5).every((name) => /Bench Press/.test(name)) && order.slice(5, 8).every((name) => /Row/.test(name)),
       `${where}: lead then row run straight (${order.join(', ')})`);
-    check(/Overhead Press/.test(seen.name) && /Round 1 of 3 · with Chin-Up/.test(seen.band), `${where}: OHP opens round 1 (${JSON.stringify(seen)})`);
-    check(/Up next · Chin-Up/.test(seen.next), `${where}: Up next is the partner (${seen.next})`);
+    check(/Overhead Press/.test(seen.name) && /Round 1 of 3.*with Chin-Up/.test(seen.band), `${where}: OHP opens round 1 (${JSON.stringify(seen)})`);
+    check(/with Chin-Up/.test(seen.next), `${where}: the title names the partner (${seen.next})`);
     // (#380) The card names the half by its place in the pair; the list runs round by round, and only the
     // shown exercise's rows are buttons (Q2: the partner's are display-only).
     // (#522) Rest (the 30 s switch too) holds the card's place: Skip rest, then read the card.
     const heading = async () => {
       const skip = page.locator('button.lg-go:not(.lg-go--finish)');
       if (await skip.count()) await skip.first().click();
-      return text(page, '.lg-focus__set');
+      return text(page, '.lg-dock__count');
     };
-    check(/^A1 · set 1 of 3$/.test(await heading()), `${where} (#380): the card reads "${await heading()}", not "A1 · set 1 of 3"`);
+    check(/^Round 1 of 3$/.test(await heading()), `${where} (#557): the dock reads "${await heading()}", not "Round 1 of 3"`);
     const listOrder = await page.locator('.lg-list .lg-li__n').allInnerTexts();
     check(listOrder.join(',') === 'A1,B1,A2,B2,A3,B3', `${where} (#380): the list reads ${listOrder.join(',')}, not round by round`);
     check(await page.locator('.lg-list button.lg-li').count() === 3 && await page.locator('.lg-list .lg-li--partner:not(button)').count() === 3,
       `${where} (#380): the partner's rows are not display-only`);
     await logNext(page); // A1
     const b1 = await screen(page); // (#522) read the 30 s switch before heading() skips it
-    check(/^B1 · set 1 of 3$/.test(await heading()), `${where} (#380): after A1 the card reads "${await heading()}", not "B1 · set 1 of 3"`);
+    // (#557) The dock counts the round (the README's "Round 1 of 3", never "done" after the first move).
+    check(/^Round 1 of 3$/.test(await heading()), `${where} (#380): after A1 the dock reads "${await heading()}", not "Round 1 of 3"`);
     check(/Chin-Up/.test(await text(page, '.lg-ex .aw-exercise__name')), `${where} (#380): after A1 the card is not Chin-Up's`);
-    check(/Chin-Up/.test(b1.name) && /Round 1 of 3/.test(b1.band) && b1.rest === '00:30', `${where}: after A1, Chin-Up with a 30 s switch (${JSON.stringify(b1)})`);
+    check(/Chin-Up/.test(b1.name) && /Round 1 of 3/.test(b1.band) && b1.rest === '0:30', `${where}: after A1, Chin-Up with a 30 s switch (${JSON.stringify(b1)})`);
     await logNext(page); // B1
     const a2 = await screen(page);
-    check(/Overhead Press/.test(a2.name) && /Round 2 of 3/.test(a2.band) && a2.rest !== '00:30' && a2.rest !== '',
+    check(/Overhead Press/.test(a2.name) && /Round 2 of 3/.test(a2.band) && a2.rest !== '0:30' && a2.rest !== '',
       `${where}: after B1, Overhead Press round 2 with the full rest (${JSON.stringify(a2)})`);
     await logNext(page); // A2
     const b2 = await screen(page);
-    check(/Chin-Up/.test(b2.name) && /Round 2 of 3 · with Overhead Press/.test(b2.band) && b2.rest === '00:30',
+    check(/Chin-Up/.test(b2.name) && /Round 2 of 3.*with Overhead Press/.test(b2.band) && b2.rest === '0:30',
       `${where}: after A2, Chin-Up round 2 (${JSON.stringify(b2)})`);
     const loggedA = await page.evaluate(() => JSON.parse(localStorage.getItem('fitbod-clone-v1')).state.current.exercises
       .find((entry) => entry.exerciseId === 'overhead-press').performed.filter((set) => set.done).length);
@@ -190,7 +200,7 @@ try {
     check(afterSwap.every((item) => !/^(overhead-press|chin-up):\d/.test(item)) && afterSwap.filter((item) => !item.endsWith(':-')).length === stored.filter((item) => !item.endsWith(':-')).length - 2,
       `${where}: the swap clears the pair on both halves only (${afterSwap.join(' ')})`);
     const straight = await screen(page);
-    check(/Overhead Press/.test(straight.name) && straight.band === '', `${where}: after the swap, Overhead Press runs straight (${JSON.stringify(straight)})`);
+    check(/Overhead Press/.test(straight.name) && !/Round|with /.test(straight.band), `${where}: after the swap, Overhead Press runs straight (${JSON.stringify(straight)})`);
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('fitbod-clone-v1')).state.current.exercises
       .filter((entry) => ['overhead-press', 'chin-up'].includes(entry.exerciseId)).map((entry) => entry.performed.filter((set) => set.done).length));
     check(kept.join() === '2,1', `${where}: logged sets untouched by the swap (${kept})`);

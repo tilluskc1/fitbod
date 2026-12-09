@@ -128,12 +128,12 @@ try {
     check(number(((await text(page.locator('.lg-focus .lg-ghost').first())).match(/Last time (\S+) ×/)?.[1] ?? '')) > 0, `${where}: Last time (S15 ghost line) still reads the working sets`);
 
     // Ticking the warm-up logs nothing.
-    const caption = await text(page.locator('.lg-count'));
+    const caption = await text(page.locator('.lg-dock__meta b'));
     if (failures.length > 0) break;
     await block.getByRole('button', { name: /Warm-up, \d min easy cardio, done/ }).click();
     await page.getByRole('button', { name: /Warm-up set 1,/ }).click();
     await page.getByRole('button', { name: /Warm-up set 2,/ }).click();
-    check(await text(page.locator('.lg-count')) === caption, `${where}: sets caption unchanged (${caption})`);
+    check(await text(page.locator('.lg-dock__meta b')) === caption, `${where}: sets caption unchanged (${caption})`);
     check(await page.getByRole('img', { name: 'Set 1 logged' }).count() === 0, `${where}: no set logged by the warm-up`);
     // (#380) Both ramp rows ticked fold to one line; unticking it brings both rows back, then tick again.
     check(await page.locator('.lg-li--warm').count() === 1, `${where}: the ticked ramp rows fold to one line`);
