@@ -8,7 +8,7 @@ import type { DAY_TYPES, EVENT_NAMES } from './eventSchema.ts';
 /**
  * (#359) Anonymous usage events. One small record per event, with exactly the fields in
  * EVENT_FIELDS and nothing else, ever: no names, loads, reps, notes, body data or pain answers.
- * Records wait in one stored queue (OUTBOX_KEY, capped) and go to Firestore in one batchWrite,
+ * Records wait in one stored queue (OUTBOX_KEY, capped) and go to Firestore one createDocument each (batch1-2),
  * on open and when the phone comes back online. Nothing here ever throws into training.
  */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -119,10 +119,18 @@ export function enqueue(store: Store | null, event: UsageEvent, id = docId()): v
 }
 
 const DB = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
-export const BATCH_URL = `https://firestore.googleapis.com/v1/${DB}:batchWrite?key=${FIREBASE.apiKey}`;
+/**
+ * (batch1-2) One createDocument per event. The REST batchWrite endpoint answers 403 PERMISSION_DENIED
+ * to every unauthenticated, rules-gated client (even an empty batch); createDocument is the call the
+ * security rules (create on /events, exact fields) actually govern.
+ */
+export const eventUrl = (id: string) =>
+  `https://firestore.googleapis.com/v1/${DB}/events?documentId=${encodeURIComponent(id)}&key=${FIREBASE.apiKey}`;
 
-/** gRPC codes a resend can never fix: the rules or the shape refused it. ALREADY_EXISTS means it landed. */
-const DROP = new Set([3, 6, 7, 9]);
+/** At most this many events leave per flush; the rest wait for the next one. */
+export const FLUSH_MAX = 20;
+/** HTTP statuses a resend can never fix: the rules or the shape refused it. 409 ALREADY_EXISTS means it landed. */
+const DROP = new Set([400, 403, 409]);
 
 interface FlushOptions {
   fetchFn?: typeof fetch;
@@ -132,12 +140,19 @@ interface FlushOptions {
 
 let flushing: Promise<number> | null = null;
 let again = false;
+/** Set by any 403: nothing more is sent for the rest of this page session, so the console is not spammed. */
+let refused = false;
+/** Tests only: a fresh page session. */
+export function resetEventSession(): void {
+  refused = false;
+}
 
 /**
- * Send everything queued in one batchWrite. Offline never tries; a network error, a timeout or a
- * refused request keeps the queue. Per write: sent, already there, or refused for good leaves the
- * queue; anything else stays for the next try. Events queued during the send are kept. Resolves to
- * the number still queued.
+ * Send up to FLUSH_MAX queued events, one createDocument each. Offline never tries; a network error, a
+ * timeout or a 5xx keeps the queue and stops the flush. Per event: created, already there (409) or
+ * refused for good (400, 403) leaves the queue; anything else stays for the next try. After a 403 nothing
+ * more is sent this page session. Events queued during the send are kept. Resolves to the number
+ * still queued.
  */
 export function flushOutbox(store: Store | null, options: FlushOptions = {}): Promise<number> {
   if (flushing) {
@@ -158,32 +173,29 @@ export function flushOutbox(store: Store | null, options: FlushOptions = {}): Pr
 async function send(store: Store | null, { fetchFn = globalThis.fetch, online, timeoutMs = 15000 }: FlushOptions): Promise<number> {
   const queue = readOutbox(store);
   const isOnline = online ?? (typeof navigator === 'undefined' || navigator.onLine !== false);
-  if (queue.length === 0 || !isOnline) return queue.length;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let done: Set<string>;
-  try {
-    const response = await fetchFn(BATCH_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        writes: queue.map(({ id, event }) => ({
-          update: { name: `${DB}/events/${id}`, fields: eventFields(event) },
-          currentDocument: { exists: false },
-        })),
-      }),
-      signal: controller.signal,
-    });
-    if (!response.ok) return queue.length;
-    const result = (await response.json()) as { status?: Array<{ code?: number }> };
-    done = new Set(queue.filter((_, index) => {
-      const code = result.status?.[index]?.code ?? 0;
-      return code === 0 || DROP.has(code);
-    }).map((item) => item.id));
-  } catch {
-    return queue.length;
-  } finally {
-    clearTimeout(timer);
+  if (queue.length === 0 || !isOnline || refused) return queue.length;
+  const done = new Set<string>();
+  for (const { id, event } of queue.slice(0, FLUSH_MAX)) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchFn(eventUrl(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: eventFields(event) }),
+        signal: controller.signal,
+      });
+      if (!response.ok && !DROP.has(response.status)) break;
+      done.add(id);
+      if (response.status === 403) {
+        refused = true;
+        break;
+      }
+    } catch {
+      break;
+    } finally {
+      clearTimeout(timer);
+    }
   }
   const left = readOutbox(store).filter((item) => !done.has(item.id));
   writeOutbox(store, left);

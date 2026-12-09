@@ -1,8 +1,8 @@
 // The usage-events check (#359). Anonymous events queue in `fitbod-clone-v1:events-outbox` and go to
-// Firestore in one batchWrite. Firestore is mocked with context.route, so this never writes to the real
+// Firestore, one createDocument each (batch1-2). Firestore is mocked with context.route, so this never writes to the real
 // database. The page opts in to sending with `__eventsTest` (localhost never sends otherwise).
 //   A. First visit online, then offline (lesson 13): a full workout offline queues started + finished,
-//      nothing is sent, nothing shows; back online, the queue goes in one batch with only the six fields.
+//      nothing is sent, nothing shows; back online, each event goes in its own create with only the six fields.
 //   B. Network blocked (every Firestore call aborted) while online: training runs exactly as on the
 //      unblocked run (same screens, no error line), and the events stay queued.
 //   C. 500 queued plus one tap: still 500, the oldest dropped.
@@ -33,7 +33,7 @@ async function loadPlaywright() {
 
 const OUTBOX = 'fitbod-clone-v1:events-outbox';
 const FIELDS = ['appVersion', 'createdAt', 'date', 'dayType', 'event', 'testerId'];
-const BATCH = /^https:\/\/firestore\.googleapis\.com\/v1\/projects\/home-strength\/databases\/\(default\)\/documents:batchWrite\?key=/;
+const CREATE = /^https:\/\/firestore\.googleapis\.com\/v1\/projects\/home-strength\/databases\/\(default\)\/documents\/events\?documentId=[A-Za-z0-9]+&key=/;
 
 const { chromium } = await loadPlaywright();
 
@@ -104,13 +104,13 @@ try {
       const batches = [];
       await context.route('https://firestore.googleapis.com/**', async (route) => {
         const request = route.request();
-        if (request.method() !== 'POST' || !BATCH.test(request.url())) {
+        if (request.method() !== 'POST' || !CREATE.test(request.url())) {
           failures.push(`${where} A: unexpected Firestore call ${request.method()} ${request.url()}`);
           return route.abort();
         }
         const body = request.postDataJSON();
         batches.push(body);
-        return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ writeResults: body.writes.map(() => ({})), status: body.writes.map(() => ({})) }) });
+        return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' });
       });
       const page = await context.newPage();
       await page.clock.setFixedTime(fixed);
@@ -134,12 +134,9 @@ try {
 
       await context.setOffline(false);
       await page.waitForFunction((key) => (localStorage.getItem(key) ?? '[]') === '[]', OUTBOX, { timeout: 8000 }).catch(() => undefined);
-      check(batches.length === 1, `${where} A: ${batches.length} batches after coming online`);
-      const writes = batches[0]?.writes ?? [];
-      check(writes.length === 3, `${where} A: batch held ${writes.length} writes`);
-      for (const write of writes) {
-        check(Object.keys(write.update.fields).sort().join() === FIELDS.join(), `${where} A: sent fields ${Object.keys(write.update.fields)}`);
-        check(write.currentDocument?.exists === false, `${where} A: a write is not create-only`);
+      check(batches.length === 3, `${where} A: ${batches.length} creates after coming online, want 3`);
+      for (const write of batches) {
+        check(Object.keys(write.fields ?? {}).sort().join() === FIELDS.join(), `${where} A: sent fields ${Object.keys(write.fields ?? {})}`);
       }
       check(!/Sam|"weight"|"reps"/.test(JSON.stringify(batches)), `${where} A: the batch carries a name, a load or reps`);
       check((await outbox(page)).length === 0, `${where} A: the queue was not emptied`);
@@ -155,7 +152,7 @@ try {
         await context.addInitScript(() => { window.__eventsTest = true; });
         await context.route('https://firestore.googleapis.com/**', (route) => blocked
           ? route.abort('internetdisconnected')
-          : route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ status: route.request().postDataJSON().writes.map(() => ({})) }) }));
+          : route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }));
         const page = await context.newPage();
         await page.clock.setFixedTime(fixed);
         const errors = [];

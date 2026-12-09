@@ -3,14 +3,16 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ABOUT_USAGE, USAGE_SENT } from '../src/lib/about.ts';
 import {
-  BATCH_URL,
+  FLUSH_MAX,
   OUTBOX_CAP,
   OUTBOX_KEY,
   dayTypeOf,
   enqueue,
   eventFields,
+  eventUrl,
   flushOutbox,
   readOutbox,
+  resetEventSession,
   usageEvent,
   type UsageEvent,
 } from '../src/lib/events.ts';
@@ -57,19 +59,19 @@ test('#359 the payload is typed for Firestore: strings, a null day type, a times
   assert.deepEqual(eventFields(sample('backup', null)).dayType, { nullValue: null });
 });
 
-test('#359 the sent batch carries only allowlisted fields, even from a tampered outbox', async () => {
+test('#359 the sent create carries only allowlisted fields, even from a tampered outbox', async () => {
   const tampered = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', event: { ...sample(), weight: 100, reps: 8, note: 'knee hurts', name: 'Sam' } };
   const store = memoryStore({ [OUTBOX_KEY]: JSON.stringify([tampered]) });
-  let sent: { writes: Array<{ update: { fields: Record<string, unknown> } }> } | null = null;
+  let sent: { fields: Record<string, unknown> } | null = null;
   await flushOutbox(store, {
     online: true,
     fetchFn: (async (_url: string, init: RequestInit) => {
       sent = JSON.parse(String(init.body));
-      return new Response(JSON.stringify({ status: [{}] }), { status: 200 });
+      return new Response('{}', { status: 200 });
     }) as typeof fetch,
   });
   assert.ok(sent);
-  for (const write of sent!.writes) assert.deepEqual(Object.keys(write.update.fields).sort(), [...EVENT_FIELDS].sort());
+  assert.deepEqual(Object.keys(sent!.fields).sort(), [...EVENT_FIELDS].sort());
   assert.doesNotMatch(JSON.stringify(sent), /weight|reps|knee|Sam/);
 });
 
@@ -120,8 +122,13 @@ test('#359 a corrupt or blocked outbox never throws', () => {
   assert.doesNotThrow(() => enqueue(null, sample()));
 });
 
-const okBatch = (statuses: Array<{ code?: number }>) =>
-  (async () => new Response(JSON.stringify({ status: statuses }), { status: 200 })) as unknown as typeof fetch;
+/** A fetch that answers each call with the next HTTP status in the list (the last repeats). */
+const statuses = (codes: number[]) => {
+  let call = 0;
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => { calls.push(url); return new Response('{}', { status: codes[Math.min(call++, codes.length - 1)] }); }) as typeof fetch;
+  return { fetchFn, calls };
+};
 
 test('#359 offline never sends and keeps everything', async () => {
   const store = memoryStore();
@@ -146,13 +153,40 @@ test('#359 a network error, a timeout or a refused request keeps the whole queue
   }
 });
 
-test('#359 per write: sent, already there and refused-for-good leave; a transient failure stays', async () => {
+test('#359 per write: sent, already there and refused-for-good leave; a transient failure stays and stops the flush', async () => {
   const store = memoryStore();
   for (const id of ['a', 'b', 'c', 'd', 'e']) enqueue(store, sample(), id.repeat(24));
-  // ok, ALREADY_EXISTS, PERMISSION_DENIED, UNAVAILABLE, INVALID_ARGUMENT
-  const left = await flushOutbox(store, { online: true, fetchFn: okBatch([{}, { code: 6 }, { code: 7 }, { code: 14 }, { code: 3 }]) });
-  assert.equal(left, 1);
-  assert.deepEqual(readOutbox(store).map((item) => item.id), ['d'.repeat(24)]);
+  // ok, 409 ALREADY_EXISTS, 400 refused, 503 transient (stops here, so e is never tried)
+  const { fetchFn, calls } = statuses([200, 409, 400, 503]);
+  resetEventSession();
+  const left = await flushOutbox(store, { online: true, fetchFn });
+  assert.equal(left, 2);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(readOutbox(store).map((item) => item.id), ['d'.repeat(24), 'e'.repeat(24)]);
+});
+
+test('batch1-2: a 403 drops that event and stops all sending for the rest of the page session', async () => {
+  const store = memoryStore();
+  for (const id of ['a', 'b', 'c']) enqueue(store, sample(), id.repeat(24));
+  resetEventSession();
+  const { fetchFn, calls } = statuses([200, 403, 200]);
+  assert.equal(await flushOutbox(store, { online: true, fetchFn }), 1);
+  assert.equal(calls.length, 2, 'c was never tried');
+  assert.deepEqual(readOutbox(store).map((item) => item.id), ['c'.repeat(24)]);
+  // Later flushes in the same page session send nothing, so the console is not spammed.
+  const next = statuses([200]);
+  assert.equal(await flushOutbox(store, { online: true, fetchFn: next.fetchFn }), 1);
+  assert.equal(next.calls.length, 0);
+  resetEventSession();
+});
+
+test('batch1-2: at most FLUSH_MAX events leave per flush', async () => {
+  const store = memoryStore();
+  for (let i = 0; i < FLUSH_MAX + 5; i += 1) enqueue(store, sample(), String(i).padStart(24, '0'));
+  resetEventSession();
+  const { fetchFn, calls } = statuses([200]);
+  assert.equal(await flushOutbox(store, { online: true, fetchFn }), 5);
+  assert.equal(calls.length, FLUSH_MAX);
 });
 
 test('#359 events queued while a send is in flight are kept', async () => {
@@ -162,29 +196,31 @@ test('#359 events queued while a send is in flight are kept', async () => {
     online: true,
     fetchFn: (async () => {
       enqueue(store, sample('switch', null), 'b'.repeat(24));
-      return new Response(JSON.stringify({ status: [{}] }), { status: 200 });
+      return new Response('{}', { status: 200 });
     }) as typeof fetch,
   });
   assert.equal(left, 1);
   assert.deepEqual(readOutbox(store).map((item) => item.id), ['b'.repeat(24)]);
 });
 
-test('#359 each write is a create of a fresh document (a resend cannot duplicate)', async () => {
+test('batch1-2: each event is a createDocument POST (never batchWrite) that carries its own document id', async () => {
   const store = memoryStore();
   enqueue(store, sample(), 'c'.repeat(24));
   let url = '';
-  let body: { writes: Array<{ update: { name: string }; currentDocument: { exists: boolean } }> } | null = null;
+  let method = '';
+  resetEventSession();
   await flushOutbox(store, {
     online: true,
     fetchFn: (async (u: string, init: RequestInit) => {
       url = u;
-      body = JSON.parse(String(init.body));
-      return new Response(JSON.stringify({ status: [{}] }), { status: 200 });
+      method = String(init.method);
+      return new Response('{}', { status: 200 });
     }) as typeof fetch,
   });
-  assert.equal(url, BATCH_URL);
-  assert.match(body!.writes[0].update.name, /\/documents\/events\/c{24}$/);
-  assert.deepEqual(body!.writes[0].currentDocument, { exists: false });
+  assert.equal(url, eventUrl('c'.repeat(24)));
+  assert.match(url, /\/documents\/events\?documentId=c{24}&key=/);
+  assert.doesNotMatch(url, /batchWrite/);
+  assert.equal(method, 'POST');
 });
 
 test('#359 a backup file neither carries nor needs the outbox', () => {
