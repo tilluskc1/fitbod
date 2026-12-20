@@ -142,6 +142,8 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
   // Recomputed a ninth time for #504 (door-frame row and prone Y-T-W for kits with no loaded row): the
   // gym and home lines are byte-identical to before; only bodyweight days change (Pull and Upper days gain
   // back work). Same line counts, new hashes.
+  // Recomputed a tenth time for ship-fix P1-5 (owner request, audit 2026-12-20): a Push day holds no pulling
+  // work (upright rows, pullovers, rear-delt raises) and always a triceps move; only Push days change.
   const fingerprint = (saved: number, minutes: number) => {
     const lines: string[] = [];
     for (const { profile, slot } of days(['gym', 'home', 'bodyweight'], saved)) {
@@ -153,7 +155,7 @@ test('45 and 60 minutes are unchanged: saved 45, saved 60, and 60 shortened to 4
     }
     return `${lines.length} ${createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16)}`;
   };
-  assert.equal(fingerprint(45, 45), '240 50e1fae5b5c3600f'); // Beginners only (#88); recomputed for #504's no-bar pulls
-  assert.equal(fingerprint(60, 60), '720 3ca773de15c419a7'); // recomputed for #504's no-bar pulls (bodyweight lines only)
-  assert.equal(fingerprint(60, 45), '240 7884d0946a4dcf31'); // Beginners only (#88); recomputed for #504's no-bar pulls
+  assert.equal(fingerprint(45, 45), '240 5607568cdc820788'); // Beginners only (#88); recomputed for ship-fix P1-5 (Push days: no pulling work, a triceps move always)
+  assert.equal(fingerprint(60, 60), '720 9768c25aa759c09a'); // recomputed for ship-fix P1-5 (Push days only)
+  assert.equal(fingerprint(60, 45), '240 55a1321cc77ee6a7'); // Beginners only (#88); recomputed for ship-fix P1-5 (Push days only)
 });

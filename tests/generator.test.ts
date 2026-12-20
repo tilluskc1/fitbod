@@ -63,9 +63,9 @@ test('kettlebell-only: Push fills a short session, Pull names the biceps gap and
   // per-exercise tie order leads with Kettlebell Press instead of One-Arm Kettlebell Push Press.
   assert.equal(push.feasibility.status, 'ok');
   assert.deepEqual(push.exercises.map((exercise) => exercise.exerciseId), [
+    'alternating-floor-press',
     'kettlebell-press',
     'push-up',
-    'incline-push-up-wide',
     'body-tricep-press',
     'kettlebell-overhead-triceps-extension',
   ]);
@@ -273,9 +273,11 @@ test('beginner dumbbells + bench: Push is a full Ready day with a triceps-primar
   const push = generateWorkout(profile, buildPlan(profile)[0], 0);
   const primaries = push.exercises.map((exercise) => meta(exercise.exerciseId).muscles[0]);
 
-  assert.equal(push.exercises.length, 5, push.feasibility.reason);
+  // (ship-fix, P1-5) A Push day no longer holds the upright row or the pullover (both pull), and its triceps
+  // requirement is met by a triceps-first move: the freed slots fill with presses and two triceps moves.
+  assert.equal(push.exercises.length, 6, push.feasibility.reason);
   assert.equal(push.feasibility.status, 'ok');
-  assert.equal(primaries.filter((muscle) => muscle === 'Triceps').length, 1);
+  assert.ok(primaries.filter((muscle) => muscle === 'Triceps').length >= 1);
   assert.ok(primaries.filter((muscle) => muscle === 'Shoulders').length <= 2);
 });
 

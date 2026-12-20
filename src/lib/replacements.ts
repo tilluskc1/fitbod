@@ -20,6 +20,8 @@ const NO_BAR_PULLS: ReadonlySet<string> = new Set(['door-frame-row', 'prone-y-t-
 const offersNoBarPull = (candidate: Exercise, exercise: Exercise) =>
   !NO_BAR_PULLS.has(candidate.id) || (exercise.pattern !== 'vertical_pull' && exercise.pattern !== 'pullover');
 
+const ORDER = new Map(EXERCISES.map((exercise, index) => [exercise.id, index]));
+
 /**
  * Swap candidates for one exercise, best match first. Same primary muscle,
  * performable with the saved gear, not excluded, not already in the day,
@@ -46,9 +48,11 @@ export function rankedReplacements(
     (candidate.pattern === exercise.pattern ? 4 : 0) +
     (patternsOf(candidate).some((pattern) => mine.has(pattern)) ? 2 : 0) +
     candidate.muscles.filter((muscle) => exercise.muscles.includes(muscle)).length +
-    (candidate.equipment === exercise.equipment ? 1 : 0);
+    (candidate.equipment === exercise.equipment ? 1 : 0) -
+    // A near tie goes to the closer match: Seated Cable Row (Back, Biceps) over a cable row that adds Shoulders.
+    0.1 * candidate.muscles.filter((muscle) => !exercise.muscles.includes(muscle)).length;
 
-  return EXERCISES.filter(
+  const ranked = EXERCISES.filter(
     (candidate) =>
       candidate.id !== exercise.id &&
       samePrimaryMuscle(candidate, exercise) &&
@@ -61,6 +65,18 @@ export function rankedReplacements(
       !others.some((item) => item.id === candidate.id || areIncompatible(item.id, candidate.id)) &&
       fitsCap(candidate),
   )
-    .sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))
-    .slice(0, limit);
+    // Ties go to the catalog's own order (the core lifts first), which never reorders itself either.
+    .sort((a, b) => score(b) - score(a) || ORDER.get(a.id)! - ORDER.get(b.id)!);
+  // (ship-fix, P1-10) The best match for each kind of gear comes first, so a lifter with dumbbells, cables
+  // and machines sees a row for each of them, not six barbell rows. Rank order holds within each group.
+  const seen = new Set<string>();
+  const firsts: Exercise[] = [];
+  const rest: Exercise[] = [];
+  for (const candidate of ranked) {
+    (seen.has(candidate.equipment) ? rest : firsts).push(candidate);
+    seen.add(candidate.equipment);
+  }
+  // A bodyweight stand-in (a door-frame row) never takes a gear slot from a loaded one.
+  const bodyweight = firsts.filter((candidate) => candidate.equipment === 'Bodyweight');
+  return [...firsts.filter((candidate) => candidate.equipment !== 'Bodyweight'), ...bodyweight, ...rest].slice(0, limit);
 }

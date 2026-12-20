@@ -164,6 +164,7 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   const requirements = requirementsForDay(day);
   const caps = capabilitiesFor(profile);
   const exclusions = new Set(profile.exclusions);
+  const pushDay = day.name.toLowerCase().startsWith('push');
 
   // (#489, Coach 2026-12-02) A pullover is a chest/lat stretch, not a pull. It is picked only as the
   // last-resort stand-in for a vertical pull, on a day that must pull, when the lifter has no real
@@ -234,6 +235,14 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
     compoundFirst.splice(0, compoundFirst.length, ...rest.slice(0, rest.lastIndexOf(compoundFirst[lastRealPull]) + 1), ...pullovers,
       ...rest.slice(rest.lastIndexOf(compoundFirst[lastRealPull]) + 1));
   }
+  // (ship-fix, P1-5) With the Push day's pulling work gone, its free slots would go to the four-muscle
+  // bodyweight presses (Push-Up Wide) ahead of a loaded press. A bodyweight move now waits behind a loaded one
+  // for the same muscle, wherever the kit loads that muscle.
+  if (pushDay) {
+    const waits = (exercise: Exercise) => Number(exercise.equipment === 'Bodyweight'
+      && eligible.some((item) => item.muscles[0] === exercise.muscles[0] && item.equipment !== 'Bodyweight'));
+    compoundFirst.sort((a, b) => waits(a) - waits(b));
+  }
   const picked: Exercise[] = [];
   const patternCounts = new Map<string, number>();
   const primaryMuscleCounts = new Map<MuscleGroup, number>();
@@ -267,11 +276,15 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   };
 
   // 1. Cover every required movement family, if the equipment allows it.
+  // (ship-fix, P1-5) A Push day's triceps requirement is met by a triceps exercise (Triceps-first), not by the
+  // elbow extension a bench or shoulder press already carries, so the day never ends up with no triceps work.
+  const covers = (exercise: Exercise, requirement: (typeof requirements)[number]) =>
+    matchesRequirement(exercise, requirement) && !(pushDay && requirement.id === 'triceps' && exercise.muscles[0] !== 'Triceps');
   for (const requirement of requirements) {
-    const alreadyCovered = picked.some((exercise) => matchesRequirement(exercise, requirement));
+    const alreadyCovered = picked.some((exercise) => covers(exercise, requirement));
     if (alreadyCovered) continue;
     const candidates = shuffled.filter(
-      (exercise) => matchesRequirement(exercise, requirement) && canTake(exercise, false),
+      (exercise) => covers(exercise, requirement) && canTake(exercise, false),
     );
     // Multi-muscle first, then the day's earliest focus muscle (Push-Up over
     // Diamond Push-Up on a Push day), so an incompatible twin cannot crowd out
@@ -284,9 +297,11 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
     // (#211): a Romanian deadlift (Hamstrings) over a deadlift (Back) on a legs day, or beside a row.
     const offFocus = (exercise: Exercise) => Number(Boolean(day.everyMuscle) && (!day.focus.includes(exercise.muscles[0])
       || picked.some((item) => item.muscles[0] === exercise.muscles[0])));
+    // A Push day's triceps move is the isolation, not a four-muscle press that happens to extend the elbow.
+    const multi = (exercise: Exercise) => Number(exercise.muscles.length >= 2 && !(pushDay && requirement.id === 'triceps'));
     const best = [...candidates].sort(
       (a, b) =>
-        Number(b.muscles.length >= 2) - Number(a.muscles.length >= 2) ||
+        multi(b) - multi(a) ||
         rank(a) - rank(b) || // "more" and "less" outrank focus order
         offFocus(a) - offFocus(b) ||
         main(a) - main(b) ||

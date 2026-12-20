@@ -119,12 +119,17 @@ export function matchesRequirement(exercise: Exercise, requirement: CoverageRequ
   return patternsOf(exercise).some((pattern) => requirement.anyOf.includes(pattern));
 }
 
+const PULLING: ReadonlySet<MovementPattern> = new Set(['horizontal_pull', 'vertical_pull', 'pullover', 'shoulder_horizontal_abduction']);
+
 export function isRelevantToDay(exercise: Exercise, day: PlanDay): boolean {
   // Primary muscle only. Matching any secondary tag is what let a Goblet Squat
   // (Quads/Glutes/Core) appear on a Pull day through its Core tag.
   // A hinge loads hamstrings and glutes whatever its tag says (Deadlift is
   // tagged Back), so it belongs on exactly the days that train the hinge (#120, #131).
   if (patternsOf(exercise).includes('hinge')) return requirementsForDay(day).includes(HINGE);
+  // (ship-fix, P1-5) A Push day is presses and triceps: an upright row (Shoulders-first) or a pullover
+  // pulls, as does a rear-delt raise, so none belong there however their muscles are tagged. Shoulders still get their press.
+  if (day.name.toLowerCase().startsWith('push') && PULLING.has(exercise.pattern)) return false;
   return day.focus.includes(exercise.muscles[0]);
 }
 

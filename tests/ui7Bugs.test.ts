@@ -35,9 +35,10 @@ test('UI7-02: a day that fills the requested length shows what it takes, honestl
   // estimate is shown as-is even when it runs past the ask. The day is 5 exercises, 17 sets, a
   // 47-minute honest estimate (4/14/40 under the #472/#481 hold-out; #490's re-promotion plus review
   // round 1's Shoulders-first upright rows bring it back to #472's 5/17/47, verified against the live
-  // generator - docs/review/490-content-safety-pass.md).
+  // generator - docs/review/490-content-safety-pass.md). (ship-fix, P1-5) With the upright row and pullover
+  // off the Push day it is 4 exercises, 14 sets, 40 minutes again.
   assert.deepEqual(todayGlance(adapted, null, false, 'Build Muscle'), {
-    name: 'Push', exercises: 5, sets: 17, minutes: 47, approx: false, adjusted: false,
+    name: 'Push', exercises: 4, sets: 14, minutes: 40, approx: false, adjusted: false,
   });
 });
 

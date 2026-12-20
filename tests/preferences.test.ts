@@ -149,10 +149,9 @@ test('live Today path: a Library save reorders the current slot through slotProg
   };
   const before = today(start);
   // The day's loaded lead opens the session (#97); the ranked shoulder press follows it (#131).
-  // A dumbbell pullover, a more-compound Chest move (4 muscles vs. the lead's press), outranks
-  // Dumbbell Shoulder Press for this slot under compound-first; #472/#481 held Bent-Arm Dumbbell
-  // Pullover out and #490 re-promoted it (docs/review/490-content-safety-pass.md).
-  assert.equal(before.ids[1], 'bent-arm-dumbbell-pullover');
+  // (ship-fix, P1-5) A Push day no longer takes the dumbbell pullover (it pulls), so the ranked shoulder
+  // press follows the lead.
+  assert.equal(before.ids[1], 'dumbbell-shoulder-press');
   assert.ok(!before.ids.includes('dumbbell-floor-press'));
 
   const more = today(updateProfile(start, withPreference(home, 'dumbbell-floor-press', 'more')));

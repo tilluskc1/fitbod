@@ -163,7 +163,7 @@ test('#247: export and restore round-trip the link; validate rejects bad values'
 test('#247 (#250): a replacement swapped before a set restores against the exercise it took over, not by pattern', () => {
   // The close-grip press's replacement is a horizontal push, like the bench already logged: pattern alone is ambiguous.
   // (#490 restored the held-out entries and #479 reshuffled ties, so this day's third press is Smith Machine Close-Grip.)
-  const incline = 'smith-machine-close-grip-bench-press';
+  const incline = 'alternating-floor-press';
   assert.ok(full.exercises.some((exercise) => exercise.exerciseId === incline));
   const bench = 'barbell-bench-press';
   const replacement = replacementOf(incline);

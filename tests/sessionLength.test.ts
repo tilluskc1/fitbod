@@ -62,11 +62,12 @@ test('a Push day the caps fill at 6 spends extra time on sets, and is not called
   assert.deepEqual(push(45).sets, [5, 3, 3, 3]);
   // At 60 min the day fills to 6 exercises (the cap), with the pool order putting the fourth sets on
   // the 2nd and 4th exercises.
-  assert.deepEqual(push(60).sets, [5, 4, 3, 4, 3, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
+  // (ship-fix, P1-5) The Push day holds presses and triceps only, so the 60 min day's fourth sets move on.
+  assert.deepEqual(push(60).sets, [5, 4, 4, 4, 4, 3], 'the caps fill at 6; spare time goes to fourth sets in order');
   const long = push(75);
-  // At 75 min the day reaches 7 exercises, ending on Triceps Pushdown (#479's per-exercise tie order, an owner-approved one-time reshuffle, 2026-12-02).
-  assert.deepEqual(long.sets, [5, 4, 4, 4, 4, 3, 4], 'the 3-set work behind the lead gets a fourth set');
-  assert.equal(long.exercises.at(-1)?.exerciseId, 'triceps-pushdown');
+  // At 75 min the day reaches 7 exercises, ending on a triceps move (#479's per-exercise tie order, an owner-approved one-time reshuffle, 2026-12-02).
+  assert.deepEqual(long.sets, [5, 4, 4, 3, 4, 4, 4], 'the 3-set work behind the lead gets a fourth set');
+  assert.equal(long.exercises.at(-1)?.exerciseId, 'kettlebell-overhead-triceps-extension');
   assert.equal(long.feasibility.status, 'ok', 'no gap the user could close');
   assert.equal(long.targetCount, 7);
 });

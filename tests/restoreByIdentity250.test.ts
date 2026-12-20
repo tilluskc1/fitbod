@@ -74,8 +74,8 @@ test('#250: shortening a running Push mid-session and restoring lists each exerc
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Incline Push-Up Close Grip, this day's
   // pattern-mate before tonight; Smith Machine Close-Grip Bench Press fills that role now.
-  assert.ok(full.exercises.some((exercise) => exercise.exerciseId === 'smith-machine-close-grip-bench-press'));
-  assert.equal(exerciseById('barbell-bench-press')?.pattern, exerciseById('smith-machine-close-grip-bench-press')?.pattern, 'two exercises, one pattern');
+  assert.ok(full.exercises.some((exercise) => exercise.exerciseId === 'alternating-floor-press'));
+  assert.equal(exerciseById('barbell-bench-press')?.pattern, exerciseById('alternating-floor-press')?.pattern, 'two exercises, one pattern');
   const running = log(start(full), 'barbell-bench-press', 60);
   for (const minutes of [15, 20, 30, 45]) {
     const short = dayAt(push, { minutes });
@@ -213,28 +213,28 @@ test('#250 (#247): a linked replacement counts against the exercise it took over
   // Press fills its role now, and its own ranked replacement is Dumbbell Bench Press - same
   // horizontal_push pattern as both the bench press already logged and the incline itself, so the
   // replacement's credit would be ambiguous by pattern. #247's stored swap link settles it: the press it took over.
-  const replacement = replacementFor(full, 'smith-machine-close-grip-bench-press');
+  const replacement = replacementFor(full, 'alternating-floor-press');
   // Kept half and replacement of the incline while bench is also logged: both presses are in the session.
   let halves = log(start(full), 'barbell-bench-press', 60);
-  halves = log(halves, 'smith-machine-close-grip-bench-press');
-  halves = swap(halves, 'smith-machine-close-grip-bench-press', full);
+  halves = log(halves, 'alternating-floor-press');
+  halves = swap(halves, 'alternating-floor-press', full);
   halves = log(halves, replacement.id);
   // Swapped before a set, then a shorten puts the incline back in the session before the restore.
   let early = log(start(full), 'barbell-bench-press', 60);
-  early = swap(early, 'smith-machine-close-grip-bench-press', full);
+  early = swap(early, 'alternating-floor-press', full);
   early = log(early, replacement.id);
   early = restorePendingWorkout(early, dayAt(push, { minutes: 20 }), gym, []);
   // The replacement's logged set counts against the press's slot and sits beside it, owing nothing itself.
   // "Kept half" logged one press set and one replacement set; "swapped early" logged one replacement set.
-  for (const [label, running, inclinePending] of [['kept half', halves, 1], ['swapped early, restored twice', early, 2]] as const) {
+  for (const [label, running, inclinePending] of [['kept half', halves, 2], ['swapped early, restored twice', early, 3]] as const) {
     const restored = restorePendingWorkout(running, full, gym, []);
     const list = ids(restored);
     assert.deepEqual(done(restored), done(running), label);
     assert.equal(new Set(list).size, list.length, `${label}: ${list.join(', ')}`);
-    assert.equal(Math.abs(list.indexOf(replacement.id) - list.indexOf('smith-machine-close-grip-bench-press')), 1, `${label}: the replacement sits in the press's slot: ${list.join(', ')}`);
+    assert.equal(Math.abs(list.indexOf(replacement.id) - list.indexOf('alternating-floor-press')), 1, `${label}: the replacement sits in the press's slot: ${list.join(', ')}`);
     assert.equal(pendingOf(restored, replacement.id), 0, label);
     assert.equal(pendingOf(restored, 'barbell-bench-press'), 4, `${label}: bench owes only its own`);
-    assert.equal(pendingOf(restored, 'smith-machine-close-grip-bench-press'), inclinePending, `${label}: the press owes its sets minus its own and its replacement's`);
+    assert.equal(pendingOf(restored, 'alternating-floor-press'), inclinePending, `${label}: the press owes its sets minus its own and its replacement's`);
   }
 });
 
@@ -244,7 +244,7 @@ test('#250 review 3: neighbours a shorten cut back to their logged sets are neve
   // non-lead exercise before tonight; Smith Machine Close-Grip Bench Press fills that
   // role now, alongside overhead-press.
   let running = log(start(dayAt()), 'overhead-press');
-  running = log(running, 'smith-machine-close-grip-bench-press');
+  running = log(running, 'alternating-floor-press');
   const fifteen = restorePendingWorkout(running, dayAt(push, { minutes: 15 }), gym, []);
   const twenty = dayAt(push, { minutes: 20 });
   const restored = restorePendingWorkout(fifteen, twenty, gym, []);
@@ -354,20 +354,20 @@ test('#250 review: a part-logged exercise is never read as the kept half of the 
   // Tonight's "ship only zero-finding promoted entries" decision (#472/#481, see
   // docs/review/472-promoted-exercises.md) held out Incline Push-Up Close Grip; Incline Dumbbell
   // Press fills its role now, 3rd in the day, with Dumbbell Bench Press as its ranked replacement.
-  const replacement = replacementFor(full, 'smith-machine-close-grip-bench-press');
+  const replacement = replacementFor(full, 'alternating-floor-press');
   let running = log(start(full), 'barbell-bench-press', 60);
   running = log(running, 'overhead-press', 30);
   // The incline is swapped before it has a set: nothing of it is kept, so nothing splits.
-  running = swap(running, 'smith-machine-close-grip-bench-press', full);
+  running = swap(running, 'alternating-floor-press', full);
   running = log(running, replacement.id);
-  assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', 'upright-barbell-row', 'bent-arm-dumbbell-pullover',
-    replacement.id, 'triceps-pushdown']);
-  // (#490 Coach review fixes plus #479's per-exercise tie order: the day's picks are Upright Barbell Row,
-  // Bent-Arm Dumbbell Pullover and Triceps Pushdown; verified against the live generator.)
+  assert.deepEqual(ids(running), ['barbell-bench-press', 'overhead-press', replacement.id, 'cable-seated-lateral-raise',
+    'triceps-pushdown', 'kettlebell-overhead-triceps-extension']);
+  // (ship-fix, P1-5: the Push day holds no pulling work, so its picks after the two presses are a floor press,
+  // Cable Seated Lateral Raise, Triceps Pushdown and a Kettlebell triceps extension; verified against the live generator.)
   const restored = restorePendingWorkout(running, full, gym, []);
   assert.deepEqual(done(restored), done(running));
   assert.equal(pendingOf(restored, 'overhead-press'), 3, 'overhead press owes its 4 minus its own 1');
-  assert.equal(pendingOf(restored, 'smith-machine-close-grip-bench-press'), 2, 'the incline (swapped away, the only one missing) owes its 3 minus its replacement\'s 1');
+  assert.equal(pendingOf(restored, 'alternating-floor-press'), 3, 'the press (swapped away, the only one missing) owes its 4 minus its replacement\'s 1');
   assert.equal(pendingOf(restored, replacement.id), 0);
   const ohp = restored.exercises.find((exercise) => exercise.exerciseId === 'overhead-press')!;
   assert.equal(ohp.originalPlannedSets, 4, 'overhead press is not read as cut short');
