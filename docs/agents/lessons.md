@@ -518,6 +518,18 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    literal in CSS or SVG needs a token.
    Check: `today-backup-overlap-484.mjs` and `dark-mode-484.mjs`; `DESIGN.md` section 14.
 
+62. **Removing work from a generated day frees slots that something else fills.** Taking the pulling moves off
+   the Push day (audit 2026-12-20) first let a four-muscle bodyweight press take the freed slots in a full gym.
+   A one-line filter on the pool moves 100+ snapshot cases, so check what fills the gap, not only what left.
+   Rule: after a pool filter, print the day for every kit and length (`tests/shipFixAudit.test.ts` sweeps 500+
+   Push days for "no pulling, always a triceps move"), and rebaseline the "identical to main" fixtures only
+   when every changed case is a day the change was meant to reach. Check: `WRITE_FIXTURE=1` runs, then a diff
+   of changed keys shows Push days (and swap lists, for the Replace change) only.
+63. **A pinned bar that is reused as a plain button row keeps its z-index.** The coach's answer card reused
+   `.tt-bar`, and `position: static` did not drop its `z-index` (a grid item still honours it), so its buttons
+   painted over the Today dock. Rule: a modifier that un-pins a bar resets `z-index: auto` too. Check:
+   `scripts/e2e/ship-fix.mjs` screenshots the card at 360x780.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.
