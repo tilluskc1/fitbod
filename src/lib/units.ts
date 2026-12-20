@@ -63,6 +63,22 @@ export function typedReps(text: string, focused: number, max: number = MAX_REPS)
   return { reps: typed, refused: false };
 }
 
+/**
+ * (ISSUE-003) A history reps keystroke: the count to save now, or null to hold a blank or 0 as a
+ * draft until blur, so Backspace empties the box and the next key replaces the old count. Past the
+ * cap, negative or fractional, it is refused and the focus value is saved back.
+ */
+export function correctionRepsKeystroke(text: string, focused: number, max: number): { reps: number; refused: boolean } | null {
+  if (text === '' || Number(text) === 0) return null;
+  return typedReps(text, focused, max);
+}
+
+/** (ISSUE-003) A history reps blur: the focus value to put back when the box is blank, 0 or refused; null when it stands. */
+export function correctionRepsBlur(text: string, focused: number, max: number): number | null {
+  const next = typedReps(text, focused, max);
+  return next.refused || next.reps <= 0 ? focused : null;
+}
+
 /** Shown wherever a typed reps or seconds value is refused for being above the limit. */
 export function repsLimitMessage(seconds: boolean): string {
   return `${seconds ? 'Seconds' : 'Reps'} go up to ${repsCap(seconds)}. That entry was not saved.`;

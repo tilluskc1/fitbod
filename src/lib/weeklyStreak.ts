@@ -314,8 +314,18 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
   const planned = plannedCount(daysPerWeek);
   const threshold = keepThreshold(daysPerWeek);
   const streak = weeklyStreak(history, now, daysPerWeek);
-  const days = weekDays(history, now, plannedWeekdays(week, planned));
   const todayIndex = weekdayIndex(now);
+  const names = nextNames.map((name) => name.trim()).filter(Boolean);
+  // (ISSUE-001) In the first week nothing proves the account existed before its first trained day (or
+  // today), so a planned day before that is neither missed nor listed: a new lifter has missed nothing.
+  const trainedIndexes = streak.thisWeek.trainedDates.flatMap((key) => {
+    const at = fromKey(key);
+    return at ? [weekdayIndex(at)] : [];
+  });
+  const since = streak.firstWeek ? Math.min(todayIndex, ...trainedIndexes) : 0;
+  const days = weekDays(history, now, plannedWeekdays(week, planned).filter((index) => index >= since));
+  // (ISSUE-001) Plan's strip (sequenceLabels) always shows today as the slot up next, so the card does too.
+  if (names.length > 0 && days[todayIndex].marker === 'rest') days[todayIndex] = { ...days[todayIndex], marker: 'plan', planned: true };
   const daysTrained = streak.thisWeek.daysTrained;
   const remaining = Math.max(0, threshold - daysTrained);
   const trainedToday = days[todayIndex].marker === 'done';
@@ -334,17 +344,14 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
     const key = dayKey(at);
     if (!doneName.has(key) && workout.name?.trim()) doneName.set(key, workout.name.trim());
   }
-  const names = nextNames.map((name) => name.trim()).filter(Boolean);
   // Every planned day not done (missed and upcoming alike, in weekday order) takes the plan's names in turn.
   const notDone = days.filter((day) => day.planned && day.marker !== 'done');
-  // (batch1-4) The same rule as Plan's strip (sequenceLabels): when today is a planned day, or already done,
-  // today is the slot up next, later planned days follow it, and a missed day does not use a slot up.
-  const anchored = days[todayIndex].planned || trainedToday;
+  // (batch1-4, ISSUE-001) The same rule as Plan's strip (sequenceLabels): today is the slot up next (or
+  // already done), later planned days follow it, and a missed day does not use a slot up.
   const plannedName = new Map<number, string>();
   let order = 0;
   for (const day of notDone) {
-    const missedBefore = anchored && day.index < todayIndex;
-    plannedName.set(day.index, names.length ? names[(missedBefore ? 0 : order++) % names.length] : '');
+    plannedName.set(day.index, names.length ? names[(day.index < todayIndex ? 0 : order++) % names.length] : '');
   }
   const label = (day: WeekDay) => {
     const name = day.marker === 'done' ? doneName.get(day.date) : plannedName.get(day.index);
@@ -355,6 +362,9 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
 
   const state: WeekCardState = kept ? 'kept' : streak.firstWeek ? 'first' : streak.run === 0 ? 'broken' : 'active';
   const daysWord = (count: number) => plural(count, 'day');
+  // (ISSUE-001) "N days planned" counts the days the card lists: fewer in a first week joined late, one
+  // more when today is an extra slot up next.
+  const plannedHere = listed.length;
   const moreDays = `${remaining} more ${remaining === 1 ? 'day' : 'days'}`;
   const doneOf = daysTrained > planned ? `${daysWord(daysTrained)} done, ${planned} planned.` : `${daysTrained} of ${daysWord(planned)} done.`;
   let headline: string;
@@ -365,12 +375,12 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
     body = doneOf;
     bodyTail = streak.current === 1 ? 'Your run has started.' : `${plural(streak.current, 'week')} in a row.`;
   } else if (!reachable) {
-    headline = state === 'first' ? `${daysWord(planned)} planned` : 'A lighter week.';
+    headline = state === 'first' ? `${daysWord(plannedHere)} planned` : 'A lighter week.';
     body = state === 'first'
       ? `Your run can start next week: train ${threshold} of ${planned} days.`
       : `Train when you can. Next week, ${threshold} of ${planned} days starts a new run.`;
   } else if (state === 'first') {
-    headline = daysTrained === 0 ? `${daysWord(planned)} planned` : `${moreDays} ${remaining === 1 ? 'starts' : 'start'} your run.`;
+    headline = daysTrained === 0 ? `${daysWord(plannedHere)} planned` : `${moreDays} ${remaining === 1 ? 'starts' : 'start'} your run.`;
     body = daysTrained === 0
       ? `Train ${threshold} of ${planned} and your run starts. It builds one kept week at a time.`
       : `${doneOf} Your run builds one kept week at a time.`;
@@ -387,7 +397,7 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
       ? `Train ${andList(upcoming.map((day) => (day.today ? 'today' : day.short)))} to keep your week and your run.`
       : `${moreDays} ${remaining === 1 ? 'keeps' : 'keep'} your week and your ${streak.run}-week run.`;
   } else if (daysTrained === 0) {
-    headline = `${daysWord(planned)} planned`;
+    headline = `${daysWord(plannedHere)} planned`;
     body = `Train ${threshold} of ${planned} to keep your week and your ${streak.run}-week run.`;
   } else {
     headline = `${moreDays} ${remaining === 1 ? 'keeps' : 'keep'} your week.`;

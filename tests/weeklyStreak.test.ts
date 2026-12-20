@@ -154,9 +154,10 @@ test('the card reads the mockup\'s copy in each of the five states', () => {
   const monday = weekCard({ history: past, now: noon('2026-11-09'), daysPerWeek: 3, week, nextNames: NAMES });
   assert.equal(monday.state, 'active');
   assert.deepEqual(monday.chip, { text: '2 weeks kept', tone: 'streak' });
-  assert.equal(monday.headline, '3 days planned');
+  // (ISSUE-001) Today is the slot up next, as Plan's strip shows it, so Monday is listed and counted too.
+  assert.equal(monday.headline, '4 days planned');
   assert.equal(monday.body, 'Train 2 of 3 to keep your week and your 2-week run.');
-  assert.equal(`${monday.listLabel} ${monday.list}`, 'Planned: Upper A Tue · Lower A Thu · Full Fri');
+  assert.equal(`${monday.listLabel} ${monday.list}`, 'Planned: Upper A Mon · Lower A Tue · Full Thu · Upper A Fri');
   assert.equal(monday.legend, false);
   assert.equal(monday.ring, 0);
   assert.equal(monday.recent?.summary, '2 weeks in a row');
@@ -164,10 +165,10 @@ test('the card reads the mockup\'s copy in each of the five states', () => {
 
   const midweek = weekCard({ history: past, now: noon('2026-11-11'), daysPerWeek: 3, week, nextNames: NAMES });
   assert.equal(midweek.headline, 'Tuesday slipped.');
-  assert.equal(midweek.body, 'Train Thu and Fri to keep your week and your run.');
+  assert.equal(midweek.body, '2 more days keep your week and your 2-week run.');
   assert.equal(midweek.legend, true);
-  assert.equal(midweek.days.map((d) => d.marker).join(' '), 'rest miss rest plan plan rest rest');
-  assert.equal(midweek.list, 'Upper A Tue · Lower A Thu · Full Fri', 'a missed day takes a plan name too');
+  assert.equal(midweek.days.map((d) => d.marker).join(' '), 'rest miss plan plan plan rest rest');
+  assert.equal(midweek.list, 'Upper A Tue · Upper A Wed · Lower A Thu · Full Fri', 'a missed day takes a plan name too');
 
   const keptHistory = [...past, session('2026-11-10', { name: 'Upper A' }), session('2026-11-12', { name: 'Lower A' }), session('2026-11-13', { name: 'Full' })];
   const kept = weekCard({ history: keptHistory, now: noon('2026-11-13'), daysPerWeek: 3, week, nextNames: ['Upper A'] });

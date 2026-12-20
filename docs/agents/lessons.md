@@ -538,6 +538,13 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    Replace click hit the first substitute, and a second Log click skipped rest. Check that opening Replace
    leaves the exercise list unchanged, picking a substitute leaves the logger out of edit mode, and logging
    leaves the rest clock running.
+66. **A number field is tested key by key, and a dated card on more than one weekday.** The 2026-12-20 QA
+   found three P1s every `fill`-based e2e and Monday-only check missed: typing 1, 0, 0, 0 kept 100 and
+   copied it to later sets; in History, Backspace on a logged 6 snapped back (the store refuses 0), so 8
+   saved 68; and Today's first-week card marked pre-signup days missed and disagreed with Plan's strip on
+   any day but Monday. Rule: a refused typed key is refused as a whole, a correction box holds a blank
+   draft until blur, and the week card reads the strip's rule (today is the slot up next). Check:
+   `tests/qaP1.test.ts`, plus `pressSequentially`/Backspace and a Sun, Mon and Wed fixed clock in browser checks.
 
 ## Recurring edge cases (put the relevant ones in every brief)
 

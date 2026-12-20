@@ -304,10 +304,12 @@ try {
     await (await cardReps(page, 1)).click();
     // #416: see the weight cell above — ControlOrMeta+ArrowRight is the cross-platform end-of-line.
     await page.keyboard.press('ControlOrMeta+ArrowRight');
-    await page.keyboard.type('999'); // 89, then 899: over the 100-rep cap (ship-fix P1-7), so the last two 9s are not typed
+    // (ISSUE-002) 89, then 899: over the 100-rep cap, so the whole entry is refused, as a paste is, and the
+    // burst goes back to the 8 it started from. A typed key no longer leaves the value before it stored.
+    await page.keyboard.type('99');
     await (await cardReps(page, 1)).blur();
     r = await rows(page);
-    check(r[0].reps === '89', `${where} D1: capped reps leave 89 stored (${r[0].reps})`);
+    check(r[0].reps === '8', `${where} D1: refused reps leave the burst's start, 8, stored (${r[0].reps})`);
 
     // D2: an emptied reps cell cannot be logged.
     await (await cardReps(page, 3)).click();

@@ -7211,6 +7211,11 @@ button.aw-exercise__name-btn {
 /* A long load ("102.5", "1000") needs the full row at 32px+: weight alone, reps under it. */
 .lg-fields:has(.lg-field--w .lg-input[data-wide]) { grid-template-columns: minmax(0, 1fr); }
 .lg-fields:has(.lg-field--w .lg-input[data-wide]) .lg-field--w .lg-input { font-size: 38px; }
+/* (ISSUE-002) "100" reps fits between − and + instead of spilling past the box. */
+.lg-focus .lg-fields .lg-field--r .lg-input[data-len="3"] { font-size: 28px; letter-spacing: -0.04em; }
+@media (max-width: 374px) {
+  .lg-focus .lg-fields .lg-field--r .lg-input[data-len="3"] { font-size: 23px; }
+}
 
 /* Hero tap runs the dock's Preview (or Resume when a workout is open). */
 .t7-hero--tap { cursor: pointer; }

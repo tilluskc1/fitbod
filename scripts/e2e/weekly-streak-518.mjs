@@ -47,13 +47,14 @@ const TWO_RUN = weeks(FIVE, [true, true, false, true, true]);
 const STATES = [
   {
     name: 'monday', now: noonOf(2026, 11, 9), monday: [2026, 11, 9], sessions: TWO_RUN,
-    texts: ['This week', '2 weeks kept', '3 days planned', 'Train 2 of 3 to keep your week and your 2-week run.', '2 weeks in a row'],
-    markers: 'rest plan rest plan plan rest rest', today: 0, legend: false, recent: 'kept kept missed kept kept now',
+    // (ISSUE-001) Today is the slot up next, as Plan's strip shows it, so an unplanned Monday is listed and counted.
+    texts: ['This week', '2 weeks kept', '4 days planned', 'Train 2 of 3 to keep your week and your 2-week run.', '2 weeks in a row'],
+    markers: 'plan plan rest plan plan rest rest', today: 0, legend: false, recent: 'kept kept missed kept kept now',
   },
   {
     name: 'midweek', now: noonOf(2026, 11, 11), monday: [2026, 11, 9], sessions: TWO_RUN,
-    texts: ['2 weeks kept', 'Tuesday slipped.', 'Train Thu and Fri to keep your week and your run.', 'Dashed circle = a planned day you missed.', 'Planned: Push Tue · Pull Thu · Legs Fri'],
-    markers: 'rest miss rest plan plan rest rest', today: 2, legend: true, recent: 'kept kept missed kept kept now',
+    texts: ['2 weeks kept', 'Tuesday slipped.', '2 more days keep your week and your 2-week run.', 'Dashed circle = a planned day you missed.', 'Planned: Push Tue · Push Wed · Pull Thu · Legs Fri'],
+    markers: 'rest miss plan plan plan rest rest', today: 2, legend: true, recent: 'kept kept missed kept kept now',
   },
   {
     name: 'kept', now: noonOf(2026, 11, 13), monday: [2026, 11, 9],
@@ -64,7 +65,7 @@ const STATES = [
   {
     name: 'broken', now: noonOf(2026, 11, 16), monday: [2026, 11, 16], sessions: RUN_THEN_MISS,
     texts: ['Best run: 6 weeks', 'A fresh start.', 'Last week was lighter. Train 2 of 3 days to start a new run.', 'Last week: not kept'],
-    markers: 'rest plan rest plan plan rest rest', today: 0, legend: false, recent: 'kept kept kept kept missed now',
+    markers: 'plan plan rest plan plan rest rest', today: 0, legend: false, recent: 'kept kept kept kept missed now',
   },
   {
     name: 'first-week', now: noonOf(2026, 11, 17), monday: [2026, 11, 16], sessions: [],

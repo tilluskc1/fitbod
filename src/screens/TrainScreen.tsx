@@ -182,6 +182,7 @@ function SetCell({ id, label, shown, inputMode, enterKeyHint, empty, onText, onE
       className={`lg-cell lg-input${empty ? ' lg-cell--empty' : ''}${(text ?? shown).length > 4 ? ' lg-input--long' : ''}`}
       inputMode={inputMode} enterKeyHint={enterKeyHint} autoComplete="off" aria-label={label}
       placeholder="—" value={text ?? shown} data-wide={(text ?? shown).length >= 4 ? '' : undefined}
+      data-len={(text ?? shown).length}
       onFocus={(event) => { setText(shown); event.currentTarget.select(); onFocusChange?.(true); }}
       onChange={(event) => {
         const typed = event.target.value.replace(',', '.');
@@ -596,11 +597,14 @@ export default function TrainScreen({
     onUpdateSet(index, setIndex, { weight: next.kg }, { prefill: prefill ?? 0 });
     return null;
   };
-  /** A reps (or seconds) keystroke; above the limit it is capped or refused, as a load is. */
-  const typeReps = (set: PerformedSet, setIndex: number, key: string, text: string, typed: boolean): CellAnswer => {
+  /**
+   * A reps (or seconds) keystroke. (ISSUE-002) Past the limit it is refused as a whole, typed or pasted:
+   * "1000" typed key by key never leaves the "100" before it stored, logged or carried to later sets.
+   */
+  const typeReps = (set: PerformedSet, setIndex: number, key: string, text: string): CellAnswer => {
     if (!/^\d*$/.test(text)) return 'block';
     const next = typedReps(text, set.reps, repsCap(holdUnit));
-    if (next.refused) return refuse(setIndex, key, repsLimitMessage(holdUnit), { reps: set.reps }, typed);
+    if (next.refused) return refuse(setIndex, key, repsLimitMessage(holdUnit), { reps: set.reps }, false);
     setRefusal(null);
     onUpdateSet(index, setIndex, { reps: next.reps }, next.reps <= 0 ? { revert: 'emptied' } : {});
     return null;
@@ -820,7 +824,7 @@ export default function TrainScreen({
           <label className="lg-field__num">
             <SetCell key={`${key}:reps`} id={`${key}:reps`} label={`Set ${n} ${holdUnit ? 'seconds' : 'reps'}`}
               shown={String(set.reps)} empty={false} inputMode="numeric" enterKeyHint="done"
-              onText={(text, typed) => typeReps(set, focused, key, text, typed)}
+              onText={(text) => typeReps(set, focused, key, text)}
               onEnter={(input) => input.blur()} />
             <small>{noWeight ? (holdUnit ? 'Seconds held' : 'Reps') : holdUnit ? 'sec' : 'reps'}</small>
           </label>

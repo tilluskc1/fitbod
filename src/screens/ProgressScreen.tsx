@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { loadModeOf, NEEDS_LOAD_REASON, needsLoad, setText, setUnit } from '../data/flagship';
 import { repsCap } from '../lib/validate';
 import {
-  calibrationInputValue, correctionBlur, correctionKeystroke, loadLimitMessage, repsLimitMessage, typedReps, unitLabel,
+  calibrationInputValue, correctionBlur, correctionKeystroke, loadLimitMessage, correctionRepsBlur, correctionRepsKeystroke, repsLimitMessage, unitLabel,
 } from '../lib/units';
 import { plannedLoad } from '../lib/liveProgression';
 import { bestCompletedSet, exerciseInWorkout } from '../lib/plan';
@@ -434,16 +434,26 @@ export default function ProgressScreen({
                                     {unitLabel(unit)} ×
                                   </>
                                 )}
+                                {/* (ISSUE-003) Uncontrolled like the weight box: Backspace leaves a blank draft instead of
+                                    snapping back (a logged set refuses 0), and a blank, 0 or refused count reverts on blur. */}
                                 <input
                                   type="number"
                                   aria-label={`Correct ${timed ? 'seconds' : 'reps'} for set ${setIndex + 1} of ${exercise.name}`}
-                                  value={set.reps || ''}
+                                  defaultValue={set.reps || ''}
                                   onFocus={() => { focusedReps.current = set.reps; }}
-                                  onBlur={() => { focusedReps.current = null; }}
+                                  onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                                   onChange={(event) => {
-                                    const next = typedReps(event.target.value, focusedReps.current ?? set.reps, repsCap(timed));
-                                    onCorrect(workout.id, exerciseIndex, setIndex, { reps: next.reps },
+                                    const next = correctionRepsKeystroke(event.target.value, focusedReps.current ?? set.reps, repsCap(timed));
+                                    if (next) onCorrect(workout.id, exerciseIndex, setIndex, { reps: next.reps },
                                       next.refused ? repsLimitMessage(timed) : undefined);
+                                  }}
+                                  onBlur={(event) => {
+                                    const focused = focusedReps.current ?? set.reps;
+                                    focusedReps.current = null;
+                                    const revert = correctionRepsBlur(event.target.value, focused, repsCap(timed));
+                                    if (revert === null) return;
+                                    event.target.value = revert ? String(revert) : '';
+                                    onCorrect(workout.id, exerciseIndex, setIndex, { reps: revert });
                                   }}
                                 />
                                 {timed && ' seconds'}
