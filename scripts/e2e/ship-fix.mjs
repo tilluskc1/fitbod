@@ -128,7 +128,8 @@ async function runOne(width, height) {
     check(await page.getByRole('button', { name: 'Log set 1' }).isDisabled(), `${tag} D: a set can be logged at 0 reps`);
     await reps.fill('8');
     await reps.blur();
-    await page.getByRole('button', { name: 'Log set 1' }).click();
+    await page.getByRole('button', { name: 'Log set 1' }).dblclick({ delay: 12 });
+    check(await page.getByRole('button', { name: /^Skip rest, start set 2/ }).isVisible(), `${tag} D: a second touch on Log skipped rest`);
     const body = squash(await page.locator('body').innerText());
     check(!/× 1000/.test(body), `${tag} D: 1000 reps shows on the logger`);
 

@@ -5,7 +5,7 @@ import { isDescribedSession, kitProfile } from './sequence.ts';
 import type { Exercise, MuscleGroup, Profile, TodayOverride, WorkoutRecord } from '../types.ts';
 import { isGymKit, setupFor, todayGlance } from './adapt.ts';
 import type { AdaptedWorkout, Constraints, EquipmentChoice } from './adapt.ts';
-import { AREAS, AREA_MUSCLES, MUSCLE_NOUN, areasOf, musclesOf, worksSkipped } from './areas.ts';
+import { AREAS, AREA_MUSCLES, MUSCLE_NOUN, PRESET_MUSCLES, areasOf, musclesOf, worksSkipped } from './areas.ts';
 import type { Area } from './areas.ts';
 import { keywordParser, resolveConstraints, todayConstraints } from './constraints.ts';
 import { dayKey } from './plan.ts';
@@ -25,6 +25,7 @@ export interface TalkState {
   equipment: EquipmentChoice;
   minutes: number;
   train: Area[];
+  split?: 'Push' | 'Pull';
   skip: Area[];
   /** The skipped areas the lifter called sore (or hurting), as opposed to just leaving out. */
   sore: Area[];
@@ -41,6 +42,7 @@ export interface TalkState {
 /** The shared parser's reading (gear, time, loads), plus what only the composer reads. */
 export interface TalkParse extends ParsedConstraints {
   train?: Area[];
+  split?: TalkState['split'];
   avoid?: Area[];
   sore?: Area[];
   pain?: true;
@@ -215,7 +217,12 @@ export function talkParse(text: string): TalkParse {
   const hours = hoursIn(plain);
   if (hours !== undefined && !/\d\s*-?\s*(?:minutes?|mins?)\b/i.test(plain)) result.minutes = hours;
   const areas = readAreas(text.replace(NO_PAIN, ' '));
-  if (areas.train.length > 0) result.train = areas.train;
+  const split = /\b(push|pull)[\s-]+day\b/i.exec(plain);
+  if (split && !/\b(?:no|not|never|skip|avoid|instead of)\s+(?:(?:a|the)\s+)?$/i.test(plain.slice(0, split.index))) {
+    result.split = split[1].toLowerCase() === 'push' ? 'Push' : 'Pull';
+    const splitAreas = areasOf(PRESET_MUSCLES[result.split]);
+    result.train = AREAS.filter((area) => (splitAreas.includes(area) || areas.train.includes(area)) && !areas.skip.includes(area));
+  } else if (areas.train.length > 0) result.train = areas.train;
   if (areas.skip.length > 0) result.avoid = areas.skip;
   if (areas.sore.length > 0) result.sore = areas.sore;
   if (PAIN.test(plain) || PAIN_EXCEPT.test(text)) result.pain = true;
@@ -253,6 +260,7 @@ export function talkFromText(text: string, base: TalkState): TalkState {
     equipment: resolved.constraints.equipment,
     minutes: resolved.constraints.minutes,
     train: (parsed.train ?? base.train).filter((area) => !skip.includes(area)),
+    ...(parsed.split ? { split: parsed.split } : {}),
     skip,
     sore: parsed.sore ?? [],
     pain: Boolean(parsed.pain),
@@ -284,6 +292,7 @@ export function composeTalk(base: TalkState, text: string, taps: Taps): TalkStat
     talk = {
       ...talk,
       train: has(talk.train, area, tap === 'train'),
+      ...(area === 'Arms' && tap === 'train' && talk.split ? { split: undefined } : {}),
       skip: has(talk.skip, area, tap === 'skip' || tap === 'sore'),
       sore: has(talk.sore, area, tap === 'sore'),
     };
@@ -321,14 +330,25 @@ export function tapSkip(talk: TalkState, taps: Taps, area: Area): Taps {
  * nothing skipped is the planned day: only gear and time change, and the plan moves as usual.
  */
 export function describesDay(talk: TalkState, plannedFocus: MuscleGroup[]): boolean {
+  if (talk.split) {
+    const focus = focusOfTalk(talk);
+    return talk.skip.length > 0 || focus.length !== plannedFocus.length || focus.some((muscle) => !plannedFocus.includes(muscle));
+  }
   const planned = areasOf(plannedFocus);
   return talk.skip.length > 0 || talk.train.length !== planned.length || talk.train.some((area) => !planned.includes(area));
+}
+
+function focusOfTalk(talk: TalkState): MuscleGroup[] {
+  const skip = musclesOf(talk.skip);
+  // The Arms chip covers both muscles. A named split trains only its own arm muscle.
+  const otherArm = talk.split === 'Push' ? 'Biceps' : talk.split === 'Pull' ? 'Triceps' : undefined;
+  return musclesOf(talk.train).filter((muscle) => !skip.includes(muscle) && muscle !== otherArm);
 }
 
 /** Today's constraints from the chips: a described day carries focus (Train minus Skip) and skip. */
 export function talkConstraints(talk: TalkState, loads: number[] | undefined, plannedFocus: MuscleGroup[]): Constraints {
   const skip = musclesOf(talk.skip);
-  const focus = musclesOf(talk.train).filter((muscle) => !skip.includes(muscle));
+  const focus = focusOfTalk(talk);
   const described = describesDay(talk, plannedFocus) && focus.length > 0;
   return {
     minutes: talk.minutes,
@@ -482,7 +502,8 @@ export function customDayPreview(
   const primary = (exerciseId: string) => exerciseById(exerciseId)?.muscles[0];
   const described = describesDay(talk, plannedFocus);
   // Train is never empty on a day built from focus; with nothing to train the planned day is built.
-  const shown = described && talk.train.length > 0 ? describedStatus(talk, program, adapted, profile) : null;
+  const shown = described && talk.train.length > 0
+    ? describedStatus({ ...talk, focus: focusOfTalk(talk) }, program, adapted, profile) : null;
   const why: CustomDayPreview['why'] = [];
   if (talk.skip.length > 0) {
     const allSore = talk.skip.every((area) => talk.sore.includes(area));

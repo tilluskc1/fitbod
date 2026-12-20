@@ -171,7 +171,7 @@ function selectExercises(profile: Profile, day: DayRequest, dayIndex: number, ta
   // vertical pull (the #174 home Pull day: dumbbells and a bench, no bar). It never covers Pulling.
   // A Chest-primary pullover (the bent-arm one) is also a legitimate chest accessory on a day that
   // trains Chest (product, 2026-12-02): a non-main filler, never a lead, never counted as a pull.
-  const available = (exercise: Exercise) => canPerform(profile, exercise, caps) && !exclusions.has(exercise.id);
+  const available = (exercise: Exercise) => !exercise.swapOnly && canPerform(profile, exercise, caps) && !exclusions.has(exercise.id);
   const pulloverStandsIn = requirements.some((requirement) => requirement.anyOf.includes('vertical_pull'))
     && !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && available(exercise));
   // Slot counting reads a pullover as the vertical-pull-shaped move it was before its retag (one per day

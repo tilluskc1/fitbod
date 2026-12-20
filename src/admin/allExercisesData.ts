@@ -23,6 +23,7 @@ export interface ListRow {
   /** Primary first. Only muscles the app knows. */
   muscles: MuscleGroup[];
   secondaryPatterns: MovementPattern[];
+  swapOnly?: boolean;
   pattern: MovementPattern | null;
   /** The family the planner reads it as (Bodyweight for none or a support item). */
   equipment: Equipment | 'Unknown';
@@ -53,6 +54,7 @@ function builtInRows(): ListRow[] {
     return {
       id: exercise.id, name: exercise.name, tag: 'Built-in', muscles: exercise.muscles, pattern: exercise.pattern,
       secondaryPatterns: exercise.secondaryPatterns ?? [], equipment: exercise.equipment,
+      swapOnly: exercise.swapOnly,
       needs: exercise.needs.length ? exercise.needs.join(', ').replace(/-/g, ' ') : 'nothing',
       photo, instructions: exercise.instructions, cues: [], credit: photo ? BUILT_IN_CREDIT : null, source: null, partial: false,
     };
@@ -134,4 +136,4 @@ export function filterOptions(rows: ListRow[]) {
 }
 
 /** The planner's days for this exercise: #360's coach check, with a built-in's secondary patterns. */
-export const daysFor = (row: ListRow): string[] => appearsIn(row.muscles, row.pattern ?? '', row.secondaryPatterns);
+export const daysFor = (row: ListRow): string[] => row.swapOnly ? [] : appearsIn(row.muscles, row.pattern ?? '', row.secondaryPatterns);

@@ -132,7 +132,7 @@ test('#109: typing 5-0-0-0 into a history reps field ends on the reps held at fo
   assert.deepEqual(typedReps('1000', 8, 100), { reps: 8, refused: true });
   assert.deepEqual(typedReps('100', 8, 100), { reps: 100, refused: false });
   assert.deepEqual(typedReps('-4', 8, 100), { reps: 8, refused: true });
-  assert.deepEqual(typedReps('7.9', 8, 100), { reps: 7, refused: false });
+  assert.deepEqual(typedReps('7.9', 8, 100), { reps: 8, refused: true });
 });
 
 test('#109: a 5000 kg weight patched with done on an unloaded set is refused whole, not logged at 0', () => {

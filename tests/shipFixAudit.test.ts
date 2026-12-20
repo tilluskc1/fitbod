@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import test from 'node:test';
-import { EXERCISES, exerciseById } from '../src/data/exercises.ts';
+import { exerciseById } from '../src/data/exercises.ts';
 import { ABOUT_HOSTING, ABOUT_RECEIVE, ABOUT_REMINDERS, ABOUT_USAGE, ABOUT_VOICE, ABOUT_WORKOUTS } from '../src/lib/about.ts';
 import { buildPlan, generateWorkout } from '../src/lib/generator.ts';
 import { rankedReplacements } from '../src/lib/replacements.ts';
-import { createSession, logSet, setRemaining, updatePerformedSet } from '../src/lib/session.ts';
+import { applyCorrection, cancelEdit, createSession, editSet, logSet, setRemaining, updatePerformedSet } from '../src/lib/session.ts';
+import { EMPTY_STATE } from '../src/lib/storage.ts';
 import { typedReps } from '../src/lib/units.ts';
 import { MAX_HOLD_SECONDS, MAX_SET_REPS, repsCap } from '../src/lib/validate.ts';
 import type { Profile } from '../src/types.ts';
@@ -63,14 +64,19 @@ test('P1-10: Replace for Barbell Row offers a row for each kind of gear the lift
   const row = exerciseById('barbell-row')!;
   const gym = rankedReplacements(row, profileOf('gym', 'Intermediate', 3, 45), [], 6);
   const gear = new Set(gym.map((item) => item.equipment));
-  for (const kind of ['Dumbbell', 'Cable', 'Kettlebell', 'Barbell'] as const) assert.ok(gear.has(kind), `${kind} row offered: ${gym.map((item) => `${item.name} (${item.equipment})`).join(', ')}`);
+  for (const kind of ['Dumbbell', 'Cable', 'Machine', 'Kettlebell', 'Barbell'] as const) assert.ok(gear.has(kind), `${kind} row offered: ${gym.map((item) => `${item.name} (${item.equipment})`).join(', ')}`);
   assert.ok(gym.some((item) => item.id === 'dumbbell-row' || item.id === 'bent-over-two-dumbbell-row'));
   assert.ok(gym.some((item) => item.id === 'seated-cable-row'), 'the plain seated cable row, not a niche pulley variant');
   // Only the gear owned is offered.
   const dumbbellsOnly = rankedReplacements(row, { ...profileOf('dumbbells', 'Intermediate', 3, 45), equipment: ['Dumbbell', 'Cable'] }, [], 6);
   assert.ok(dumbbellsOnly.every((item) => ['Dumbbell', 'Cable', 'Bodyweight'].includes(item.equipment)), dumbbellsOnly.map((item) => item.name).join(', '));
-  // No machine row exists in the catalog, so none can be offered: the list says nothing it cannot back.
-  assert.equal(EXERCISES.filter((item) => item.pattern === 'horizontal_pull' && item.muscles[0] === 'Back' && item.equipment === 'Machine').length, 0);
+  const profile = profileOf('gym', 'Intermediate', 3, 45);
+  const withoutSmith = rankedReplacements(row, { ...profile, gymItems: ['barbell', 'dumbbells', 'cable-stack', 'leg-press'] }, [], 6);
+  assert.ok(!withoutSmith.some((item) => item.equipment === 'Machine'), 'a different machine does not unlock a Smith row');
+  const withSmith = rankedReplacements(row, { ...profile, gymItems: ['barbell', 'dumbbells', 'cable-stack', 'smith-machine'] }, [], 6);
+  assert.ok(withSmith.some((item) => item.id === 'smith-machine-bent-over-row'));
+  const pull = buildPlan(profile).find((day) => day.name === 'Pull')!;
+  assert.ok(!generateWorkout(profile, pull, 1, []).exercises.some((item) => item.exerciseId === 'smith-machine-bent-over-row'));
 });
 
 test('P1-7: reps take 1 to 100 (a hold up to 600 s); 0, negative, fractional or 1000 never reach a set or its neighbours', () => {
@@ -111,6 +117,52 @@ test('P1-7: reps take 1 to 100 (a hold up to 600 s); 0, negative, fractional or 
   assert.match(loader, /finiteNumber\(raw\.reps, `\$\{path\}\.reps`, MAX_REPS\)/);
 });
 
+test('a legacy rep count steps down one at a time without carrying above the cap, and Cancel restores it', () => {
+  const now = '2026-12-20T10:00:00.000Z';
+  const performed = [102, 102, 8].map((reps) => ({ weight: 45, reps, done: false, completedAt: null }));
+  const session = createSession({
+    id: 'legacy', name: 'Push', dayIndex: 0, now,
+    exercises: [{ exerciseId: 'barbell-bench-press', name: 'Barbell Bench Press', planned: performed, performed }],
+  });
+  const readReps = (record: typeof session) => record.exercises[0].performed.map((set) => set.reps);
+  assert.deepEqual(readReps(editSet(session, 0, 0, { reps: 101 }, now).session), [102, 102, 8]);
+  const lowered = editSet(session, 0, 0, { reps: 101 }, now, undefined, true).session;
+  assert.deepEqual(readReps(lowered), [101, 102, 8]);
+  assert.deepEqual(readReps(editSet(lowered, 0, 0, { reps: 102 }, now, undefined, true).session), [101, 102, 8]);
+  const atCap = editSet(lowered, 0, 0, { reps: 100 }, now, undefined, true).session;
+  assert.deepEqual(readReps(atCap), [100, 102, 8]);
+  assert.deepEqual(readReps(cancelEdit(atCap, 0, 'barbell-bench-press', 0, performed[0], [], now)), [102, 102, 8]);
+});
+
+test('history rejects invalid reps and preserves a logged rep count when the field is cleared', () => {
+  const now = '2026-12-20T10:00:00.000Z';
+  const planned = [{ weight: 45, reps: 8 }, { weight: 45, reps: 8 }];
+  const performed = planned.map((set) => ({ ...set, done: true, completedAt: now }));
+  const workout = createSession({
+    id: 'logged', name: 'Push', dayIndex: 0, now,
+    exercises: [{ exerciseId: 'barbell-bench-press', name: 'Barbell Bench Press', planned, performed }],
+  });
+  const state = { ...EMPTY_STATE, history: [workout] };
+  for (const invalid of ['12.5', 'abc', '-5', '1000', '99999']) {
+    assert.deepEqual(typedReps(invalid, 8, MAX_SET_REPS), { reps: 8, refused: true }, invalid);
+  }
+  for (const reps of [0, -5, 12.5, 1000, 99999, NaN]) {
+    const corrected = applyCorrection(state, workout.id, 0, 0, { reps }, now);
+    assert.deepEqual(corrected.history[0].exercises[0].performed, performed, String(reps));
+  }
+  const startedEdit = applyCorrection(state, workout.id, 0, 0, { done: false, reps: 0 }, now);
+  assert.equal(applyCorrection(startedEdit, workout.id, 0, 0, { done: true }, now), startedEdit);
+});
+
+test('the second click of a Replace double tap cannot activate a newly rendered swap option', () => {
+  const sheets = read('src/screens/Sheets.tsx');
+  assert.match(sheets, /if \(event\.detail <= 1\) onPick\(option\.id\);/);
+});
+
+test('a recognized voice transcript takes the same answer path as typed text', () => {
+  assert.match(read('src/components/TodayTalk.tsx'), /onAnswer=\{answerFor\}/);
+});
+
 test('P1-6: an exercise without a photo says so in words in the demo player, and the note names what is missing', async () => {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
@@ -136,6 +188,7 @@ test('P1-8: a long unbroken name wraps inside the greeting instead of running of
   assert.match(css, /\.today__greeting > div:first-child \{\s*min-width: 0;/);
   assert.match(css, /\.today__name \{\s*overflow-wrap: anywhere;/);
   assert.match(css, /\.today__name-btn \{[^}]*max-width: 100%;/);
+  assert.match(css, /\.settings-profile__name button \{[^}]*overflow-wrap: anywhere;/);
 });
 
 test('P1-9: the "Workout saved." toast keeps clear of the first-backup offer on the recap', () => {

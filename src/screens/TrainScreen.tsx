@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { programmedSet, prTarget } from '../lib/prTarget';
 import { useWakeLock } from '../lib/wakeLock';
 import { loadModeOf, NEEDS_LOAD_REASON, needsLoad, repsTarget, setUnit } from '../data/flagship';
@@ -895,7 +895,8 @@ export default function TrainScreen({
     const button = (
       <button type="button" key={rowKey(setIndex)} className={`lg-li ${state}${isFocus && !restShown ? ' lg-li--focus' : ''}${justLogged ? ' lg-li--hit' : ''}`}
         aria-label={name} aria-current={isFocus ? 'true' : undefined}
-        onClick={() => {
+        onClick={(event) => {
+          if (event.detail > 1) return;
           setRefusal(null);
           // During rest (shown, or behind a set on the card), the set that is up opens the card too.
           // (#522 review 1) Tapping the set already open keeps what Cancel puts back.
@@ -1128,7 +1129,13 @@ export default function TrainScreen({
     : exerciseDone ? <>Set {setsTotal} of {setsTotal}{' '}<em>done</em></>
       : restShown ? <>Set {upSet + 1} of {setsTotal}{' '}<em>next</em></>
         : <>Set {focused + 1} of {setsTotal}</>;
-  const goNext = () => {
+  const advanceFromDock = (event: MouseEvent<HTMLButtonElement>) => {
+    // A second click on Log can reach the rest or Next control that just replaced it.
+    if (event.detail > 1) return;
+    if (restShown && !exerciseDone) {
+      skipRest();
+      return;
+    }
     cancelRestCue();
     setJump(null);
     setWelcome(false);
@@ -1156,11 +1163,11 @@ export default function TrainScreen({
       </button>
     </>
   ) : exerciseDone ? (
-    <button type="button" className={upNext ? 'lg-go' : 'lg-go lg-go--finish'} onClick={goNext}>
+    <button type="button" className={upNext ? 'lg-go' : 'lg-go lg-go--finish'} onClick={advanceFromDock}>
       <Icon name={upNext ? 'arrow_forward' : 'check'} size={20} />{upNext ? `Next: ${upNext.name}` : progress.done === 0 ? 'End workout' : 'Finish workout'}
     </button>
   ) : restShown ? (
-    <button type="button" className="lg-go" onClick={skipRest}>
+    <button type="button" className="lg-go" onClick={advanceFromDock}>
       <Icon name="arrow_forward" size={20} />
       {restOverShown ? `Start set ${upSet + 1}` : onSwitch ? `Skip switch, start ${exercise.name}` : `Skip rest, start set ${upSet + 1}`}
     </button>
@@ -1169,7 +1176,8 @@ export default function TrainScreen({
       aria-describedby={reason}
       // Keep the keyboard's field focused through the tap, so the card does not jump first.
       onPointerDown={(event) => event.preventDefault()}
-      onClick={() => {
+      onClick={(event) => {
+        if (event.detail > 1) return;
         primeRestAudio();
         cancelRestCue();
         setRefusal(null);

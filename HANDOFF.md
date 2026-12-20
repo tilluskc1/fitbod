@@ -1,4 +1,18 @@
-> **Phase 1 history, not current.** This file describes the app as of Phase 1 (51 exercises, 41
+# Ship-fix QA handoff
+
+- Goal. Verify the 15 adversarial scenarios on `work/ship-p0-p1-fixes` against the production build.
+- Current state. The QA changes stay local under issue #569. The browser harness, report and screenshots
+  are in `/tmp/fitbod-adversarial.mjs`, `/tmp/fitbod-adversarial-report.md` and `~/fitbod-chi-fix-shots/`.
+- Work completed. Rep guards cover legacy step-down and History corrections. Rapid taps cannot skip rest
+  or choose a substitute. Settings wraps long names. Coach reads named splits and reports the day Today
+  shows. A Smith machine row is available through Replace when the equipment permits it.
+- Decisions and risks. The Smith row is available for manual replacement. Automatic plans and stored
+  schema stay as before. Chromium uses mocked speech and Firestore responses. Issue #569 is open because
+  the branch is local and the GitHub token lacks Project 11 access.
+- Verification and next action. The report lists modified files, test output and screenshot evidence.
+  Open it before deciding whether to publish the branch.
+
+> **Phase 1 archive.** The history below describes the app as of Phase 1 (51 exercises, 41
 > tests, kg only). The current handoff is [`docs/chat-handoff.md`](docs/chat-handoff.md); trust it and
 > `README.md` over anything below.
 

@@ -19,8 +19,6 @@ import { weeklyStreak } from './weeklyStreak.ts';
 export interface CoachReply {
   /** `answer`: from local data. `swap`: a swap or replace request. `unsure`: could not be answered. */
   kind: 'answer' | 'swap' | 'unsure';
-  /** The text was shaped like a question (so a voice transcript of it is never "Didn't catch that"). */
-  asked: boolean;
   title: string;
   lines: string[];
 }
@@ -122,13 +120,13 @@ function lastLift(text: string, context: CoachContext): CoachReply {
     const last = finished[0];
     return last
       ? {
-          kind: 'answer', asked: true, title: 'Your last workout',
+          kind: 'answer', title: 'Your last workout',
           lines: [
             `${last.name}, ${whenPhrase(last.date, context.now)}.`,
             'Name an exercise to see its sets, like "last bench" or "last squat".',
           ],
         }
-      : { kind: 'answer', asked: true, title: 'Nothing logged yet', lines: ['You have no logged workouts yet. Finish one and I can look it up.'] };
+      : { kind: 'answer', title: 'Nothing logged yet', lines: ['You have no logged workouts yet. Finish one and I can look it up.'] };
   }
   const label = query.join(' ');
   if (wantBest) {
@@ -147,7 +145,7 @@ function lastLift(text: string, context: CoachContext): CoachReply {
     if (best) {
       const seconds = setUnit(best.id) === 'seconds';
       return {
-        kind: 'answer', asked: true, title: `Your best ${best.name}`,
+        kind: 'answer', title: `Your best ${best.name}`,
         lines: [`${setsLine([best], seconds, context.unit)}, ${whenPhrase(best.date, context.now)}.`, 'This is the heaviest set you have logged, not an estimate.'],
       };
     }
@@ -158,7 +156,7 @@ function lastLift(text: string, context: CoachContext): CoachReply {
       const done = exercise.performed.filter((set) => set.done);
       const seconds = setUnit(exercise.exerciseId) === 'seconds';
       return {
-        kind: 'answer', asked: true, title: `Last ${exercise.name}`,
+        kind: 'answer', title: `Last ${exercise.name}`,
         lines: [
           `${whenPhrase(workout.date, context.now)}, in ${workout.name}: ${plural(done.length, 'set')}.`,
           setsLine(done, seconds, context.unit),
@@ -168,9 +166,9 @@ function lastLift(text: string, context: CoachContext): CoachReply {
   }
   const known = EXERCISES.find((exercise) => nameMatches(exercise.name, query));
   return known
-    ? { kind: 'answer', asked: true, title: `No ${known.name} logged yet`, lines: [`You have no logged sets for ${known.name} yet. Once you log some, I can look them up.`] }
+    ? { kind: 'answer', title: `No ${known.name} logged yet`, lines: [`You have no logged sets for ${known.name} yet. Once you log some, I can look them up.`] }
     : {
-        kind: 'answer', asked: true, title: 'No match',
+        kind: 'answer', title: 'No match',
         lines: [`I couldn't match "${label}" to an exercise in your history or the catalog. Try its name, like "last barbell row".`],
       };
 }
@@ -179,7 +177,7 @@ function todaysPlan(context: CoachContext): CoachReply {
   const { today, plannedName, now } = context;
   const trainedToday = byNewest(context.history).some((workout) => dayKey(new Date(workout.date)) === dayKey(now));
   if (today.length === 0) {
-    return { kind: 'answer', asked: true, title: `Today: ${plannedName}`, lines: ['Nothing fits today\'s gear and time yet. Open "Short on time or gear?" on Today to change it.'] };
+    return { kind: 'answer', title: `Today: ${plannedName}`, lines: ['Nothing fits today\'s gear and time yet. Open "Short on time or gear?" on Today to change it.'] };
   }
   const sets = today.reduce((sum, item) => sum + item.sets, 0);
   const lines = [
@@ -188,14 +186,14 @@ function todaysPlan(context: CoachContext): CoachReply {
   ];
   if (today.length > 8) lines.push(`And ${today.length - 8} more.`);
   if (trainedToday) lines.push('You already logged a workout today. Tap "Train more today" on Today if you want another.');
-  return { kind: 'answer', asked: true, title: `Today's plan: ${plannedName}`, lines };
+  return { kind: 'answer', title: `Today's plan: ${plannedName}`, lines };
 }
 
 function progress(context: CoachContext): CoachReply {
   const { now, history, daysPerWeek } = context;
   const finished = byNewest(history);
   if (finished.length === 0) {
-    return { kind: 'answer', asked: true, title: 'Nothing logged yet', lines: ['You have no logged workouts yet. Finish one and the week and streak start counting.'] };
+    return { kind: 'answer', title: 'Nothing logged yet', lines: ['You have no logged workouts yet. Finish one and the week and streak start counting.'] };
   }
   const streak = weeklyStreak(history, now, daysPerWeek);
   const week = streak.thisWeek;
@@ -204,31 +202,31 @@ function progress(context: CoachContext): CoachReply {
     ...(streak.best > 0 ? [`Weeks kept in a row: ${streak.current}. Best run: ${streak.best}.`] : []),
     `Last workout: ${finished[0].name}, ${whenPhrase(finished[0].date, now)}. ${plural(finished.length, 'workout')} logged in total.`,
   ];
-  return { kind: 'answer', asked: true, title: 'Your training so far', lines };
+  return { kind: 'answer', title: 'Your training so far', lines };
 }
 
 /** "How do I do a deadlift?": the catalog's own steps, when it knows the exercise. */
 function howTo(text: string): CoachReply | null {
   const query = exerciseWords(text);
   const known = EXERCISES.find((exercise) => nameMatches(exercise.name, query));
-  return known ? { kind: 'answer', asked: true, title: `How to: ${known.name}`, lines: [known.instructions] } : null;
+  return known ? { kind: 'answer', title: `How to: ${known.name}`, lines: [known.instructions] } : null;
 }
 
 function swapReply(text: string): CoachReply {
   const lines = [
-    "I can't swap an exercise from a typed message. Tap the exercise on Today and choose Replace, or during a workout tap More, then Replace for the remaining sets.",
+    "I can't swap an exercise from a message. During a workout, tap More and choose Replace for the remaining sets.",
   ];
   if (PAINISH.test(norm(text))) {
     lines.unshift(`You mentioned pain. I can work around soreness, not pain. ${PAIN_CHECK}`);
   }
-  return { kind: 'swap', asked: looksLikeQuestion(text), title: 'Swapping an exercise', lines };
+  return { kind: 'swap', title: 'Swapping an exercise', lines };
 }
 
 function unsure(text: string): CoachReply {
   const clean = norm(text);
   const lines = ["There's no AI chat connected to this app, so I only handle a few things.", ...WHAT_I_CAN_DO];
   if (MEDICAL.test(clean)) lines.push('For pain, injuries, food or medical questions, ask a doctor, physio or dietitian.');
-  return { kind: 'unsure', asked: looksLikeQuestion(text), title: "I can't answer that", lines };
+  return { kind: 'unsure', title: "I can't answer that", lines };
 }
 
 /**

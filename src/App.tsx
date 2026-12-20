@@ -1641,12 +1641,12 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     }
     act((currentState) =>
       currentState.current
-        ? { ...currentState, current: editSet(currentState.current, exerciseIndex, setIndex, patch, stamp, fixed).session }
+        ? { ...currentState, current: editSet(currentState.current, exerciseIndex, setIndex, patch, stamp, fixed, step).session }
         : currentState,
     );
     // The same pure edit on the rendered state names what was carried, for the toast and Undo.
     if (!session || !before) return;
-    const result = editSet(session, exerciseIndex, setIndex, patch, stamp, fixed);
+    const result = editSet(session, exerciseIndex, setIndex, patch, stamp, fixed, step);
     const after = result.session.exercises[exerciseIndex].performed[setIndex];
     const moved = Math.abs(after.weight - before.weight) > 1e-9 ? 'weight' : 'reps';
     const exerciseId = session.exercises[exerciseIndex].exerciseId;
@@ -2571,7 +2571,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
                   now: new Date(),
                   unit: unitOf(profile),
                   daysPerWeek: profile.daysPerWeek,
-                  plannedName: slot.name,
+                  plannedName: program.name,
                   today: todayExercises.map((exercise) => ({ name: exercise.name, sets: exercise.planned.length, reps: exercise.planned[0]?.reps ?? 0 })),
                   todayMinutes: todayDay.minutes,
                 })}

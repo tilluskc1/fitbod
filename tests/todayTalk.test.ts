@@ -58,6 +58,19 @@ test('#193: the mockup sentences read as gear, train, skip and time', () => {
   assert.deepEqual(pick(talkParse('My knee hurts, gym, legs.')), { equipment: 'home', train: ['Legs'], pain: true });
 });
 
+test('named Push and Pull requests choose their exact split muscles from another day', () => {
+  const push = composeTalk(base, 'push day 30 min', NO_TAPS);
+  assert.deepEqual(talkConstraints(push, undefined, lower.focus), {
+    equipment: 'home', minutes: 30, focus: ['Chest', 'Shoulders', 'Triceps'],
+  });
+  const pull = composeTalk(base, 'pull day 30 min', NO_TAPS);
+  assert.deepEqual(talkConstraints(pull, undefined, lower.focus).focus, ['Back', 'Biceps']);
+  const sore = composeTalk(base, 'push day, shoulders are sore, 30 min', NO_TAPS);
+  assert.deepEqual(talkConstraints(sore, undefined, lower.focus).focus, ['Chest', 'Triceps']);
+  assert.equal(talkParse('skip push day, 30 min').split, undefined);
+  assert.equal(talkParse('no pull day, 30 min').split, undefined);
+});
+
 test('#193: area words, sore and skip phrasing, never across a comma', () => {
   assert.deepEqual(talkParse('pecs and lats').train, ['Chest', 'Back']);
   assert.deepEqual(talkParse('delts, biceps, triceps').train, ['Shoulders', 'Arms']);

@@ -530,6 +530,15 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    painted over the Today dock. Rule: a modifier that un-pins a bar resets `z-index: auto` too. Check:
    `scripts/e2e/ship-fix.mjs` screenshots the card at 360x780.
 
+64. **Use a different starting day when testing a named workout request.** A Push request tested on
+   Push passed even when the parser only read the time. On a today-only Pull day, the same request kept
+   the pulling exercises, and the coach's answer used the saved slot's name. Check the generated
+   exercise list and compare the answer's day name with the Today hero after a switch.
+65. **A rapid second tap can reach a control that the first tap just opened.** In Chromium, the second
+   Replace click hit the first substitute, and a second Log click skipped rest. Check that opening Replace
+   leaves the exercise list unchanged, picking a substitute leaves the logger out of edit mode, and logging
+   leaves the rest clock running.
+
 ## Recurring edge cases (put the relevant ones in every brief)
 
 - **Sessions:** running vs not started; a swap mid-session; finishing early; a session open across midnight; legacy records without newer fields.

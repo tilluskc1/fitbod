@@ -1149,7 +1149,10 @@ export function SwapSheet({
         )}
         {options.map((option) => (
           // Name and meta keep one line each; a row too narrow for both puts the meta under the name (#136).
-          <button key={option.id} className="context-row" style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', rowGap: 2, whiteSpace: 'nowrap' }} onClick={() => onPick(option.id)}>
+          <button key={option.id} className="context-row" style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', rowGap: 2, whiteSpace: 'nowrap' }} onClick={(event) => {
+            // A double tap on the menu can land its second click on this newly opened option.
+            if (event.detail <= 1) onPick(option.id);
+          }}>
             <span>{option.name}</span>
             <span>{option.meta}</span>
           </button>

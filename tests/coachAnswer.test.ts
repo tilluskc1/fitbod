@@ -74,7 +74,7 @@ test('"how do I do a deadlift?" reads the catalog steps, nothing invented', () =
 });
 
 test('gibberish and questions it cannot answer say what the coach can and cannot do', () => {
-  for (const message of ['asdf qwerty', 'how much protein should I eat?', 'is creatine safe?', 'tell me a joke']) {
+  for (const message of ['asdf qwerty', 'how much protein should I eat?', 'is creatine safe?', 'tell me a joke', 'what should I eat for breakfast?']) {
     const reply = coachReply(message, context());
     assert.equal(reply?.kind, 'unsure', message);
     assert.equal(reply?.title, "I can't answer that");
@@ -83,9 +83,7 @@ test('gibberish and questions it cannot answer say what the coach can and cannot
     assert.match(text(reply), /last logged sets/);
   }
   assert.match(text(coachReply('how much protein should I eat?', context())), /doctor, physio or dietitian/);
-  // Voice keeps "Didn't catch that" for noise that is not a question.
-  assert.equal(coachReply('asdf qwerty', context())?.asked, false);
-  assert.equal(coachReply('how much protein should I eat?', context())?.asked, true);
+  assert.equal(coachReply('   ', context()), null);
 });
 
 test('"swap squats, my knee hurts" is read as a swap and a pain mention, never built around', () => {
@@ -93,7 +91,8 @@ test('"swap squats, my knee hurts" is read as a swap and a pain mention, never b
   assert.equal(reply?.kind, 'swap');
   assert.match(text(reply), /I can work around soreness, not pain/);
   assert.match(text(reply), /doctor or physio/);
-  assert.match(text(reply), /tap the exercise on Today and choose Replace/i);
+  assert.match(text(reply), /During a workout, tap More and choose Replace for the remaining sets/i);
+  assert.doesNotMatch(text(reply), /tap the exercise on Today/i);
   assert.equal(coachReply('replace barbell row', context())?.kind, 'swap');
   assert.doesNotMatch(text(coachReply('replace barbell row', context())), /pain/);
 });

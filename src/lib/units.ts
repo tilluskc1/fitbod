@@ -57,10 +57,10 @@ export function typedLoad(text: string, unit: Unit, focused: number): { kg: numb
 
 /** A typed reps or seconds value. Above the limit it is refused and falls back to `focused`, as a load does (#109). */
 export function typedReps(text: string, focused: number, max: number = MAX_REPS): { reps: number; refused: boolean } {
-  const typed = Number(text) || 0;
+  const typed = Number(text);
   // Negative, fractional or past the cap: the value held when the field was focused stays (a blank or 0 is a draft).
-  if (typed < 0 || typed > max) return { reps: focused, refused: true };
-  return { reps: Math.trunc(typed), refused: false };
+  if (!Number.isInteger(typed) || typed < 0 || typed > max) return { reps: focused, refused: true };
+  return { reps: typed, refused: false };
 }
 
 /** Shown wherever a typed reps or seconds value is refused for being above the limit. */

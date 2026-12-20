@@ -158,13 +158,9 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
     setStep(next);
     if (next !== 'summary') setBuilt(null);
   };
-  /**
-   * (ship-fix, P0-1) Show the coach's answer when the message is a question the coach can answer, or one it
-   * cannot (said plainly). `accept` lets voice keep "Didn't catch that" for noise that is not a question.
-   */
-  const answerFor = (value: string, accept: (found: CoachReply) => boolean = () => true): boolean => {
+  const answerFor = (value: string): boolean => {
     const found = value.trim() ? reply?.(value) : null;
-    if (!found || !accept(found)) return false;
+    if (!found) return false;
     setAnswered({ text: value.trim(), reply: found });
     setText('');
     setStep(null);
@@ -251,7 +247,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
     const { reply: said, text: asked } = answered;
     return (
       <section className="t7-card tt" aria-label="Coach answer">
-        <span className="tt-badge">{said.kind === 'unsure' ? 'Not something I can answer' : 'From your own data'}</span>
+        <span className="tt-badge">{said.kind === 'unsure' ? 'Not something I can answer' : said.kind === 'swap' ? 'Workout controls' : 'From your own data'}</span>
         <h2 ref={titleRef} tabIndex={-1}>{said.title}</h2>
         <p className="tt-hint">You asked: “{asked}”</p>
         <div className="tt-why">
@@ -333,7 +329,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
             taps={taps}
             text={text}
             recognition={voiceRecognitionRef.current}
-            onAnswer={(transcript) => answerFor(transcript, (found) => found.kind !== 'unsure' || found.asked)}
+            onAnswer={answerFor}
             onConfirm={voiceConfirm}
             onEditSlot={voiceEditSlot}
             onPain={voicePain}

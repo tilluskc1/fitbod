@@ -388,6 +388,7 @@ export default function ProgressScreen({
                       const loaded = needsLoad(exercise.exerciseId);
                       const exerciseKey = `${workout.id}:${exerciseIndex}`;
                       const blocked = (set: { weight: number; done: boolean }) => loaded && !set.done && set.weight <= 0;
+                      const missingReps = (set: { reps: number; done: boolean }) => !set.done && set.reps <= 0;
                       return (
                         <div className="history-ex" key={`${exercise.exerciseId}-${exerciseIndex}`}>
                           <div className="history-ex-head">
@@ -447,7 +448,7 @@ export default function ProgressScreen({
                                 />
                                 {timed && ' seconds'}
                                 <button
-                                  disabled={blocked(set)}
+                                  disabled={blocked(set) || missingReps(set)}
                                   onClick={() =>
                                     onCorrect(workout.id, exerciseIndex, setIndex, {
                                       done: !set.done,
@@ -467,6 +468,9 @@ export default function ProgressScreen({
                           </div>
                           {(refused === exerciseKey || exercise.performed.some(blocked)) && (
                             <p className="data-note" role="status">{NEEDS_LOAD_REASON}</p>
+                          )}
+                          {exercise.performed.some(missingReps) && (
+                            <p className="data-note" role="status">Enter {timed ? 'seconds' : 'reps'} to mark the set complete.</p>
                           )}
                         </div>
                       );

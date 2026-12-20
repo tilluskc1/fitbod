@@ -122,6 +122,7 @@ export function matchesRequirement(exercise: Exercise, requirement: CoverageRequ
 const PULLING: ReadonlySet<MovementPattern> = new Set(['horizontal_pull', 'vertical_pull', 'pullover', 'shoulder_horizontal_abduction']);
 
 export function isRelevantToDay(exercise: Exercise, day: PlanDay): boolean {
+  if (exercise.swapOnly) return false;
   // Primary muscle only. Matching any secondary tag is what let a Goblet Squat
   // (Quads/Glutes/Core) appear on a Pull day through its Core tag.
   // A hinge loads hamstrings and glutes whatever its tag says (Deadlift is
@@ -296,6 +297,7 @@ export function evaluateFeasibility(
       !selected.some((exercise) => exercise.muscles[0] === muscle) &&
       !EXERCISES.some(
         (exercise) =>
+          !exercise.swapOnly &&
           exercise.muscles[0] === muscle &&
           canPerform(profile, exercise, caps) &&
           !profile.exclusions.includes(exercise.id),
@@ -309,7 +311,7 @@ export function evaluateFeasibility(
   // vertical pull, so the reason names that gap too.
   const noVerticalPull = requirements.includes(PULL) && !requirements.includes(PRESS) && day.focus[0] === 'Back'
     && !selected.some((exercise) => exercise.pattern === 'vertical_pull')
-    && !EXERCISES.some((exercise) => exercise.pattern === 'vertical_pull' && canPerform(profile, exercise, caps));
+    && !EXERCISES.some((exercise) => !exercise.swapOnly && exercise.pattern === 'vertical_pull' && canPerform(profile, exercise, caps));
   const pullNote = noVerticalPull ? ' No vertical pull is possible without a pull-up bar.' : '';
   const alternatives = buildAlternatives(
     profile,

@@ -6132,6 +6132,11 @@ button.aw-exercise__name-btn {
   color: var(--on-surface);
 }
 
+.settings-profile__name button {
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 /* ---------------- Install on this phone (#307) ---------------- */
 .feasibility__alt--icon {
   min-width: 44px;

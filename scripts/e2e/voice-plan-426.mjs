@@ -155,8 +155,7 @@ async function voiceFlow(browser, where) {
   await page.locator('.tt-nav .secondary').click(); // "Cancel" from time (index 0) closes the planner
   await page.locator('.tt-open').waitFor();
 
-  // (ship-fix, P0-1) A spoken question is answered from the lifter's own data, never "Didn't catch that"; spoken
-  // noise that is not a question still is.
+  // A spoken question is answered from local data. A recognized but unsupported request gets an honest refusal.
   await openListening(page, mic);
   await page.evaluate(() => window.__voiceSay('what should I train today'));
   await page.evaluate(() => window.__voiceEnd());
@@ -168,10 +167,9 @@ async function voiceFlow(browser, where) {
   await openListening(page, mic);
   await page.evaluate(() => window.__voiceSay('asdf qwerty'));
   await page.evaluate(() => window.__voiceEnd());
-  await page.getByRole('heading', { name: "Didn't catch that" }).waitFor();
-  await page.getByRole('button', { name: 'Use the chips instead' }).click();
-  await page.locator('.tt h2:has-text("How long do you have?")').waitFor();
-  await page.locator('.tt-nav .secondary').click();
+  await page.getByRole('heading', { name: "I can't answer that" }).waitFor();
+  check(await page.getByText(/no AI chat connected/).isVisible(), `${where}: unrecognized intent was not explained`);
+  await page.getByRole('button', { name: 'Done' }).click();
   await page.locator('.tt-open').waitFor();
 
   // A silent timeout (no result at all) offers Try again / Use the chips instead; the mic stays.

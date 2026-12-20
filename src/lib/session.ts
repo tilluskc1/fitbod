@@ -2,7 +2,7 @@ import type { AppState, PerformedSet, SetupChoice, WorkoutExercise, WorkoutRecor
 import { needsLoad, setUnit } from '../data/flagship.ts';
 import { advanceAfterFinish } from './sequence.ts';
 import { dayKey, withoutCustomDay } from './plan.ts';
-import { MAX_PAUSE_MS, MAX_WEIGHT, repsCap } from './validate.ts';
+import { MAX_PAUSE_MS, MAX_REPS, MAX_WEIGHT, repsCap } from './validate.ts';
 import { unpair } from './supersets.ts';
 
 function cleanNumber(value: number, fallback = 0): number {
@@ -183,13 +183,10 @@ export function editSet(
   now: string,
   /** A burst's followers, fixed at its first keystroke; omitted, they are read from this edit. */
   fixed?: Followers,
+  stepped = false,
 ): CarryResult {
   const before = session.exercises[exerciseIndex]?.performed[setIndex];
-  // A logged set never takes 0 reps (or seconds): it would read as a set never done (#309 review 2).
-  if (before?.done && patch.reps !== undefined && patch.reps <= 0) {
-    patch = { ...patch, reps: undefined };
-  }
-  const edited = updatePerformedSet(session, exerciseIndex, setIndex, patch, now);
+  const edited = updatePerformedSet(session, exerciseIndex, setIndex, patch, now, stepped ? 'step' : 'entry');
   const none = { weight: [], reps: [] };
   if (!before || edited === session) return { session, carried: [], previous: [], followers: fixed ?? none };
   const after = edited.exercises[exerciseIndex].performed[setIndex];
@@ -278,11 +275,11 @@ export function undoCarry(
   if (session.exercises[exerciseIndex]?.exerciseId !== exerciseId) return session;
   let next = session;
   if (edited && next.exercises[exerciseIndex].performed[edited.index]?.done) {
-    next = updatePerformedSet(next, exerciseIndex, edited.index, { weight: edited.weight, reps: edited.reps }, now);
+    next = updatePerformedSet(next, exerciseIndex, edited.index, { weight: edited.weight, reps: edited.reps }, now, 'restore');
   }
   for (const { index, weight, reps } of previous) {
     if (next.exercises[exerciseIndex].performed[index]?.done === false) {
-      next = updatePerformedSet(next, exerciseIndex, index, { weight, reps }, now);
+      next = updatePerformedSet(next, exerciseIndex, index, { weight, reps }, now, 'restore');
     }
   }
   return next;
@@ -305,7 +302,7 @@ export function revertBurst(
 ): WorkoutRecord {
   if (session.exercises[exerciseIndex]?.exerciseId !== exerciseId) return session;
   const restored = undoCarry(session, exerciseIndex, exerciseId, previous, now);
-  return updatePerformedSet(restored, exerciseIndex, setIndex, target, now);
+  return updatePerformedSet(restored, exerciseIndex, setIndex, target, now, 'restore');
 }
 
 /**
@@ -328,7 +325,7 @@ export function cancelEdit(
   const differs = (index: number, value: Pick<PerformedSet, 'weight' | 'reps'>) =>
     sets[index] !== undefined && (Math.abs(sets[index].weight - value.weight) > 1e-9 || sets[index].reps !== value.reps);
   let next = undoCarry(session, exerciseIndex, exerciseId, opened.filter((p) => p.index !== setIndex && differs(p.index, p)), now);
-  if (differs(setIndex, from)) next = updatePerformedSet(next, exerciseIndex, setIndex, { weight: from.weight, reps: from.reps }, now);
+  if (differs(setIndex, from)) next = updatePerformedSet(next, exerciseIndex, setIndex, from, now, 'restore');
   return next;
 }
 
@@ -352,6 +349,7 @@ export function updatePerformedSet(
   setIndex: number,
   patch: Partial<PerformedSet>,
   now: string,
+  repEdit: 'entry' | 'step' | 'restore' = 'entry',
 ): WorkoutRecord {
   const exercise = session.exercises[exerciseIndex];
   const current = exercise?.performed[setIndex];
@@ -362,11 +360,18 @@ export function updatePerformedSet(
   const weight = patch.weight === undefined || patch.weight > MAX_WEIGHT ? current.weight : cleanNumber(patch.weight);
   const done = patch.done ?? current.done;
   if (done && weight <= 0 && (patch.weight !== undefined || patch.done) && needsLoad(exercise.exerciseId)) return session;
+  const reps = patch.reps;
+  const cap = repsCap(setUnit(exercise.exerciseId) === 'seconds');
+  // Undo restores a stored value. A minus tap can lower a legacy count while it is still above the cap.
+  const legacyCap = repEdit === 'restore' ? MAX_REPS : repEdit === 'step' ? Math.max(cap, current.reps - 1) : cap;
+  const validReps = reps !== undefined && reps >= 0 && reps <= legacyCap &&
+    (repEdit === 'restore' || (Number.isInteger(reps) && (!done || reps > 0)));
+  const nextReps = validReps ? reps : current.reps;
+  if (patch.done && nextReps <= 0) return session;
   const next = copyRecord(session);
   const set = next.exercises[exerciseIndex].performed[setIndex];
   set.weight = weight;
-  // Reps past the screens' cap (100, or a 10 minute hold) are never stored, so one can't carry into later sets.
-  if (patch.reps !== undefined && !(patch.reps > repsCap(setUnit(exercise.exerciseId) === 'seconds')) && !(patch.reps < 0)) set.reps = cleanNumber(patch.reps);
+  set.reps = nextReps;
   if (patch.done !== undefined) {
     set.done = patch.done;
     if (patch.done) set.completedAt = patch.completedAt ?? now;

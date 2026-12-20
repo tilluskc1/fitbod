@@ -130,6 +130,8 @@ export interface Exercise {
    * profile saved a "My gym" list; without one, `needs` alone decides (Machine means every machine).
    */
   stations?: GymItemId[];
+  /** Available as a replacement. Omitted from automatic workout generation. */
+  swapOnly?: boolean;
   instructions: string;
 }
 
