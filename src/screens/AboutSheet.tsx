@@ -6,8 +6,10 @@ import {
   ABOUT_CREDITS,
   ABOUT_HOSTING,
   ABOUT_RECEIVE,
+  ABOUT_REMINDERS,
   ABOUT_TITLE,
   ABOUT_USAGE,
+  ABOUT_VOICE,
   ABOUT_WHO,
   ABOUT_WORKOUTS,
 } from '../lib/about';
@@ -46,10 +48,23 @@ export default function AboutSheet({ onFeedback, onClose }: Props) {
         <>
           <p className="about__text">{ABOUT_RECEIVE}</p>
           <p className="about__text">{ABOUT_USAGE}</p>
+          <p className="about__text">{ABOUT_REMINDERS}</p>
         </>
       ),
     },
+    { id: 'about-voice', title: 'Voice', body: <p className="about__text">{ABOUT_VOICE}</p> },
     { id: 'about-hosting', title: 'Hosting', body: <p className="about__text">{ABOUT_HOSTING}</p> },
+    {
+      id: 'about-policies',
+      title: 'Policies',
+      body: (
+        <p className="about__text">
+          <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>
+          {' · '}
+          <a href="/terms" target="_blank" rel="noopener">Terms of use</a>
+        </p>
+      ),
+    },
     { id: 'about-safety', title: 'Safety', body: <p className="about__text">{SAFETY_NOTICE}</p> },
     {
       id: 'about-credits',

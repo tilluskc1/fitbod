@@ -191,6 +191,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // (ship-fix, P0-3) The policy pages are their own documents: never answered with, or cached as, the app shell.
+  if (request.mode === 'navigate' && (url.pathname === '/privacy' || url.pathname === '/terms')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE);
+        const response = await tryFetch(request);
+        if (response && response.ok) {
+          await cache.put(request, response.clone());
+          return response;
+        }
+        return (
+          (await cache.match(request, { ignoreVary: true })) ||
+          new Response('Offline. Open this page again when you are online.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          })
+        );
+      })(),
+    );
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {

@@ -2309,6 +2309,17 @@ textarea:focus-visible {
   color: var(--accent-text);
 }
 
+.photo-fallback:has(.photo-fallback__label) {
+  align-content: center;
+  gap: 6px;
+}
+.photo-fallback__label {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
 .lib-photo {
   display: block;
   width: 100%;
@@ -3917,9 +3928,23 @@ body {
   padding: 28px 22px 24px;
 }
 
+/* (ship-fix) The copy and the button sit on a surface-coloured block that fades up into the photo, so the
+   headline never lands on the picture however tall the text gets. */
+.splash__lower {
+  margin: auto -22px -24px;
+  padding: 64px 22px 24px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 0%, transparent) 0, var(--surface) 64px);
+}
+
 .splash__copy {
-  margin-top: auto;
-  margin-bottom: 36px;
+  margin-bottom: 26px;
+}
+
+@media (max-height: 720px) {
+  /* The sub line shrinks to its first sentence; the three steps carry the rest, and the photo keeps its face in view. */
+  .splash__sub-more { display: none; }
+  .splash__lower { padding-top: 40px; }
+  .splash__copy { margin-bottom: 20px; }
 }
 
 .splash__brand {
@@ -3947,7 +3972,58 @@ body {
   font-size: 15px;
   line-height: 22px;
   color: var(--on-surface-muted);
-  max-width: 290px;
+  max-width: 320px;
+}
+
+.splash__steps {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+}
+
+.splash__steps li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 26px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--on-surface);
+}
+
+.splash__steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--btn);
+  color: var(--on-btn);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.splash__legal {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.splash__legal a {
+  /* A 44px touch row without growing the screen: the padding is offset by the negative margin. */
+  padding: 14px 6px;
+  margin: -14px 0;
+  color: var(--on-surface-variant);
+  text-decoration: underline;
 }
 
 .splash__foot {
@@ -5798,6 +5874,8 @@ button.aw-exercise__name-btn {
    gains nothing and, inside the sheet's bounded height, pins over text that hasn't scrolled into
    view yet. Let it flow after the content instead — it can never overlap what comes before it. */
 .sheet--voice .tt-bar { position: static; }
+/* (ship-fix) The coach's answer card keeps its buttons in the flow, under the full answer. */
+.tt-bar--flow { position: static; z-index: auto; margin: 4px 0 0; padding: 0; background: none; box-shadow: none; }
 .tt-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: center; }
 .tt-skip { justify-self: center; min-height: 44px; }
 .tt-hint { color: var(--muted); font-size: 13px; }

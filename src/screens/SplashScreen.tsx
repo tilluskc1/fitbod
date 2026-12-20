@@ -54,11 +54,19 @@ export default function SplashScreen({ onStart, installed = false, onRestore }: 
           YOUR STRENGTH <b>·</b> COACH
         </span>
 
+        <div className="splash__lower">
         <div className="splash__copy">
           <h1 className="splash__title">Every set, accounted for.</h1>
           <p className="splash__sub">
-            One full-body program. Your loads, your reps, your history — kept on this device.
+            A strength coach for your phone.
+            <span className="splash__sub-more"> It builds your plan from the gear, days and time you have, then tracks every set you log.</span>
           </p>
+          {/* (ship-fix, P0-3) What it is and how it works, in three plain steps. No price, no user counts. */}
+          <ol className="splash__steps">
+            <li>Pick your gear, days and minutes.</li>
+            <li>Get a plan split across your week, with sets and loads for each day.</li>
+            <li>Log each set. Next time's targets come from your own history.</li>
+          </ol>
         </div>
 
         <div className="splash__foot">
@@ -85,6 +93,11 @@ export default function SplashScreen({ onStart, installed = false, onRestore }: 
           ) : (
             <span className="splash__note">No account. Your workouts stay on this phone; only anonymous usage counts are sent.</span>
           )}
+          <nav className="splash__legal" aria-label="Policies">
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
+          </nav>
+        </div>
         </div>
       </div>
     </div>

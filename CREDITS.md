@@ -78,6 +78,10 @@ Not in `public/`, so `tests/credits254.test.ts` does not list them; recorded her
 | --- | --- | --- | --- |
 | `public/manifest.webmanifest` | Install manifest | Written for this app (#214) | Same as the app's code |
 | `public/sw.js` | Service worker (offline shell) | Written for this app; added in the initial commit | Same as the app's code |
+| `public/og.png` | Link-preview image (1200x630) | Built by `scripts/make-og.mjs` from the welcome still above, the app's own font and colours and the headline | Same as the app's code; the still is AI-made, see Media |
+| `public/privacy.html` | The /privacy page | Written for this app (ship-fix); its text repeats `src/lib/about.ts`, pinned by `tests/shipFixAudit.test.ts` | Same as the app's code |
+| `public/terms.html` | The /terms page | Written for this app (ship-fix) | Same as the app's code |
+| `public/robots.txt` | Crawler rules | Written for this app (ship-fix) | Same as the app's code |
 
 ## free-exercise-db licence
 

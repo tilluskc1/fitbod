@@ -45,6 +45,14 @@ const counted = USAGE_SENT.map((item) => item.says);
 
 export const ABOUT_USAGE = `Usage counts, so we can see which features help. The app sends one each time you start, finish or cut short a workout, tap Switch, Plan today with me, Replace or Supersets, save a backup, or open the feedback form. Each holds ${counted.slice(0, -1).join(', ')}, and ${counted.at(-1)}. Never your name, weights, reps, notes, body details or pain answers. Offline, counts wait on this phone and send later.`;
 
+/** (ship-fix, P0-2) The one thing a server keeps beyond counts and notes: reminders, only while they are on. */
+export const ABOUT_REMINDERS =
+  "Training reminders, only if you turn them on. Our server then keeps the push address your browser issues, your time zone, your reminder hour, and the next three weeks of planned days (date, day name and minutes) with the recent days you finished, so it can send the reminder. Turning reminders off deletes it.";
+
+/** (ship-fix, P0-2) The mic is the browser's, not ours. */
+export const ABOUT_VOICE =
+  "Voice input uses your browser's own speech service, which may send what you say to its provider (Google on Chrome and Android, Apple on iPhone). We never receive or keep it. Typing works everywhere.";
+
 export const ABOUT_HOSTING = 'Like any website, the host keeps basic server logs.';
 
 export const ABOUT_CREDITS = [
