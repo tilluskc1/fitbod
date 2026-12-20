@@ -20,14 +20,19 @@ const NO_BAR_PULLS: ReadonlySet<string> = new Set(['door-frame-row', 'prone-y-t-
 const offersNoBarPull = (candidate: Exercise, exercise: Exercise) =>
   !NO_BAR_PULLS.has(candidate.id) || (exercise.pattern !== 'vertical_pull' && exercise.pattern !== 'pullover');
 
-const ORDER = new Map(EXERCISES.map((exercise, index) => [exercise.id, index]));
+/**
+ * Equal scores: an exercise added from /admin first (#360: Replace offers it), then the built-ins in catalog
+ * order (the core lifts first: Seated Cable Row before a niche pulley row), then id. Read live, since additions join
+ * EXERCISES after load.
+ */
+const tieOrder = (exercise: Exercise) => (exercise.id.startsWith('add-') ? -1 : EXERCISES.indexOf(exercise));
 
 /**
  * Swap candidates for one exercise, best match first. Same primary muscle,
  * performable with the saved gear, not excluded, not already in the day,
  * not incompatible with it, and not pushing a movement past the day's cap
  * (two of a pattern, one core move; the generator's own rule, #177).
- * Ties break on id so the list never reorders itself.
+ * Ties break as `tieOrder` says, so the list never reorders itself.
  */
 export function rankedReplacements(
   exercise: Exercise,
@@ -65,18 +70,18 @@ export function rankedReplacements(
       !others.some((item) => item.id === candidate.id || areIncompatible(item.id, candidate.id)) &&
       fitsCap(candidate),
   )
-    // Ties go to the catalog's own order (the core lifts first), which never reorders itself either.
-    .sort((a, b) => score(b) - score(a) || ORDER.get(a.id)! - ORDER.get(b.id)!);
-  // (ship-fix, P1-10) The best match for each kind of gear comes first, so a lifter with dumbbells, cables
-  // and machines sees a row for each of them, not six barbell rows. Rank order holds within each group.
-  const seen = new Set<string>();
+    .sort((a, b) => score(b) - score(a) || tieOrder(a) - tieOrder(b) || a.id.localeCompare(b.id));
+  // (ship-fix, P1-10) The two closest matches stay first; then the best match for each other kind of gear, so a
+  // lifter with dumbbells, cables and kettlebells sees a row for each, not six barbell rows. Rank order holds
+  // within each group, and a bodyweight stand-in (a door-frame row) never takes a gear slot from a loaded one.
+  const head = ranked.slice(0, Math.min(2, limit));
+  const seen = new Set<string>(head.map((candidate) => candidate.equipment));
   const firsts: Exercise[] = [];
   const rest: Exercise[] = [];
-  for (const candidate of ranked) {
+  for (const candidate of ranked.slice(head.length)) {
     (seen.has(candidate.equipment) ? rest : firsts).push(candidate);
     seen.add(candidate.equipment);
   }
-  // A bodyweight stand-in (a door-frame row) never takes a gear slot from a loaded one.
   const bodyweight = firsts.filter((candidate) => candidate.equipment === 'Bodyweight');
-  return [...firsts.filter((candidate) => candidate.equipment !== 'Bodyweight'), ...bodyweight, ...rest].slice(0, limit);
+  return [...head, ...firsts.filter((candidate) => candidate.equipment !== 'Bodyweight'), ...bodyweight, ...rest].slice(0, limit);
 }
