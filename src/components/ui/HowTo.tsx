@@ -35,11 +35,11 @@ export default function HowTo({ exerciseId, name, onClose }: { exerciseId: strin
             muted loop playsInline preload="auto" hidden={playing === false}
             onPlaying={() => setPlaying(true)} onError={() => setPlaying(false)} />
         )}
-        {playing === false && <Demo exerciseId={exerciseId} name={name} still eager />}
+        {playing === false && <Demo exerciseId={exerciseId} name={name} still eager fallbackLabel="No photo yet" />}
       </span>
       {playing === false && (
         <p className="howto-note" role="status">
-          {!video ? 'No video yet' : navigator.onLine ? (
+          {!video ? (exerciseFrames(exerciseId).length > 0 ? 'No video yet' : 'No photo or video yet. Follow the steps below.') : navigator.onLine ? (
             <button type="button" className="pill-quiet" onClick={play}>Play video</button>
           ) : 'Video needs a connection'}
         </p>

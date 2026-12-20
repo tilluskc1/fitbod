@@ -529,7 +529,7 @@ export function ExerciseActionsSheet({
 
       {mode === 'instructions' && !library && (
         <>
-          <Demo exerciseId={exerciseId} name={exerciseName} className="lib-photo" />
+          <Demo exerciseId={exerciseId} name={exerciseName} className="lib-photo" fallbackLabel="No photo yet" />
           <p className="lib-instructions" style={{ marginTop: 12 }}>
             {meta?.instructions ?? 'No written instructions are recorded for this movement yet.'}
           </p>

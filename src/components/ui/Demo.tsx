@@ -10,6 +10,8 @@ interface Props {
   eager?: boolean;
   /** Photos only, even when a clip exists: the player's fallback (#379). */
   still?: boolean;
+  /** Words under the placeholder glyph when the exercise has no photo (the big player only). */
+  fallbackLabel?: string;
 }
 
 /**
@@ -19,7 +21,7 @@ interface Props {
  * through CSS (first frame only; no JS branch, so the server and client agree).
  * The loop pauses while the demo is off screen; a closed sheet unmounts it.
  */
-export default function Demo({ exerciseId, name, className = '', eager = false, still = false }: Props) {
+export default function Demo({ exerciseId, name, className = '', eager = false, still = false, fallbackLabel }: Props) {
   const [failed, setFailed] = useState(false);
   // (#379) iOS refuses play() in Low Power Mode; the photos loop instead of a frozen poster.
   const [refused, setRefused] = useState(still);
@@ -42,7 +44,7 @@ export default function Demo({ exerciseId, name, className = '', eager = false, 
     else clip.pause();
   }, [onScreen, video]);
 
-  const fallback = <PhotoFallback />;
+  const fallback = <PhotoFallback label={fallbackLabel} />;
 
   return (
     <span
