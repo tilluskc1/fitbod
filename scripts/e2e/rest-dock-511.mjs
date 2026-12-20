@@ -83,8 +83,7 @@ async function runOne(browserType, engine, width, height) {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.clock.install();
     await onboard(page);
-    await page.getByRole('button', { name: 'Preview workout' }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+    await page.locator('.flow-dock').getByRole('button', { name: 'Start workout' }).first().click(); // (batch1-1) one tap starts today's day
     await page.waitForSelector('.lg-ex');
 
     // Lead lift: rest running, then Rest over.

@@ -157,7 +157,7 @@ async function dockLabels(page, where, want) {
   check(got.label === want, `${where}: dock primary says "${got.label}", want "${want}"`);
   check(got.lines === 1 && got.height < got.lineHeight * 1.5, `${where}: "${got.label}" is ${got.lines} lines (${got.height}px high), want one line`);
   check(got.primaryHeight >= 44, `${where}: dock primary ${got.primaryHeight}px tall, want 44`);
-  if (want === 'Preview workout' || want === 'Resume workout') {
+  if (want === 'Start workout' || want === 'Train more today' || want === 'Resume workout') {
     check(/Short on time or gear\?$/.test(got.adjust ?? ''), `${where}: adjust action reads "${got.adjust}"`);
     check(!got.adjustClipped, `${where}: adjust action clipped`);
     check(got.adjustHeight >= 44, `${where}: adjust action ${got.adjustHeight}px tall, want 44`);
@@ -254,7 +254,7 @@ try {
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.clock.setFixedTime(day(0));
     await onboard(page);
-    await dockLabels(page, `${width}x${height}`, 'Preview workout');
+    await dockLabels(page, `${width}x${height}`, 'Start workout');
     await walkPlanner(page, `${width}x${height}`);
 
     // With the backup reminder: one finished workout, then the next day.
@@ -263,7 +263,8 @@ try {
       await settled(page);
       const where = `${width}x${height}-finish-toast`;
       check(await page.getByText('Workout saved.').isVisible(), `${where}: finish message not showing`);
-      check(await page.locator('.flow-dock').isHidden(), `${where}: (#512) the dock shows after today's workout is done`);
+      // (batch1-1) The dock is always on: after a finished day its one button reads "Train more today".
+      check(await page.locator('.flow-dock').getByRole('button', { name: 'Train more today' }).isVisible(), `${where}: the dock has no "Train more today" after today's workout is done`);
       await reachable(page, page.locator('.tt-open'), 'Plan today with me', where);
       await clearsDock(page, where);
       await shot(page, `${where}-entry`);
@@ -274,7 +275,7 @@ try {
     await settled(page);
     const reminder = await page.getByText(/back up/i).first().isVisible().catch(() => false);
     check(reminder, `${width}x${height}: backup reminder did not show after a finished workout`);
-    await dockLabels(page, `${width}x${height}-reminder`, 'Preview workout');
+    await dockLabels(page, `${width}x${height}-reminder`, 'Start workout');
     await walkPlanner(page, `${width}x${height}-reminder`);
     check(errors.length === 0, `${width}x${height}: page errors: ${errors.join(' | ')}`);
     await page.close();
@@ -296,7 +297,8 @@ try {
     // (#512, D3) A running session: Today's dock steps aside; the resume row above is the one Resume control.
     await train.getByRole('button', { name: 'Minimize workout' }).click();
     await train.waitForSelector('.t7-hero');
-    check(await train.locator('.flow-dock').isHidden(), `${width}x${height}-running: the dock shows while a workout is open`);
+    // (batch1-1) With a workout open the dock's one button is Resume workout.
+    check(await train.locator('.flow-dock').getByRole('button', { name: 'Resume workout' }).isVisible(), `${width}x${height}-running: the dock has no Resume workout while a workout is open`);
     await shot(train, `${width}x${height}-running`);
     await train.locator('.rrow__go').click();
     await train.waitForSelector('.lg-ex');

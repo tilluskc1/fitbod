@@ -304,10 +304,10 @@ try {
     await (await cardReps(page, 1)).click();
     // #416: see the weight cell above — ControlOrMeta+ArrowRight is the cross-platform end-of-line.
     await page.keyboard.press('ControlOrMeta+ArrowRight');
-    await page.keyboard.type('999'); // 89, 899, then 8999: over the limit, so the last 9 is not typed
+    await page.keyboard.type('999'); // 89, then 899: over the 100-rep cap (ship-fix P1-7), so the last two 9s are not typed
     await (await cardReps(page, 1)).blur();
     r = await rows(page);
-    check(r[0].reps === '899', `${where} D1: capped reps leave 899 stored (${r[0].reps})`);
+    check(r[0].reps === '89', `${where} D1: capped reps leave 89 stored (${r[0].reps})`);
 
     // D2: an emptied reps cell cannot be logged.
     await (await cardReps(page, 3)).click();

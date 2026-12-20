@@ -29,30 +29,22 @@ const { chromium } = await loadPlaywright();
 // (#430) The centre button is Ask only: a workout starts from Preview workout -> Start workout. A Start
 // already on screen (the preview sheet, a switched or adapted day) is used as is.
 async function startWorkout(p) {
-  const start = p.getByRole('button', { name: 'Start workout' });
-  const preview = p.getByRole('button', { name: /^(Preview workout|Train more today)$/ });
-  // (#512, D3) Once today's workout is done Today has no dock. A new day shows once the app comes back
-  // (it re-reads the clock then); extra work the same day is a described day ("Plan today with me").
-  await start.or(preview).or(p.locator('.t7-state--done')).first().waitFor();
-  if (!(await start.or(preview).count())) {
-    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await start.or(preview).first().waitFor({ timeout: 2000 }).catch(() => {});
-  }
-  if (!(await start.or(preview).count())) {
-    // Still done today: the next planned workout is tomorrow's, so come back the next morning.
+  // (batch1-1) The dock always has one button: Start workout starts at once; once today is done it reads
+  // "Train more today", so the next planned workout is still tomorrow's: come back the next morning first.
+  const dock = p.locator('.flow-dock').getByRole('button', { name: /^(Start workout|Train more today)$/ });
+  await dock.first().waitFor();
+  if (await p.locator('.t7-state--done').count()) {
     // A reload drops the page's save-failure switch, so carry it over (the save error comes back on the next save).
     const [now, failing] = await p.evaluate(() => [Date.now(), Boolean(window.__failSaves)]);
     await p.clock.setFixedTime(new Date(now + 864e5));
     await p.reload();
     await p.waitForSelector('.t7-hero');
     if (failing) await p.evaluate(() => { window.__failSaves = true; });
-    await start.or(preview).first().waitFor();
+    await dock.first().waitFor();
   }
-  if (!(await start.first().isVisible())) {
-    await preview.first().click();
-    await p.getByRole('dialog').getByRole('button', { name: 'Start workout' }).waitFor();
-  }
-  await p.getByRole('button', { name: 'Start workout' }).first().click();
+  const label = await dock.first().innerText();
+  await dock.first().click();
+  if (/Train more today/.test(label)) await p.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
 }
 const server = await preview({ preview: { port: 4192, strictPort: false }, logLevel: 'silent' });
 const url = server.resolvedUrls.local[0];

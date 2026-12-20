@@ -56,8 +56,7 @@ try {
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       await onboard(page);
-      await page.getByRole('button', { name: 'Preview workout' }).first().click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+      await page.locator('.flow-dock').getByRole('button', { name: 'Start workout' }).first().click(); // (batch1-1) one tap starts today's day
       await page.waitForSelector('.lg-ex');
       const first = await name(page);
       // Log every set of the first exercise; each log is followed by "Skip rest" until the last.

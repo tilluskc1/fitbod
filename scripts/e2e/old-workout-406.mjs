@@ -71,10 +71,9 @@ const toToday = async (page) => {
   await page.locator('button.tab', { hasText: 'Today' }).click();
   await page.waitForSelector('.t7-hero');
 };
-/** Preview workout, then Start (#430: the only way to start). The logger is open. */
+/** (batch1-1) The dock's Start workout starts today's day at once. The logger is open. */
 async function start(page) {
-  await page.getByRole('button', { name: 'Preview workout' }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+  await page.locator('.flow-dock').getByRole('button', { name: 'Start workout' }).first().click();
   await page.waitForSelector('.lg-ex');
 }
 async function logSets(page, count) {

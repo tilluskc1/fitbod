@@ -103,11 +103,17 @@ const toToday = async (page) => {
  * next planned workout is tomorrow's: come back the next morning first. The logger is open.
  */
 async function start(page) {
-  const preview = page.getByRole('button', { name: /^(Preview workout|Train more today)$/ });
-  await preview.or(page.locator('.t7-state--done')).first().waitFor();
-  if (!(await preview.count())) await later(page, new Date(await page.evaluate(() => Date.now()) + DAY));
-  await preview.first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
+  // (batch1-1) The dock always has one button: a fresh day reads "Start workout" and starts at once; once today
+  // is done it reads "Train more today", so the next planned workout is still tomorrow's: come back first.
+  const go = page.locator('.flow-dock').getByRole('button', { name: /^(Start workout|Train more today)$/ });
+  await go.first().waitFor();
+  if (await page.locator('.t7-state--done').count()) {
+    await later(page, new Date(await page.evaluate(() => Date.now()) + DAY));
+    await go.first().waitFor();
+  }
+  const more = await go.first().innerText();
+  await go.first().click();
+  if (/Train more today/.test(more)) await page.getByRole('dialog').getByRole('button', { name: 'Start workout' }).click();
   await page.waitForSelector('.lg-ex');
 }
 async function logSets(page, count) {
@@ -133,9 +139,9 @@ async function later(page, at) {
   await page.reload();
   await page.waitForSelector('.t7-hero');
 }
-/** Today's dock steps aside while a workout is open (#512, D3): the row resumes, nothing ends, the centre button stays Ask (#430). */
+/** (batch1-1) With a workout open the dock's one button is Resume workout: the row resumes, nothing ends, the centre button stays Ask (#430). */
 async function askFirst(page, where) {
-  check(await page.locator('.today + .flow-dock').isHidden(), `${where}: the dock still shows while a workout is open`);
+  check(await page.locator('.today + .flow-dock').getByRole('button', { name: 'Resume workout' }).isVisible(), `${where}: the dock has no Resume workout while a workout is open`);
   check(await page.locator('.rrow__go').count() === 1, `${where}: no Resume on the open-workout row`);
   check(await page.getByRole('button', { name: /^(End workout|End|Finish workout)$/ }).count() === 0,
     `${where}: an End button is still on Today`);

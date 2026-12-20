@@ -161,7 +161,7 @@ async function voiceFlow(browser, where) {
   await page.evaluate(() => window.__voiceSay('what should I train today'));
   await page.evaluate(() => window.__voiceEnd());
   await page.locator('[aria-label="Coach answer"]').waitFor({ timeout: 3000 }).catch(() => check(false, `${where}: a spoken question was not answered`));
-  check(await page.getByText("Today's plan: Push").isVisible().catch(() => false), `${where}: the spoken question did not name today's plan`);
+  check(await page.getByText(/^Today's plan: /).isVisible().catch(() => false), `${where}: the spoken question did not name today's plan`);
   await shot(page, `${where}-coach-answer`);
   await page.getByRole('button', { name: 'Done' }).click();
   await page.locator('.tt-open').waitFor();
