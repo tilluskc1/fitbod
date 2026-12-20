@@ -1285,6 +1285,25 @@ textarea:focus-visible {
   font-size: 14.5px;
 }
 
+/* Day preview: each exercise with its demo photo, name over the sets line. */
+.day-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--surface-container-high);
+}
+
+.day-row .photo-fallback__label {
+  font-size: 10px;
+  line-height: 12px;
+}
+
+.day-row .photo-fallback:has(.photo-fallback__label) {
+  gap: 2px;
+}
+
 .context-row span:first-child {
   color: var(--on-surface-muted);
 }

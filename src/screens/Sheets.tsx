@@ -747,10 +747,13 @@ export function DaySheet({
       <div style={{ marginTop: 14 }}>
         {exercises.map((exercise, index) => {
           const row = (entry: WorkoutExercise, at: number) => (
-            <div className="context-row" key={`${entry.exerciseId}-${at}`}>
-              <span>{entry.name}</span>
-              <span>
-                {entry.planned.length} sets · {targetLine(entry.planned, unit, entry.exerciseId, plannedLoad(loads, history, entry.exerciseId, unit))}
+            <div className="day-row" key={`${entry.exerciseId}-${at}`}>
+              <Demo exerciseId={entry.exerciseId} name={entry.name} className="row-photo" fallbackLabel="No photo yet" />
+              <span className="row-body">
+                <strong className="row-name">{entry.name}</strong>
+                <span className="row-meta">
+                  {entry.planned.length} sets · {targetLine(entry.planned, unit, entry.exerciseId, plannedLoad(loads, history, entry.exerciseId, unit))}
+                </span>
               </span>
             </div>
           );

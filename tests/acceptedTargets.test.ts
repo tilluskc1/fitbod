@@ -35,9 +35,11 @@ test('swap-back segments keep their own accepted targets in details, Why, day an
       exerciseCount: 2, pending: 1, done: 0, profile, inSession: true, skipped: false, onReplace: noop,
       onSaveProfile: noop, onRemoveToday: noop, onReturn: noop })));
     assert.match(actions, /Exercise 2 of 2 · 1 set · 10 @ 20 kg each/);
-    const day = plain(renderToStaticMarkup(createElement(DaySheet, { name: current.name, minutes: 20,
-      exercises: current.exercises, unit: 'kg', onClose: noop })));
-    assert.match(day, /10 @ 20 kg each/);
+    const dayHtml = renderToStaticMarkup(createElement(DaySheet, { name: current.name, minutes: 20,
+      exercises: current.exercises, unit: 'kg', onClose: noop }));
+    assert.match(plain(dayHtml), /10 @ 20 kg each/);
+    // The day preview shows each exercise's demo photo on its row.
+    assert.equal(dayHtml.match(/class="day-row"><span[^>]*class="photo demo[^"]*row-photo/g)?.length, current.exercises.length);
     const trainHtml = renderToStaticMarkup(createElement(Train, { session: current, history: [], now: Date.now(),
       loadOptions: [15, 20], unit: 'kg', onMinimize: noop, onFinish: noop, onUpdateSet: noop, onLogSet: noop,
       onToggleRestPause: noop, onExtendRest: noop }));
