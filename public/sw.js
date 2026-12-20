@@ -15,8 +15,8 @@ const CACHE = `fitbod-clone-shell-v6-${BUILD_ID}`;
 const MEDIA = 'fitbod-clone-media-v1';
 const SHELL = [
   ...BUILD_ASSETS,
+  // '/' only: with cleanUrls Vercel answers /index.html with a redirect, which a page navigation refuses to use.
   '/',
-  '/index.html',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/icons/icon-192.png',

@@ -106,6 +106,14 @@ test('plan requests are not answered: time, soreness, focus, gear and plain pain
   assert.equal(coachReply('   ', context()), null);
 });
 
+test('review fixes: the app\'s own plan words still reach the planner; time words and past tense do not break a lookup', () => {
+  for (const message of ['push day', 'pull', 'quick workout', 'tired today', 'legs, my best effort']) assert.equal(coachReply(message, context()), null, message);
+  for (const message of ['how much did I bench last week?', 'last time I benched', 'how heavy was my bench yesterday']) {
+    assert.match(text(coachReply(message, context())), /Last Barbell Bench Press/, message);
+  }
+  assert.equal(coachReply('asdf qwerty', context())?.kind, 'unsure');
+});
+
 test('no model, key or network call sits behind the coach', () => {
   const source = readFileSync(new URL('../src/lib/coachAnswer.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|api[_-]?key|openai|anthropic|\/api\//i);

@@ -746,7 +746,8 @@ export default function TrainScreen({
   const repStep = holdUnit ? 5 : 1;
   const stepReps = (direction: 1 | -1) => {
     const nextReps = Math.max(1, set.reps + direction * repStep);
-    if (nextReps === set.reps || typedReps(String(nextReps), set.reps, repsCap(holdUnit)).refused) return;
+    // Stepping down from an old over-cap set (a restored backup) is always allowed; only stepping past the cap is refused.
+    if (nextReps === set.reps || (nextReps > set.reps && typedReps(String(nextReps), set.reps, repsCap(holdUnit)).refused)) return;
     setRefusal(null);
     onUpdateSet(index, focused, { reps: nextReps }, { step: true });
   };

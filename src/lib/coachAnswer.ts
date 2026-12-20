@@ -59,18 +59,21 @@ const LIFT_QUESTION = /^(?:how (?:much|many|heavy|often)|what|when|which)\b.*\b(
 const TODAY_QUESTION =
   /^(?:what|what's|whats|which)\b.*\b(?:train|training|workout|work out|lift|lifting|exercise|exercises|do|doing|plan|planned|session|on)\b.*\b(?:today|now|next|tonight)\b|(?:today's|todays) (?:workout|plan|session)|^(?:what|what's|whats) (?:should i|do i|am i|is my|is the) (?:train|training|do|doing|lift|lifting|workout|plan|next)\b|^what(?:'s| is) (?:my )?(?:workout|plan|next)\b/;
 const PROGRESS = /\b(?:how many (?:workouts|sessions|days|times)|streak|how (?:often|consistent)|this week|last week|did i (?:train|work ?out|lift)|workouts? (?:have i|did i)|how am i doing|my progress)\b/;
+const PLAN_WORDS = /\b(?:push|pull|legs?|upper|lower|full|workout|session|short|quick|long|harder|easier|tired|bis|tris|arms?|shoulders?|chest|back|core|abs)\b/;
 const MEDICAL = /\b(?:pain|injur\w*|doctor|physio|medic\w*|diet|protein|calories?|supplements?|creatine|nutrition|eat|eating|sleep|weight loss|lose weight)\b/;
 
 /** The words that carry no exercise name in a question like "how much did I bench last time?". */
 const STOP = new Set(
   ('how much many heavy did i do does my the a an on for of in at to is was were are what when which last time previous previously latest most recent '
     + 'recently should properly correctly form perform technique safely lift lifted lifting weight weights reps rep sets set use used with and or it that this me you can tell show give ago workout session '
-    + 'pr best max heaviest personal record personal one 1rm please about get got have has had often from since there any').split(' '),
+    + 'week weeks yesterday today tonight monday tuesday wednesday thursday friday saturday sunday month ago pr best max heaviest personal record personal one 1rm please about get got have has had often from since there any').split(' '),
 );
 const SYNONYMS: Record<string, string[]> = { db: ['dumbbell'], bb: ['barbell'], ohp: ['overhead', 'press'], rdl: ['romanian', 'deadlift'], kb: ['kettlebell'] };
 
 const stem = (word: string) => (word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word);
-const wordsOf = (text: string): string[] => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(stem);
+// "benched" and "squatted" name the lift: strip the past-tense ending (and a doubled consonant).
+const past = (word: string) => (word.length > 5 && word.endsWith('ed') ? word.slice(0, -2).replace(/([^aeiou])\1$/, '$1') : word);
+const wordsOf = (text: string): string[] => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(past).map(stem);
 
 /** The exercise words in a question, with short forms spelled out; empty when none is named. */
 export function exerciseWords(question: string): string[] {
@@ -241,11 +244,11 @@ export function coachReply(text: string, context: CoachContext): CoachReply | nu
   if (SWAP.test(clean)) return swapReply(text);
   // Pain alone keeps its own stop (nothing is built around it), as it always has.
   if (parsed.pain) return null;
-  if (BEST.test(clean) && /\b(?:my|did i|have i)\b/.test(clean) && exerciseWords(text).length > 0) return lastLift(text, context);
+  if (BEST.test(clean) && /\b(?:my|did i|have i)\b/.test(clean) && exerciseWords(text).length > 0 && !planAsked) return lastLift(text, context);
   if (LAST.test(clean) && (LIFT_QUESTION.test(clean) || /^(?:last|previous|my last)\b/.test(clean) || exerciseWords(text).length > 0) && !planAsked) {
     return lastLift(text, context);
   }
-  if (/^(?:how (?:much|many|heavy)) .*\b(?:did i|have i)\b/.test(clean) && !PROGRESS.test(clean) && !planAsked) return lastLift(text, context);
+  if (/^(?:how (?:much|many|heavy)) .*\b(?:did i|have i|was my|were my)\b/.test(clean) && !PROGRESS.test(clean) && !planAsked) return lastLift(text, context);
   if (TODAY_QUESTION.test(clean) && !planAsked) return todaysPlan(context);
   if (PROGRESS.test(clean) && looksLikeQuestion(text) && !planAsked) return progress(context);
   if (/^how (?:do|to|should|can) /.test(clean) && !planAsked) {
@@ -254,6 +257,7 @@ export function coachReply(text: string, context: CoachContext): CoachReply | nu
   }
   // A question the rules above could not answer, or words with nothing the planner can read in them.
   if (looksLikeQuestion(text) && !planAsked) return unsure(text);
-  if (Object.keys(parsed).length === 0) return unsure(text);
+  // Nothing readable, but in the app's own plan words ("push", "quick workout", "tired today"): the planner takes it as before.
+  if (Object.keys(parsed).length === 0) return PLAN_WORDS.test(clean) ? null : unsure(text);
   return null;
 }
