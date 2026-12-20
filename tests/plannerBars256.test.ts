@@ -18,6 +18,7 @@ test('the tab bar steps aside while the planner is open on Today', () => {
 
 test("every planner step and the summary keep their actions in the pinned bar", () => {
   const talk = read('src/components/TodayTalk.tsx');
+  // The coach's answer card (ship-fix, P0-1) uses `tt-bar tt-bar--flow`: in the flow, not pinned.
   assert.equal(talk.split('<div className="tt-bar">').length - 1, 2);
   const bar = rule('.tt-bar');
   assert.match(bar, /position: sticky/);

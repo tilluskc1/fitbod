@@ -109,12 +109,12 @@ async function voiceFlow(browser, where) {
   check(micBox.width <= 44 && micBox.height <= 44, `${where}: mic is ${micBox.width}x${micBox.height}, want small (<=44px)`);
   check(Math.abs(micBox.y - openBox.y) < openBox.height, `${where}: mic not beside the main entry`);
   // (#506) The R2 disclosure moved off Today into the listening sheet itself.
-  check(!(await page.getByText("Voice uses your browser's speech service.").isVisible().catch(() => false)), `${where}: R2 disclosure still on Today`);
+  check(!(await page.getByText("Voice uses your browser's speech service").isVisible().catch(() => false)), `${where}: R2 disclosure still on Today`);
   await shot(page, `${where}-today`);
 
   // Heard: a sentence with sore (not pain) and a cardio word goes to the "heard you" card.
   await openListening(page, mic);
-  check(await page.getByText("Voice uses your browser's speech service.").isVisible(), `${where}: R2 disclosure not shown in the listening sheet`);
+  check(await page.getByText("Voice uses your browser's speech service, which may send what you say to its provider.").isVisible(), `${where}: R2 disclosure not shown in the listening sheet`);
   await shot(page, `${where}-listening`);
   await page.evaluate(() => window.__voiceSay('thirty minutes, lower back is a bit sore, some biking and upper body'));
   await page.evaluate(() => window.__voiceEnd());
@@ -153,6 +153,25 @@ async function voiceFlow(browser, where) {
   await shot(page, `${where}-pain`);
   await page.locator('.tt-nav .secondary').click(); // "Back" from sore (index 1) to time (index 0)
   await page.locator('.tt-nav .secondary').click(); // "Cancel" from time (index 0) closes the planner
+  await page.locator('.tt-open').waitFor();
+
+  // (ship-fix, P0-1) A spoken question is answered from the lifter's own data, never "Didn't catch that"; spoken
+  // noise that is not a question still is.
+  await openListening(page, mic);
+  await page.evaluate(() => window.__voiceSay('what should I train today'));
+  await page.evaluate(() => window.__voiceEnd());
+  await page.locator('[aria-label="Coach answer"]').waitFor({ timeout: 3000 }).catch(() => check(false, `${where}: a spoken question was not answered`));
+  check(await page.getByText("Today's plan: Push").isVisible().catch(() => false), `${where}: the spoken question did not name today's plan`);
+  await shot(page, `${where}-coach-answer`);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.locator('.tt-open').waitFor();
+  await openListening(page, mic);
+  await page.evaluate(() => window.__voiceSay('asdf qwerty'));
+  await page.evaluate(() => window.__voiceEnd());
+  await page.getByRole('heading', { name: "Didn't catch that" }).waitFor();
+  await page.getByRole('button', { name: 'Use the chips instead' }).click();
+  await page.locator('.tt h2:has-text("How long do you have?")').waitFor();
+  await page.locator('.tt-nav .secondary').click();
   await page.locator('.tt-open').waitFor();
 
   // A silent timeout (no result at all) offers Try again / Use the chips instead; the mic stays.
@@ -343,7 +362,7 @@ async function homeScreenApp(browser, where, { width = 390, height = 844 } = {})
   check(!(await page.locator('.tt-mic').isVisible().catch(() => false)), `${where}: mic shown in the Home Screen app`);
   check(await page.getByText("Voice works in Safari, not the Home Screen app. Type here instead.").isVisible(),
     `${where}: no Home Screen app voice line`);
-  check(!(await page.getByText("Voice uses your browser's speech service.").isVisible().catch(() => false)), `${where}: speech-service hint on Today`);
+  check(!(await page.getByText("Voice uses your browser's speech service").isVisible().catch(() => false)), `${where}: speech-service hint on Today`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check(!overflow, `${where} ${width}x${height}: sideways scroll with the Home Screen app line shown`);
   await shot(page, `${where}-${width}x${height}-today`);

@@ -24,6 +24,7 @@ import BodyMap from './BodyMap';
 import { talkMapMuscles } from '../lib/bodyMap';
 import type { Shade } from '../lib/bodyMap';
 import { track } from '../lib/events';
+import type { CoachReply } from '../lib/coachAnswer';
 
 interface Props {
   profile: Profile;
@@ -60,6 +61,11 @@ interface Props {
   onAskHandled?: (id: number) => void;
   /** (#430) Voice was refused or is missing: the centre Ask shows its question mark from then on. */
   onMicBlocked?: (reason: BlockedReason) => void;
+  /**
+   * (ship-fix, P0-1) The coach's reading of a typed or spoken message from the lifter's own data. A reply is
+   * shown instead of building a day; null means a plan request, which builds as before.
+   */
+  reply?: (text: string) => CoachReply | null;
 }
 
 export interface TalkAsk {
@@ -85,7 +91,7 @@ const minutesLabel = (minutes: number) => (minutes === 60 ? '1 hr' : `${minutes}
  * of answering builds the same day. (#426) The mic is a second way to fill that same sentence —
  * `VoiceSheet` only transcribes; it never parses on its own.
  */
-export default function TodayTalk({ profile, plannedName, todayName, plannedAreas, plannedFocus, savedGear, savedMinutes, base, preview, onStart, onActive, openAsk = 0, shade = {}, ask = null, onAskHandled, onMicBlocked }: Props) {
+export default function TodayTalk({ profile, plannedName, todayName, plannedAreas, plannedFocus, savedGear, savedMinutes, base, preview, onStart, onActive, openAsk = 0, shade = {}, ask = null, onAskHandled, onMicBlocked, reply }: Props) {
   const [step, setStep] = useState<Question | 'summary' | null>(null);
   const [text, setText] = useState('');
   // Answers sit on top of the text, so typing more never undoes them (see `tapsAfterEdit`).
@@ -104,6 +110,8 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
   // (a long-standing WebKit restriction), so a failure there gets its own, accurate hint.
   const standalone = typeof window === 'undefined' ? false : currentDevice().standalone;
   const voiceRecognitionRef = useRef<SpeechRecognitionLike | undefined>(undefined);
+  // (ship-fix, P0-1) The coach's answer to the last message, shown in place of a built day.
+  const [answered, setAnswered] = useState<{ text: string; reply: CoachReply } | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const said = composeTalk(base, text, taps);
   const talk = { ...said, pain: painStops(pain, text, said.pain) };
@@ -114,6 +122,9 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
     onActive?.(step !== null);
     return () => onActive?.(false);
   }, [step, onActive]);
+  useLayoutEffect(() => {
+    if (answered) titleRef.current?.focus();
+  }, [answered]);
   // (#439) Focus the step's own heading synchronously, in the same commit as the step change, not
   // on a later animation frame: a `requestAnimationFrame` callback here could still be pending when
   // a tap (or a test's `.focus()`) lands on the new step's own text box right after the step opens,
@@ -147,8 +158,23 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
     setStep(next);
     if (next !== 'summary') setBuilt(null);
   };
+  /**
+   * (ship-fix, P0-1) Show the coach's answer when the message is a question the coach can answer, or one it
+   * cannot (said plainly). `accept` lets voice keep "Didn't catch that" for noise that is not a question.
+   */
+  const answerFor = (value: string, accept: (found: CoachReply) => boolean = () => true): boolean => {
+    const found = value.trim() ? reply?.(value) : null;
+    if (!found || !accept(found)) return false;
+    setAnswered({ text: value.trim(), reply: found });
+    setText('');
+    setStep(null);
+    setBuilt(null);
+    setVoiceOpen(false);
+    return true;
+  };
   /** Build from the answers so far; pain or nothing to train sends the lifter to that question instead. */
   const build = () => {
+    if (answerFor(text)) return;
     if (talk.pain) return go('sore');
     if (talk.train.length === 0) return go('train');
     const day = preview(talk);
@@ -170,6 +196,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
   // each handler seeds them from the transcript and then reuses the exact path that already
   // existed (go/build/preview), so a voice-built day is never built by different logic.
   const voiceConfirm = (transcript: string) => {
+    if (answerFor(transcript)) return;
     const nextTaps = tapsAfterEdit(taps, text, transcript);
     const said = composeTalk(base, transcript, nextTaps);
     const finalTalk = { ...said, pain: painStops(pain, transcript, said.pain) };
@@ -219,6 +246,25 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
     onAskHandled?.(ask.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask?.id]);
+
+  if (answered) {
+    const { reply: said, text: asked } = answered;
+    return (
+      <section className="t7-card tt" aria-label="Coach answer">
+        <span className="tt-badge">{said.kind === 'unsure' ? 'Not something I can answer' : 'From your own data'}</span>
+        <h2 ref={titleRef} tabIndex={-1}>{said.title}</h2>
+        <p className="tt-hint">You asked: “{asked}”</p>
+        <div className="tt-why">
+          {said.lines.map((line) => <p key={line}>{line}</p>)}
+        </div>
+        {/* Flows after the answer (not pinned): a long answer is never hidden behind its own buttons. */}
+        <div className="tt-bar tt-bar--flow">
+          <button type="button" className="pill-primary" onClick={() => { setAnswered(null); go('time'); }}>Plan today with me</button>
+          <button type="button" className="secondary" onClick={() => setAnswered(null)}>Done</button>
+        </div>
+      </section>
+    );
+  }
 
   if (step === null) {
     const micAvailable = !micBlocked && voiceSupported();
@@ -287,6 +333,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
             taps={taps}
             text={text}
             recognition={voiceRecognitionRef.current}
+            onAnswer={(transcript) => answerFor(transcript, (found) => found.kind !== 'unsure' || found.asked)}
             onConfirm={voiceConfirm}
             onEditSlot={voiceEditSlot}
             onPain={voicePain}
@@ -460,7 +507,12 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
           {index === 0 ? 'Cancel' : 'Back'}
         </button>
         <button type="button" className="pill-primary" disabled={blocked}
-          onClick={() => (last ? build() : go(QUESTIONS[index + 1]))}>
+          onClick={() => {
+            // A message typed in "Or just tell me" is read before Next moves on, never silently skipped.
+            if (question === 'time' && answerFor(text)) return;
+            if (last) build();
+            else go(QUESTIONS[index + 1]);
+          }}>
           {last ? 'Build my day' : 'Next'}
         </button>
       </div>

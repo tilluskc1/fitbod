@@ -136,6 +136,7 @@ import
  { EXERCISES, exerciseById } from './data/exercises';
 import
  { rankedReplacements } from './lib/replacements';
+import { coachReply } from './lib/coachAnswer';
 import
  type {
   AppState,
@@ -2565,6 +2566,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
                 ask={talkAsk}
                 onAskHandled={(id) => setTalkAsk((pendingAsk) => (pendingAsk?.id === id ? null : pendingAsk))}
                 onMicBlocked={() => setVoiceBlocked(true)}
+                reply={(message) => coachReply(message, {
+                  history: state.history,
+                  now: new Date(),
+                  unit: unitOf(profile),
+                  daysPerWeek: profile.daysPerWeek,
+                  plannedName: slot.name,
+                  today: todayExercises.map((exercise) => ({ name: exercise.name, sets: exercise.planned.length, reps: exercise.planned[0]?.reps ?? 0 })),
+                  todayMinutes: todayDay.minutes,
+                })}
               />
             ) : undefined}
             composing={composing}

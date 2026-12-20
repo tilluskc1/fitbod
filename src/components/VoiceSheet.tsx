@@ -24,6 +24,8 @@ interface Props {
    * has no local click to start from either; this sheet then arms its own on mount.
    */
   recognition?: SpeechRecognitionLike;
+  /** (ship-fix, P0-1) A transcript the coach answers (a question, or a swap): true when it was handled, so no plan is read from it. */
+  onAnswer?: (transcript: string) => boolean;
   /** "Yes": build from this transcript, unedited. */
   onConfirm: (transcript: string) => void;
   /** Tapped one of the four slots: open that question, seeded with this transcript. */
@@ -60,7 +62,7 @@ const STALL_MS = 12000;
  * back to the chips. It parses nothing itself; every reading goes through `talkParse`/`composeTalk`,
  * the same engine typed text already uses, so voice can never disagree with typing.
  */
-export default function VoiceSheet({ base, profile, taps, text, recognition, onConfirm, onEditSlot, onPain, onFallback, onBlocked, onClose, askTitle }: Props) {
+export default function VoiceSheet({ base, profile, taps, text, recognition, onAnswer, onConfirm, onEditSlot, onPain, onFallback, onBlocked, onClose, askTitle }: Props) {
   const [stage, setStage] = useState<Stage>('listening');
   const [live, setLive] = useState('');
   const [finalText, setFinalText] = useState('');
@@ -145,6 +147,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
         return;
       }
       setFinalText(text);
+      if (onAnswer?.(text)) return;
       const parsed = talkParse(text);
       if (parsed.pain) {
         onPain(text);
@@ -223,13 +226,13 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onC
             <span className="tt-voice-eq"><i /><i /><i /></span>
           </div>
           <p className="tt-voice-transcript" aria-live="polite">
-            {live || (listening ? 'Say how long, what’s sore, and what to train.' : 'Starting the mic… allow it if asked.')}
+            {live || (listening ? 'Say how long, what’s sore, and what to train. Or ask about your last lift.' : 'Starting the mic… allow it if asked.')}
           </p>
           <button type="button" className="tt-voice-stop" onClick={() => recognitionRef.current?.stop()}>
             <span className="tt-stopsq" aria-hidden="true" />
             Stop
           </button>
-          <p className="tt-hint">Voice uses your browser's speech service.</p>
+          <p className="tt-hint">Voice uses your browser's speech service, which may send what you say to its provider.</p>
         </div>
       </Sheet>
     );

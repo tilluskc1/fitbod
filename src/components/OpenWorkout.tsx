@@ -328,7 +328,7 @@ export function WorkoutAskSheet({
       </div>
       <p className="divider-label">Or ask about today's plan</p>
       <AskInput voice={voice} onVoice={onVoice} onText={onText} />
-      <p className="tt-hint ask-hint">Voice answers questions and plan requests. It can't log sets.</p>
+      <p className="tt-hint ask-hint">Answers come from your own logs. There's no AI chat, and it can't log sets.</p>
     </Sheet>
   );
 }
@@ -354,7 +354,7 @@ export function TypedAskSheet({
   };
   return (
     <Sheet title={ASK_TITLE} onClose={onClose}>
-      <p className="sheet-copy">Type how long, what's sore, and what to train.</p>
+      <p className="sheet-copy">Type how long, what's sore, and what to train. Or ask about your last lift or today's plan. There's no AI chat here: answers come from your own logs.</p>
       <form onSubmit={submit}>
         <div className="search-wrap">
           <PencilIcon />
@@ -362,7 +362,7 @@ export function TypedAskSheet({
             className="search"
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="e.g. 30 min, sore legs"
+            placeholder="e.g. 30 min, sore legs, or last bench"
             aria-label="Tell me what you want to do"
             maxLength={200}
           />
