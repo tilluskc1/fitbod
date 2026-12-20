@@ -105,10 +105,14 @@ test('#103: a cleared or 0 load on a logged loaded set is held, then reverted to
 });
 
 test('#109: reps or seconds above the limit are never stored, live or in history, and state still loads', async () => {
-  const { MAX_REPS } = await import('../src/lib/validate.ts');
+  const { MAX_SET_REPS } = await import('../src/lib/validate.ts');
   const typed = updatePerformedSet(session(), 0, 0, { reps: 5000 }, NOW);
   assert.equal(typed.exercises[0].performed[0].reps, 8);
-  assert.equal(updatePerformedSet(session(), 0, 0, { reps: MAX_REPS }, NOW).exercises[0].performed[0].reps, MAX_REPS);
+  // (ship-fix, P1-7) One set takes up to 100 reps; 101, 1000 and negatives never reach the record.
+  assert.equal(updatePerformedSet(session(), 0, 0, { reps: MAX_SET_REPS }, NOW).exercises[0].performed[0].reps, MAX_SET_REPS);
+  assert.equal(updatePerformedSet(session(), 0, 0, { reps: MAX_SET_REPS + 1 }, NOW).exercises[0].performed[0].reps, 8);
+  assert.equal(updatePerformedSet(session(), 0, 0, { reps: 1000 }, NOW).exercises[0].performed[0].reps, 8);
+  assert.equal(updatePerformedSet(session(), 0, 0, { reps: -3 }, NOW).exercises[0].performed[0].reps, 8);
   assert.equal(validateState({ ...EMPTY_STATE, profile, current: typed }).ok, true);
   const done = completeSession(updatePerformedSet(session(), 0, 0, { done: true }, NOW), { early: true, now: NOW });
   const corrected = applyCorrection({ ...EMPTY_STATE, profile, history: [done], current: null }, 's-1', 0, 0, { reps: 5000 }, NOW);
@@ -122,8 +126,13 @@ test('#109: typing 5-0-0-0 into a history reps field ends on the reps held at fo
   assert.deepEqual(results.at(-1), { reps: 8, refused: true }, 'the refused keystroke reverts to the focus value, not 500');
   assert.deepEqual(results[2], { reps: 500, refused: false });
   assert.deepEqual(typedReps('', 8), { reps: 0, refused: false }, 'clearing still means 0');
-  assert.equal(repsLimitMessage(false), 'Reps go up to 1000. That entry was not saved.');
-  assert.equal(repsLimitMessage(true), 'Seconds go up to 1000. That entry was not saved.');
+  assert.equal(repsLimitMessage(false), 'Reps go up to 100. That entry was not saved.');
+  assert.equal(repsLimitMessage(true), 'Seconds go up to 600. That entry was not saved.');
+  // The screens pass their own cap: 100 reps, 600 seconds; negatives and fractions are never kept as typed.
+  assert.deepEqual(typedReps('1000', 8, 100), { reps: 8, refused: true });
+  assert.deepEqual(typedReps('100', 8, 100), { reps: 100, refused: false });
+  assert.deepEqual(typedReps('-4', 8, 100), { reps: 8, refused: true });
+  assert.deepEqual(typedReps('7.9', 8, 100), { reps: 7, refused: false });
 });
 
 test('#109: a 5000 kg weight patched with done on an unloaded set is refused whole, not logged at 0', () => {

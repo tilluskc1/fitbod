@@ -1,8 +1,8 @@
 import type { AppState, PerformedSet, SetupChoice, WorkoutExercise, WorkoutRecord } from '../types.ts';
-import { needsLoad } from '../data/flagship.ts';
+import { needsLoad, setUnit } from '../data/flagship.ts';
 import { advanceAfterFinish } from './sequence.ts';
 import { dayKey, withoutCustomDay } from './plan.ts';
-import { MAX_PAUSE_MS, MAX_REPS, MAX_WEIGHT } from './validate.ts';
+import { MAX_PAUSE_MS, MAX_WEIGHT, repsCap } from './validate.ts';
 import { unpair } from './supersets.ts';
 
 function cleanNumber(value: number, fallback = 0): number {
@@ -365,7 +365,8 @@ export function updatePerformedSet(
   const next = copyRecord(session);
   const set = next.exercises[exerciseIndex].performed[setIndex];
   set.weight = weight;
-  if (patch.reps !== undefined && !(patch.reps > MAX_REPS)) set.reps = cleanNumber(patch.reps);
+  // Reps past the screens' cap (100, or a 10 minute hold) are never stored, so one can't carry into later sets.
+  if (patch.reps !== undefined && !(patch.reps > repsCap(setUnit(exercise.exerciseId) === 'seconds')) && !(patch.reps < 0)) set.reps = cleanNumber(patch.reps);
   if (patch.done !== undefined) {
     set.done = patch.done;
     if (patch.done) set.completedAt = patch.completedAt ?? now;

@@ -5,7 +5,7 @@ import { gymPatch, showsMyGym } from '../data/gymItems';
 import MyGymSheet from '../components/MyGymSheet';
 import { gymSummary } from '../lib/myGym';
 import { calibrationInputValue, dumbbellLoadsPatch, formatWeight, loadLimitMessage, loadsInputText, overLoadLimit, parseLoads, toKg, unitLabel, unitOf } from '../lib/units';
-import { MAX_REPS } from '../lib/validate';
+import { repsCap } from '../lib/validate';
 import type { Profile, Unit, WorkoutExercise } from '../types';
 import { lastPerformance } from '../lib/plan';
 import { plannedLoad } from '../lib/liveProgression';
@@ -665,7 +665,7 @@ function SetAllForm({ exerciseId, pending, unit, start, onApply, onBack }: {
   const kg = mode === 'none' ? 0 : weightText === '' || !Number.isFinite(typed) || typed < 0 ? null : toKg(typed, unit);
   const tooHeavy = kg !== null && overLoadLimit([kg]);
   // A loaded movement can't be logged at 0, so it can't be set to 0 for every remaining set either.
-  const ready = kg !== null && !tooHeavy && !(kg <= 0 && needsLoad(exerciseId)) && reps > 0 && reps <= MAX_REPS;
+  const ready = kg !== null && !tooHeavy && !(kg <= 0 && needsLoad(exerciseId)) && reps > 0 && reps <= repsCap(seconds);
   const loadLabel = `Weight (${unitLabel(unit)}${mode === 'each' ? ' each' : mode === 'total' ? ' total' : ''})`;
   return (
     <div className="set-all" role="group" aria-label="Set all remaining sets">
@@ -687,7 +687,7 @@ function SetAllForm({ exerciseId, pending, unit, start, onApply, onBack }: {
             <Icon name="remove" size={20} />
           </button>
           <output aria-live="polite">{reps}</output>
-          <button onClick={() => setReps((value) => Math.min(MAX_REPS, value + 1))} disabled={reps >= MAX_REPS}
+          <button onClick={() => setReps((value) => Math.min(repsCap(seconds), value + 1))} disabled={reps >= repsCap(seconds)}
             aria-label={seconds ? 'Increase seconds' : 'Increase reps'}>
             <Icon name="add" size={20} />
           </button>

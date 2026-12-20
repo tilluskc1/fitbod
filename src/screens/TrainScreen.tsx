@@ -19,6 +19,7 @@ import { nearestLoad, suggestedFirstLoad } from '../lib/firstLoad';
 import { availableLoads, exercisePerformances } from '../lib/progression';
 import { setCallout } from '../lib/setCallout';
 import { weightSteps } from '../lib/weightSteps';
+import { repsCap } from '../lib/validate';
 import { calibrationInputValue, loadLimitMessage, loadValue, repsLimitMessage, typedLoad, typedReps, unitLabel } from '../lib/units';
 import { restClockLabel, restReason, restRole, restRuleText } from '../lib/sessionTime';
 import { leadCompoundId } from '../lib/progression';
@@ -598,7 +599,7 @@ export default function TrainScreen({
   /** A reps (or seconds) keystroke; above the limit it is capped or refused, as a load is. */
   const typeReps = (set: PerformedSet, setIndex: number, key: string, text: string, typed: boolean): CellAnswer => {
     if (!/^\d*$/.test(text)) return 'block';
-    const next = typedReps(text, set.reps);
+    const next = typedReps(text, set.reps, repsCap(holdUnit));
     if (next.refused) return refuse(setIndex, key, repsLimitMessage(holdUnit), { reps: set.reps }, typed);
     setRefusal(null);
     onUpdateSet(index, setIndex, { reps: next.reps }, next.reps <= 0 ? { revert: 'emptied' } : {});
@@ -745,7 +746,7 @@ export default function TrainScreen({
   const repStep = holdUnit ? 5 : 1;
   const stepReps = (direction: 1 | -1) => {
     const nextReps = Math.max(1, set.reps + direction * repStep);
-    if (nextReps === set.reps || typedReps(String(nextReps), set.reps).refused) return;
+    if (nextReps === set.reps || typedReps(String(nextReps), set.reps, repsCap(holdUnit)).refused) return;
     setRefusal(null);
     onUpdateSet(index, focused, { reps: nextReps }, { step: true });
   };

@@ -60,6 +60,13 @@ const MAX_LOAD_ENTRIES = 200;
 export const MAX_WEIGHT = 2000;
 /** The most reps (or seconds held) the loader accepts; every reps entry refuses above it (#109). */
 export const MAX_REPS = 1000;
+/**
+ * What the screens accept for one set: 100 reps, or a 10 minute hold. The loader above still reads up to
+ * MAX_REPS so a backup made before this limit restores whole (a limit here must never lock the app).
+ */
+export const MAX_SET_REPS = 100;
+export const MAX_HOLD_SECONDS = 600;
+export const repsCap = (seconds: boolean): number => (seconds ? MAX_HOLD_SECONDS : MAX_SET_REPS);
 /** (#390) The most paused time one clock can hold: 24 h. Writers clamp to it; the loader drops anything else. */
 export const MAX_PAUSE_MS = 86_400_000;
 /** The longest rest countdown the loader accepts, in seconds. */

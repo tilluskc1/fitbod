@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { loadModeOf, NEEDS_LOAD_REASON, needsLoad, setText, setUnit } from '../data/flagship';
+import { repsCap } from '../lib/validate';
 import {
   calibrationInputValue, correctionBlur, correctionKeystroke, loadLimitMessage, repsLimitMessage, typedReps, unitLabel,
 } from '../lib/units';
@@ -439,7 +440,7 @@ export default function ProgressScreen({
                                   onFocus={() => { focusedReps.current = set.reps; }}
                                   onBlur={() => { focusedReps.current = null; }}
                                   onChange={(event) => {
-                                    const next = typedReps(event.target.value, focusedReps.current ?? set.reps);
+                                    const next = typedReps(event.target.value, focusedReps.current ?? set.reps, repsCap(timed));
                                     onCorrect(workout.id, exerciseIndex, setIndex, { reps: next.reps },
                                       next.refused ? repsLimitMessage(timed) : undefined);
                                   }}

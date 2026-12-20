@@ -1,5 +1,5 @@
 import type { Profile, Unit } from '../types.ts';
-import { MAX_REPS, MAX_WEIGHT } from './validate.ts';
+import { MAX_REPS, MAX_WEIGHT, repsCap } from './validate.ts';
 
 export const KG_PER_LB = 0.45359237;
 
@@ -56,14 +56,16 @@ export function typedLoad(text: string, unit: Unit, focused: number): { kg: numb
 }
 
 /** A typed reps or seconds value. Above the limit it is refused and falls back to `focused`, as a load does (#109). */
-export function typedReps(text: string, focused: number): { reps: number; refused: boolean } {
-  const reps = Number(text) || 0;
-  return reps > MAX_REPS ? { reps: focused, refused: true } : { reps, refused: false };
+export function typedReps(text: string, focused: number, max: number = MAX_REPS): { reps: number; refused: boolean } {
+  const typed = Number(text) || 0;
+  // Negative, fractional or past the cap: the value held when the field was focused stays (a blank or 0 is a draft).
+  if (typed < 0 || typed > max) return { reps: focused, refused: true };
+  return { reps: Math.trunc(typed), refused: false };
 }
 
 /** Shown wherever a typed reps or seconds value is refused for being above the limit. */
 export function repsLimitMessage(seconds: boolean): string {
-  return `${seconds ? 'Seconds' : 'Reps'} go up to ${MAX_REPS}. That entry was not saved.`;
+  return `${seconds ? 'Seconds' : 'Reps'} go up to ${repsCap(seconds)}. That entry was not saved.`;
 }
 
 /**
