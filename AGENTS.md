@@ -99,7 +99,7 @@ Cost here is mostly a long chat re-reading itself, plus each agent's start-up. K
 - **Before any reviewer is dispatched:**
   - Merge `main` into the branch.
   - Check the diff against every "default picked by product" line (lesson 21).
-  - Run `npm test`, `npm run lint` and the full `npm run e2e`. A re-review costs a whole new agent.
+  - Run the checks for the change's class (small fix or major revamp) in `docs/agents/story-contract.md`, "Which checks to run", and have `checks` green on the pushed SHA. A re-review costs a whole new agent.
 - **Lean toolset.** `.claude/settings.json` turns off the plugins this repo never uses. Account connectors stay on, because the owner uses them for other work. A dev chat never loads a connector tool it does not need.
 - Batch shell work: one script per step (merge, shoot, post), not one tool call per command.
 
