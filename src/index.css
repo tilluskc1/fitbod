@@ -2717,6 +2717,14 @@ body {
   gap: 12px;
 }
 
+/* (ship-fix) A 40-character name with no spaces wraps instead of running off a 360px screen. */
+.today__greeting > div:first-child {
+  min-width: 0;
+}
+.today__name {
+  overflow-wrap: anywhere;
+}
+
 .today__hello {
   font-size: 15px;
   line-height: 18px;
@@ -6015,6 +6023,7 @@ button.aw-exercise__name-btn {
   /* (#514) A 44px touch box around the name; the negative margins keep the line where it was. */
   display: inline-block;
   min-width: 44px;
+  max-width: 100%;
   min-height: 44px;
   padding-block: 5px;
   margin-block: -5px;

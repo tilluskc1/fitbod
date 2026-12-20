@@ -49,7 +49,8 @@ function AlertGlyph({ kind }: { kind: 'headsUp' | 'problem' }) {
  * What a toast keeps clear of: the tab bar and its raised Start, a docked primary button (Preview,
  * Finish), the logger's dock and the recap's buttons. A secondary link in a dock may sit under it.
  */
-const FLOORS = '.tabbar, .tab-action, .flow-dock .pill-primary, .flow-dock .primary, .save-bar, .lg-dock, .recap-actions';
+const FLOORS = '.tabbar, .tab-action, .flow-dock .pill-primary, .flow-dock .primary, .save-bar, .lg-dock, .recap-actions, .recap-backup';
+// (ship-fix) .recap-backup: the first-backup offer sits in the recap's flow, and the toast covered "Back up now".
 const GAP = 12;
 
 /** Where the toast sits: 12px above the highest bottom control in the lower half of the frame. */
