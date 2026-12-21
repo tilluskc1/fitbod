@@ -930,7 +930,8 @@ textarea:focus-visible {
   color: var(--muted);
 }
 
-.plan-upnext {
+.card.plan-upnext {
+  /* .card (written later) would otherwise repaint this sky card dark in dark mode: dark text on dark. */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1055,7 +1056,7 @@ textarea:focus-visible {
 .kicker {
   display: block;
   font-size: 12px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   color: var(--on-surface-variant);
   margin-bottom: 8px;
 }
@@ -1393,7 +1394,7 @@ textarea:focus-visible {
 
 .recap-kicker {
   font-size: 12px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0;
   color: var(--on-surface-muted);
 }
 
@@ -1757,7 +1758,7 @@ textarea:focus-visible {
   right: -4px;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   padding: 1px 4px;
   border-radius: 999px;
   background: var(--sky);
@@ -1901,7 +1902,7 @@ textarea:focus-visible {
 
 .logo {
   font-size: 14px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0;
   color: var(--on-surface-muted);
 }
 
@@ -2039,7 +2040,7 @@ textarea:focus-visible {
 .setup-label {
   display: block;
   font-size: 12px;
-  letter-spacing: 0.09em;
+  letter-spacing: 0;
   color: var(--on-surface-variant);
   margin-top: 22px;
 }
@@ -3968,7 +3969,7 @@ body {
 
 .splash__brand {
   font-size: 12px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0;
   font-weight: 600;
   color: #ffffff;
 }
@@ -4225,8 +4226,7 @@ body {
   margin: 0 0 8px 16px;
   font-size: 15px;
   font-weight: 600;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
   color: var(--on-surface-variant);
 }
 
@@ -5172,8 +5172,7 @@ button.aw-exercise__name-btn {
   padding: 6px 4px 4px;
   font-size: 12px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
   color: var(--on-surface-variant);
 }
 
@@ -5545,7 +5544,7 @@ button.aw-exercise__name-btn {
    Markers differ by shape, not only colour: filled check, outlined plan, dashed miss, tinted rest. */
 .wk-card { background: var(--sky); color: var(--on-sky); border-radius: var(--radius-card); padding: 18px; }
 .wk-card__h { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 30px; }
-.wk-card__eb { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.2; }
+.wk-card__eb { font-size: 12px; font-weight: 600; letter-spacing: 0; line-height: 1.2; }
 .wk-card__chip {
   display: inline-flex;
   align-items: center;
@@ -5615,8 +5614,7 @@ button.aw-exercise__name-btn {
 .wk-how h2 {
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--on-surface-muted);
   line-height: 1.2;
 }
@@ -5868,7 +5866,7 @@ button.aw-exercise__name-btn {
    Composer and preview from the approved mockup (today-talk.html), in the app's tokens. */
 .tt { display: grid; gap: 12px; }
 .tt h2 { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
-.tt-badge { display: inline-block; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-text); font-weight: 600; }
+.tt-badge { display: inline-block; font-size: 12px; letter-spacing: 0; color: var(--accent-text); font-weight: 600; }
 .tt-open { padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; text-align: left; font: inherit; color: var(--on-surface); }
 .tt-open b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
 .tt-open small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
@@ -5944,7 +5942,7 @@ button.aw-exercise__name-btn {
 .tt-ex b { display: block; font-weight: 500; font-size: 15.5px; }
 .tt-ex__meta { display: block; font-size: 13px; color: var(--muted); }
 .tt-ex__sets { font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tt-tag { display: inline-block; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--btn); color: var(--on-btn); margin-left: 6px; vertical-align: 2px; }
+.tt-tag { display: inline-block; font-size: 12px; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; background: var(--btn); color: var(--on-btn); margin-left: 6px; vertical-align: 2px; }
 .tt-week { background: var(--sky); color: var(--on-sky); border-radius: var(--radius-card); padding: 16px 18px; display: grid; gap: 4px; font-size: 14px; }
 .tt-week b { font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .tt-chev { transition: none; } }
@@ -6022,7 +6020,7 @@ button.aw-exercise__name-btn {
   background: var(--surface-container-high);
   text-align: left;
 }
-.tt-voice-slot__label { flex: none; width: 48px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.tt-voice-slot__label { flex: none; width: 48px; font-size: 12px; letter-spacing: 0; color: var(--muted); }
 .tt-voice-slot__value { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; color: var(--on-surface); }
 .tt-voice-slot .ms { flex: none; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
@@ -6108,8 +6106,7 @@ button.aw-exercise__name-btn {
 .lg-warm-tag {
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 /* (#292) The name on Today is a plain-looking button into Settings. */
