@@ -40,6 +40,10 @@ test('swap-back segments keep their own accepted targets in details, Why, day an
     assert.match(plain(dayHtml), /10 @ 20 kg each/);
     // The day preview shows each exercise's demo photo on its row.
     assert.equal(dayHtml.match(/class="day-row"><span[^>]*class="photo demo[^"]*row-photo/g)?.length, current.exercises.length);
+    // An exercise without catalog photos shows the labelled fallback, and its name and sets still read.
+    const noPhoto = plain(renderToStaticMarkup(createElement(DaySheet, { name: 'Pull', minutes: 20, unit: 'kg', onClose: noop,
+      exercises: [{ exerciseId: 'no-such-photo', name: 'Test Curl', planned: [{ weight: 10, reps: 12 }], performed: [] }] })));
+    assert.match(noPhoto, /No photo yet Test Curl 1 sets · 12/);
     const trainHtml = renderToStaticMarkup(createElement(Train, { session: current, history: [], now: Date.now(),
       loadOptions: [15, 20], unit: 'kg', onMinimize: noop, onFinish: noop, onUpdateSet: noop, onLogSet: noop,
       onToggleRestPause: noop, onExtendRest: noop }));
