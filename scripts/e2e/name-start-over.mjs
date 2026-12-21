@@ -148,13 +148,15 @@ try {
     check(JSON.stringify(await dump(page)) === JSON.stringify(before), `${where}: a cancelled backup changed localStorage`);
     check(await sheet.getByRole('button', { name: 'Erase without saving' }).isVisible(), `${where}: a cancelled backup counts as saved`);
 
-    // 4. A failed backup says so and changes nothing stored.
+    // 4. A share that fails (not a cancel) falls back to downloading the file, and that counts as a backup.
     await page.evaluate(() => { window.__share = 'fail'; });
+    const download = page.waitForEvent('download', { timeout: 3000 }).catch(() => null);
     await backup.click();
+    check((await download) !== null, `${where}: a failed share did not fall back to a download`);
     await page.waitForTimeout(150);
     const failed = await sheet.innerText();
-    check(/Backup not shared/.test(failed) && failed.includes('Nothing was erased.'), `${where}: a failed backup is not reported`);
-    check(JSON.stringify(await dump(page)) === JSON.stringify(before), `${where}: a failed backup changed localStorage`);
+    check(failed.includes('Backup downloaded.') && !/Backup not shared/.test(failed), `${where}: the download fallback is not reported as "Backup downloaded."`);
+    check(typeof (await stored(page))?.lastBackupAt === 'string', `${where}: the download fallback was not recorded`);
     await shot(page, `292-sheet-failed-${where}.png`);
 
     // 5. A backup that left the app is recorded; the erase button then says what it erases.

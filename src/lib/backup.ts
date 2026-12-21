@@ -29,9 +29,9 @@ export type BackupResult = { ok: true; via: 'share' | 'download' } | { ok: false
 
 /**
  * Hand the backup file to the Share sheet (Web Share API Level 2), or download
- * it where file sharing is unsupported. `ok` means a backup left the app: the
- * share resolved or the download fired. A cancel is silent; any other failure
- * returns a short message. Neither records a backup.
+ * it where file sharing is unsupported or the share fails for any reason other
+ * than the user closing the sheet. `ok` means a backup left the app: the share
+ * resolved or the download fired. A cancel is silent and records nothing.
  */
 export async function shareBackup(
   text: string,
@@ -48,7 +48,7 @@ export async function shareBackup(
     } catch (error) {
       // The user closed the sheet: nothing to report.
       if ((error as { name?: unknown } | null)?.name === 'AbortError') return { ok: false };
-      return { ok: false, message: 'Backup not shared, nothing recorded. Try Export in Settings.' };
+      // Any other failure (no gesture, blocked target): fall through to the download.
     }
   }
   try {

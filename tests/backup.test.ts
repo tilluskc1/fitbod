@@ -126,16 +126,24 @@ test('file sharing unsupported: download fallback is recorded', async () => {
   }
 });
 
-test('share fails with another error: not recorded, short message', async () => {
-  const { calls, download } = fakeDownload();
+test('share fails with another error: falls back to a download', async () => {
+  for (const error of [new DOMException('no gesture', 'NotAllowedError'), new TypeError('bad target'), null]) {
+    const { calls, download } = fakeDownload();
+    const result = await shareBackup('{"c":3}', 'f.json', {
+      nav: { canShare: () => true, share: async () => { throw error; } },
+      download,
+    });
+    assert.deepEqual(result, { ok: true, via: 'download' });
+    assert.deepEqual(calls, [{ text: '{"c":3}', filename: 'f.json' }]);
+  }
+});
+
+test('share fails and the download fallback fails too: not recorded, short message', async () => {
   const result = await shareBackup('{}', 'f.json', {
     nav: { canShare: () => true, share: async () => { throw new DOMException('no gesture', 'NotAllowedError'); } },
-    download,
+    download: () => { throw new Error('blocked'); },
   });
-  assert.equal(result.ok, false);
-  assert.ok(!result.ok && result.message);
-  assert.match(result.ok ? '' : result.message ?? '', /^Backup not shared, nothing recorded\. .*Export in Settings/);
-  assert.equal(calls.length, 0);
+  assert.deepEqual(result, { ok: false, message: 'Backup not saved, so nothing was recorded. Try again.' });
 });
 
 /* ---------- Today line ---------- */
