@@ -1299,6 +1299,7 @@ textarea:focus-visible {
 .day-row .photo-fallback__label {
   font-size: 10px;
   line-height: 12px;
+  color: var(--muted); /* lime stays for the one main action */
 }
 
 .day-row .photo-fallback:has(.photo-fallback__label) {

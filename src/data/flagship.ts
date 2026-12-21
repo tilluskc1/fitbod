@@ -288,3 +288,11 @@ export function exerciseMeta(
   }
   return includeSets ? `${sets} · ${reps}${load}` : `${reps}${load}`;
 }
+
+/** (design P1) "6 · 6 · 6 · 6 · 6 @ 45 lb total" reads "5 sets of 6 at 45 lb total"; mixed sets keep their line. */
+export function lastSessionLine(summary: string): string {
+  const m = summary.match(/^(\d+)((?: · \d+)*) @ (.+)$/);
+  if (!m) return summary;
+  const reps = [m[1], ...m[2].split(' · ').filter(Boolean)];
+  return reps.every((rep) => rep === m[1]) ? `${reps.length} ${reps.length === 1 ? 'set' : 'sets'} of ${m[1]} at ${m[3]}` : summary.replace(' @ ', ' at ');
+}

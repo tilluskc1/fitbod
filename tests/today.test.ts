@@ -129,8 +129,16 @@ test('Today preserves the actual fractional load in last performance', async () 
     for (const sentence of coach.split(/(?<=\.)\s+/)) {
       if (/same|last/i.test(sentence)) assert.doesNotMatch(sentence, /\d+(\.\d+)? kg/, sentence);
     }
-    assert.match(text, /Today’s target 3 sets of 8 @ 42\.3 kg each/);
+    assert.match(text, /Today’s target 3 sets of 8 at 42\.3 kg each/);
     // ...and the logged fractional load stays exact one tap away, under "Why this target".
     assert.match(targetReason('dumbbell-floor-press', profile, history, 'kg') ?? '', /42\.3 kg/);
   } finally { await server.close(); }
+});
+
+test('(design) Last session reads "5 sets of 6 at 45 lb total"; mixed reps keep their line', async () => {
+  const { lastSessionLine } = await import('../src/data/flagship.ts');
+  assert.equal(lastSessionLine('6 · 6 · 6 · 6 · 6 @ 45 lb total'), '5 sets of 6 at 45 lb total');
+  assert.equal(lastSessionLine('8 @ 42.3 kg each'), '1 set of 8 at 42.3 kg each');
+  assert.equal(lastSessionLine('9 · 8 @ 15 kg each'), '9 · 8 at 15 kg each');
+  assert.equal(lastSessionLine('6 · 6 · 6'), '6 · 6 · 6');
 });

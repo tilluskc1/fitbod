@@ -50,7 +50,7 @@ test('Today shows the load on the Last session line', async () => {
       onAdjust: noop, onWhy: noop, onRestore: noop, onOpenSettings: noop, onOpenExercise: noop,
     }));
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    assert.match(text, /Last session 10 · 10 · 10 @ 15 kg each/);
+    assert.match(text, /Last session 3 sets of 10 at 15 kg each/);
     // No rack saved: the step up is "your next dumbbell", so the target carries no number (unchanged).
     // (design P1) Same reps on every set reads "3 sets of 8".
     assert.match(text, /Today’s target 3 sets of 8 /);

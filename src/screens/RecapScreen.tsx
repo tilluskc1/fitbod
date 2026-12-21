@@ -36,7 +36,8 @@ function didLine(line: ProgressionLine): string {
   const did = line.performed
     ? line.performed.replace(/^(\d+)\/(\d+) (sets?) · best /, 'Did $1 of $2 $3, best ').replace(' @ ', ' at ')
     : 'Nothing logged';
-  return `${did} (plan ${line.original})`;
+  // No-break spaces and joiners keep "(plan 3 × 6–10)" on one line.
+  return `${did} (plan\u00a0${line.original.replace(/ /g, '\u00a0').replace(/–/g, '\u2060–\u2060')})`;
 }
 
 /** (design P1) "Next time: 50 lb total × 4": the load first, then the reps. */

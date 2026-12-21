@@ -13,7 +13,7 @@ import { rowKind } from '../lib/openWorkout';
 import { sessionProgress } from '../lib/session';
 import type { LastPerformance } from '../lib/plan';
 import { toDisplay, unitLabel, unitOf } from '../lib/units';
-import { exerciseMeta, lastSummary, loadLabel, setText, targetSummary } from '../data/flagship';
+import { exerciseMeta, lastSummary, lastSessionLine, loadLabel, setText, targetSummary } from '../data/flagship';
 import type { Program, ProgramExercise } from '../data/flagship';
 import type { AdaptedWorkout, EquipmentChoice } from '../lib/adapt';
 import { setupFor, todayGlance } from '../lib/adapt';
@@ -198,7 +198,7 @@ function todayTarget(exercise: ProgramExercise, unit: Unit, format?: (kg: number
   if (exercise.sets < 2 || reps.length !== exercise.sets || reps.some((rep) => rep !== reps[0])) {
     return targetSummary(exercise, exercise.sets, unit, format);
   }
-  const load = exercise.weight > 0 ? ` @ ${loadLabel(exercise, unit, format)}` : '';
+  const load = exercise.weight > 0 ? ` at ${loadLabel(exercise, unit, format)}` : '';
   return `${exercise.sets} sets of ${reps[0]}${load}`;
 }
 
@@ -570,7 +570,7 @@ export default function TodayScreen({
                     <span className="compare-line">
                       <span className="compare-line__label">Last session</span>
                       <span className="compare-line__value">
-                        {last && first ? lastSummary(first, last.sets, unit, plannedLoad(profile.loads, history, first.exerciseId, unit)) : 'None yet'}
+                        {last && first ? lastSessionLine(lastSummary(first, last.sets, unit, plannedLoad(profile.loads, history, first.exerciseId, unit))) : 'None yet'}
                       </span>
                     </span>
                     <span className="compare-line">
