@@ -432,5 +432,26 @@
       "/exercises/bodyweight-lunge/1.jpg"
     ],
     "source": "Bodyweight_Walking_Lunge"
+  },
+  "lunge-pass-through": {
+    "frames": [
+      "/exercises/lunge-pass-through/0.jpg",
+      "/exercises/lunge-pass-through/1.jpg"
+    ],
+    "source": "Lunge_Pass_Through"
+  },
+  "dumbbell-seated-one-leg-calf-raise": {
+    "frames": [
+      "/exercises/dumbbell-seated-one-leg-calf-raise/0.jpg",
+      "/exercises/dumbbell-seated-one-leg-calf-raise/1.jpg"
+    ],
+    "source": "Dumbbell_Seated_One-Leg_Calf_Raise"
+  },
+  "cross-body-crunch": {
+    "frames": [
+      "/exercises/cross-body-crunch/0.jpg",
+      "/exercises/cross-body-crunch/1.jpg"
+    ],
+    "source": "Cross-Body_Crunch"
   }
 }
