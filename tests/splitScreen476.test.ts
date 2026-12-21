@@ -42,8 +42,10 @@ async function render(history: WorkoutRecord[], week: WeekPlan = WEEK, now: Date
 
 test('#476 the split screen opens on today\'s own rotation, the muscle map as the hero, and a compact week strip', async () => {
   const text = await render([]);
-  assert.match(text, /Your word moves the map\./);
-  assert.match(text, /Lower today, your usual rotation\./);
+  // (design P1) No kicker; the headline names today's focus plainly and never calls it "your usual".
+  assert.doesNotMatch(text, /Your word moves the map|your usual/);
+  assert.match(text, /Lower body today\./);
+  assert.match(text, /Pick what fits or say it in your words\. Only today and the days after it can change\./);
   assert.match(text, /Legs sore/);
   assert.match(text, /Back tight/);
   assert.match(text, /Short on time/);
@@ -52,17 +54,18 @@ test('#476 the split screen opens on today\'s own rotation, the muscle map as th
     assert.match(text, new RegExp(muscle), muscle);
   }
   assert.match(text, /Never trained/, 'an empty history reads every muscle as never trained');
-  assert.match(text, /–/, 'never-trained rows show a dash, not a day count, for the numeral');
+  assert.doesNotMatch(text, /–/, '(design P1) never-trained rows show no numeral and no dash');
   assert.match(text, /Overdue → Abs added/, 'Core is overdue once the idle-Core Abs day is added');
-  // The week strip is compact (letters, not words) so it stays a single slim row under the map.
-  assert.match(text, /Mon U/);
-  assert.match(text, /Sun A/);
-  assert.doesNotMatch(text, /Mon Upper/, 'compact mode, not full words');
+  // (design P1) The compact strip spells short words; Monday has passed with nothing trained, so it reads Rest.
+  assert.match(text, /Mon Rest/);
+  assert.match(text, /Tue Lower/);
+  assert.match(text, /Sat Full/);
+  assert.doesNotMatch(text, /Full body/, 'compact mode keeps the short word');
   assert.match(text, /Start with this plan/);
   assert.match(text, /Choose a split myself/);
 
   const mapIndex = text.indexOf('Muscle Days since trained');
-  const stripIndex = text.indexOf('Mon U');
+  const stripIndex = text.indexOf('Mon Rest');
   assert.ok(mapIndex > -1 && stripIndex > -1 && mapIndex < stripIndex, 'the muscle map sits above the week strip');
 });
 

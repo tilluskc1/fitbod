@@ -21,7 +21,8 @@ test('#477: step 3 (equipment) reserves bottom padding to clear the taller notic
 });
 
 test('#477: only step 3 carries the extra padding; other steps are unaffected', () => {
-  assert.match(onboarding, /step === 3 && \(\s*<section className="onboarding-step onboarding-step--equipment">/);
+  // (design decision 1) Steps 2 and 3 merged, so the equipment step is index 2 of 3.
+  assert.match(onboarding, /step === 2 && \(\s*<section className="onboarding-step onboarding-step--equipment">/);
   assert.equal((onboarding.match(/onboarding-step--equipment/g) ?? []).length, 1, 'the modifier appears exactly once');
 });
 

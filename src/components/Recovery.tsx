@@ -42,9 +42,7 @@ export default function Recovery({ error, raw, onDownload, onRestore, onStartFre
   return (
     <div className="recovery">
       <div className="onboarding-top">
-        <div className="logo">
-          YOUR STRENGTH <b>·</b> COACH
-        </div>
+        <div className="logo">Home Strength</div>
       </div>
 
       <h1 className="greeting">Saved data could not be loaded</h1>

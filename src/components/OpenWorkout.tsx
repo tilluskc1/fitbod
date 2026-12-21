@@ -101,15 +101,14 @@ export function WorkoutMenuSheet({
         )}
         <button type="button" className="pill-quiet wide" onClick={onHide}>
           <HideIcon />
-          &nbsp;Hide for now
+          &nbsp;Hide from Today, keep unsaved
         </button>
         <button type="button" className="danger" onClick={onDiscard}>
           Discard workout
         </button>
       </div>
-      <p className="sheet-copy">
-        {done > 0 ? 'Save puts the sets in your history. ' : ''}Hide only tucks this row away on this phone.
-      </p>
+      {/* (design P1) The Hide button says what it does, so the footnote only says what Save does. */}
+      {done > 0 && <p className="sheet-copy sheet-copy--after-actions">Only Save adds these sets to your history.</p>}
     </Sheet>
   );
 }
@@ -284,8 +283,9 @@ export function WorkoutAskSheet({
   const index = pendingExerciseIndex(workout);
   const exercise = index >= 0 ? workout.exercises[index] : undefined;
   const nextSet = exercise ? exercise.performed.findIndex((set) => !set.done) + 1 : 0;
+  // Mid-workout, "today" reads as starting over, so this sheet asks what is needed now.
   return (
-    <Sheet title={ASK_TITLE} onClose={onClose}>
+    <Sheet title="What do you need?" onClose={onClose}>
       <div className="opt-list">
         <button type="button" className="opt" onClick={onLogSet}>
           <span className="opt__ic"><LogSetIcon /></span>
@@ -298,7 +298,7 @@ export function WorkoutAskSheet({
         {onSwap && (
           <button type="button" className="opt" onClick={onSwap}>
             <span className="opt__ic"><SwapIcon /></span>
-            <span>Swap this exercise</span>
+            <span>Replace this exercise</span>
             <Icon name="chevron_right" size={20} />
           </button>
         )}

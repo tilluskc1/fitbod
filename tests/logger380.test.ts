@@ -113,7 +113,7 @@ test('Q2: a superset lists the pair round by round; the card names the half; the
   ]);
   await withTrain((render) => {
     const first = render(session, { pairs: [[0, 1]] });
-    assert.match(plain(first), /Dumbbell Row Round 1 of 3/, 'the dock names the half and the round');
+    assert.match(plain(first), /Dumbbell Row Exercise 1 of 2[\s\S]*Round 1 of 3/, '(design P1) the title names the half; the dock leads with the round');
     const order = [...first.matchAll(/<span class="lg-li__n">([AB]\d)<\/span>/g)].map((m) => m[1]);
     assert.deepEqual(order, ['A1', 'B1', 'A2', 'B2', 'A3', 'B3']);
     assert.equal((first.match(/<button type="button" class="lg-li/g) ?? []).length, 3, 'only the shown exercise\'s rows are buttons');
@@ -124,7 +124,7 @@ test('Q2: a superset lists the pair round by round; the card names the half; the
     assert.match(plain(switching), /Skip switch, start Incline Dumbbell Press/);
     assert.doesNotMatch(plain(switching), /Change rest/, 'the 0:30 switch has no Change rest');
     const second = render(logSet(session, 0, 0, at(1)), { pairs: [[0, 1]], now: Date.parse(at(10)) });
-    assert.match(plain(second), /Incline Dumbbell Press Round 1 of 3/);
+    assert.match(plain(second), /Incline Dumbbell Press Exercise 2 of 2[\s\S]*Round 1 of 3/);
     assert.match(second, /aria-label="Log set 1"/);
     assert.match(plain(second), /Incline Dumbbell Press/);
   });
@@ -141,9 +141,9 @@ test('More opens the actions sheet with Later first, only when the exercise can 
       onReplace: noop, onSaveProfile: noop, onRemoveToday: noop, onReturn: noop, onClose: noop };
     const rows = (html: string) => [...html.matchAll(/class="context-row sheet-menu__row"[^>]*><span>([^<]+)<\/span>/g)].map((m) => m[1]);
     const withLater = rows(renderToStaticMarkup(createElement(ExerciseActionsSheet, { ...props, onLater: noop })));
-    assert.equal(withLater[0], 'Later', `rows: ${withLater.join(', ')}`);
+    assert.equal(withLater[0], 'Do this exercise later', `rows: ${withLater.join(', ')}`);
     const without = rows(renderToStaticMarkup(createElement(ExerciseActionsSheet, props)));
-    assert.ok(!without.includes('Later'), 'no Later without its handler');
+    assert.ok(!without.includes('Do this exercise later'), 'no Later without its handler');
     assert.deepEqual(withLater.slice(1), without, 'the rest of the menu is unchanged');
   } finally { await server.close(); }
 });

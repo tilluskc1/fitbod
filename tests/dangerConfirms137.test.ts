@@ -92,7 +92,6 @@ test('one button order: the action first, the way out below, Preview included (#
     }) as never);
     assert.deepEqual(buttons(html).filter((button) => button.cls !== 'sheet-close').map((button) => button.text), [
       'Start workout',
-      'Close',
-    ]);
+    ], '(design P1) no second Close: the X and a swipe close the sheet');
   });
 });

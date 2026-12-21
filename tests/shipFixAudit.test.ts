@@ -188,7 +188,6 @@ test('P1-8: a long unbroken name wraps inside the greeting instead of running of
   assert.match(css, /\.today__greeting > div:first-child \{\s*min-width: 0;/);
   assert.match(css, /\.today__name \{\s*overflow-wrap: anywhere;/);
   assert.match(css, /\.today__name-btn \{[^}]*max-width: 100%;/);
-  assert.match(css, /\.settings-profile__name button \{[^}]*overflow-wrap: anywhere;/);
 });
 
 test('P1-9: the "Workout saved." toast keeps clear of the first-backup offer on the recap', () => {

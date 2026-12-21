@@ -170,26 +170,26 @@ test('Start over is the last block, under Danger zone, with a one-line why (#292
     const text = plain(renderToStaticMarkup(createElement(mod.SettingsSheet, {
       profile, onChange: noop, onExport: noop, onBackup: noop, onRestore: noop, onStartOver: noop, onClose: noop, storageNote: 'Saved',
     })));
-    assert.match(text, /^\s*Training settings .*Round trip Profile .* About .* Danger zone Start over on this device No account to log out of: this erases this phone.s workouts\. Back up first\. Done\s*$/);
+    assert.match(text, /^\s*Training settings Profile .* About .* Danger zone Start over on this device No account to log out of: this erases this phone.s workouts\. Back up first\. Done\s*$/);
     assert.equal(text.match(/Start over on this device/g)?.length, 1, 'one way in, not two');
   } finally {
     await server.close();
   }
 });
 
-test('the sheet names what goes, spares backup files, and puts Back up now before erasing', async () => {
+test('the sheet names what goes, spares backup files, and puts Back up first before erasing', async () => {
   const { server, mod } = await sheets();
   try {
     const html = renderToStaticMarkup(createElement(mod.StartOverSheet, {
       sessionOpen: false, onBackup: async () => ({ ok: false, message: null }), onErase: () => ({ ok: true }), onClose: noop,
     }));
     const text = plain(html);
-    assert.match(text, /your plan, every logged workout, your preferences, your backup date and any older copies/i);
-    assert.match(text, /this browser/i);
-    assert.match(text, /backup file .*isn.t affected/i);
+    assert.match(text, /^\s*Erase everything on this phone\?/);
+    assert.match(text, /deletes your plan, every logged workout and your settings, then opens the app as new/i);
+    assert.match(text, /backup file you already saved is safe: you can restore it after setup/i);
     assert.match(text, /Last backup: never/);
-    assert.match(text, /Back up now .*Erase without saving/, 'backing up comes first');
-    assert.match(html, /class="primary"[^>]*>Back up now/);
+    assert.match(text, /Back up first .*Erase without a backup/, 'backing up comes first');
+    assert.match(html, /class="primary"[^>]*>Back up first/);
     assert.doesNotMatch(text, /log ?out|account/i, 'there is no account to leave');
   } finally {
     await server.close();
@@ -203,7 +203,7 @@ test('an open workout blocks erasing and says why', async () => {
       sessionOpen: true, lastBackupAt: '2026-11-02T09:00:00.000Z', onBackup: async () => ({ ok: false, message: null }), onErase: () => ({ ok: true }), onClose: noop,
     })));
     assert.ok(text.includes(START_OVER_BLOCKED), 'the sheet shows the same message the guard returns');
-    assert.doesNotMatch(text, /Erase without saving|Erase this phone/);
+    assert.doesNotMatch(text, /Erase without a backup|Erase this phone.s data/);
     assert.match(text, /Last backup: /);
   } finally {
     await server.close();

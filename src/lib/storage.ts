@@ -49,6 +49,21 @@ function storage(): Storage | null {
   }
 }
 
+/**
+ * (design 24) A real write test for the splash: private mode or blocked site data can expose
+ * localStorage and still refuse every write, so a lookup alone is not enough.
+ */
+export function canSaveHere(store: Pick<Storage, 'setItem' | 'removeItem'> | null = storage()): boolean {
+  if (!store) return false;
+  try {
+    store.setItem(`${STORAGE_KEY}:probe`, '1');
+    store.removeItem(`${STORAGE_KEY}:probe`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** (#390) Where Recovery keeps the unreadable original before Restore or Start fresh replaces it. */
 export const CORRUPT_BACKUP_KEY = `${STORAGE_KEY}:corrupt-backup`;
 

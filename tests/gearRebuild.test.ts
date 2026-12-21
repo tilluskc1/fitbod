@@ -276,7 +276,8 @@ test('#188: the gym sheet previews each setup as the day it rebuilds', () => {
     assert.equal(option.totalSets, rebuilt.totalSets);
     // #203: every gym-sheet line also names the day's minutes by the timer's model.
     assert.equal(option.minutes, todayGlance(rebuilt, null, false, gym.goal).minutes, option.choice);
-    assert.match(setupConsequence(option, 'Legs'), option.choice === 'bands' ? /^\d+ sets · ≈?\d+ min · bodyweight moves$/ : /^\d+ sets · ≈?\d+ min · rebuilt for this gear$/);
+    const how = { bands: 'Bodyweight moves', bodyweight: 'No equipment needed', hotel: 'Rebuilt for travel gear' }[option.choice as string];
+    assert.match(setupConsequence(option, 'Legs'), new RegExp(`^\\d+ sets, ≈?\\d+ min\\. ${how}$`));
   }
 });
 

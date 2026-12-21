@@ -14,6 +14,8 @@ export interface DoneToday {
   name: string;
   sets: number;
   label: string;
+  /** (design P1) Today's hero line under "<name> done": "14 sets logged. Next: Push on Saturday". */
+  line: string;
 }
 
 export interface DoneTodayInput {
@@ -42,15 +44,18 @@ export function doneToday({ history, now, daysPerWeek, week, nextName, open }: D
   if (!today || isPartialSession(today)) return null;
   const name = today.name?.trim() || 'Workout';
   const sets = sessionProgress(today).done;
-  const parts = ['Done', name, `${sets} ${sets === 1 ? 'set' : 'sets'}`];
+  const count = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+  const parts = ['Done', name, count];
+  let line = `${count} logged.`;
   const next = nextName?.trim();
   if (next) {
     const days = weekDays(history, now, plannedWeekdays(week, plannedCount(daysPerWeek)));
     const todayIndex = days.find((day) => day.today)?.index ?? 7;
     const day = days.find((d) => d.index > todayIndex && d.marker === 'plan');
     parts.push(`Next: ${next}${day ? ` ${day.short}` : ''}`);
+    line += ` Next: ${next}${day ? ` on ${day.long}` : ''}`;
   }
-  return { name, sets, label: parts.join(' · ') };
+  return { name, sets, label: parts.join(' · '), line };
 }
 
 /** (batch1-4) The name of today's finished (not partial) session, or null: the plan's slot has moved past it. */

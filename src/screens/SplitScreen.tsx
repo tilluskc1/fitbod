@@ -6,7 +6,8 @@ import { withTodayInput, type WeekInput } from '../lib/weekRotation';
 import { musclesOf, type Area } from '../lib/areas';
 import { talkParse } from '../lib/todayTalk';
 import { dayKey } from '../lib/plan';
-import type { MuscleGroup, WorkoutRecord, WeekPlan } from '../types';
+import { trainedLabels } from '../lib/sequenceLabels';
+import type { DayType, MuscleGroup, WorkoutRecord, WeekPlan } from '../types';
 import './split.css';
 
 interface Props {
@@ -29,6 +30,9 @@ const ROW_STATE_TAG: Record<MuscleRowState, string> = {
 
 const daysSinceLabel = (days: number | null): string =>
   days === null ? 'never trained' : days === 0 ? 'trained today' : `${days} day${days === 1 ? '' : 's'} since trained`;
+
+/** (design P1) The headline names the focus plainly: "Lower body today.", never "your usual" (it may not be). */
+const FOCUS_WORD: Partial<Record<DayType, string>> = { Upper: 'Upper body', Lower: 'Lower body' };
 
 /** (#476) The split screen's 3 canned chips, each a shorthand for a `WeekInput`; "Short on time" carries no muscle. */
 const CHIPS: { label: string; areas?: Area[] }[] = [
@@ -74,19 +78,10 @@ export default function SplitScreen({ history, week, now, onApply, onChooseMysel
   const preview = withTodayInput(week, now, weekInput);
   const todayKey = dayKey(now);
   const previewToday = preview.days.find((day) => day.date === todayKey) ?? null;
-  const described = sore.length > 0 || focus.length > 0 || shortOnTime;
 
   const headline = previewToday
-    ? described
-      ? `${DAY_TYPE_WORD[previewToday.type]} today.`
-      : `${DAY_TYPE_WORD[previewToday.type]} today, your usual rotation.`
+    ? `${FOCUS_WORD[previewToday.type] ?? DAY_TYPE_WORD[previewToday.type]} today.`
     : 'Your week.';
-
-  const explainer = !described
-    ? "Say what's going on today, or pick a chip below, and the map and the week move with it. The rest of the week stays as composed."
-    : previewToday?.changedByYou
-      ? `Today moved to ${DAY_TYPE_WORD[previewToday.type]} and only today changed; the rest of the week stays as composed.${shortOnTime ? ' Short on time pairs exercises into supersets.' : ''}`
-      : "That didn't need to change today's rotation.";
 
   // Week-wide, on purpose: the map answers "is Core overdue, and has the composer already responded
   // this week" (the explainer card is about the whole week's composition), while Plan's own
@@ -107,8 +102,9 @@ export default function SplitScreen({ history, week, now, onApply, onChooseMysel
         <BackIcon />
         Plan
       </button>
-      <span className="kicker">Your word moves the map.</span>
       <h1 className="page-title">{headline}</h1>
+      {/* (design P1) One plain line here replaces the kicker and the note card that sat under the map. */}
+      <p className="split-sub">Pick what fits or say it in your words. Only today and the days after it can change.</p>
 
       <div className="chip-row" role="group" aria-label="Today, in a word">
         {CHIPS.map((chip) => (
@@ -148,15 +144,13 @@ export default function SplitScreen({ history, week, now, onApply, onChooseMysel
               <span className={`split-map__state split-map__state--${row.state}`}>{row.tag}</span>
             </span>
             <span className="split-map__days" aria-label={daysSinceLabel(row.daysAgo)}>
-              {row.daysAgo === null ? '–' : row.daysAgo}
+              {row.daysAgo === null ? '' : row.daysAgo}
             </span>
           </div>
         ))}
       </div>
 
-      <p className="note-card">{explainer}</p>
-
-      <WeekStrip week={preview} now={now} mode="compact" />
+      <WeekStrip week={preview} now={now} mode="compact" trained={trainedLabels(history, preview.days.map((day) => day.date))} />
 
       <button
         type="button"

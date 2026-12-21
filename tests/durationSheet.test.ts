@@ -16,14 +16,14 @@ test('#148: every length shows its set count and what it costs, against the defa
   assert.deepEqual(options.map((option) => option.minutes), [15, 20, 30, 45, 60, 90]);
   const byMin = Object.fromEntries(options.map((option) => [option.minutes, option]));
   assert.equal(byMin[45].kind, 'program');
-  assert.match(consequence(byMin[45]), /^\d+ sets · your program$/);
+  assert.match(consequence(byMin[45]), /^\d+ sets\. Your planned workout$/);
   for (const longer of [60, 90]) {
     assert.equal(byMin[longer].kind, 'same', 'longer never adds work');
     assert.equal(byMin[longer].totalSets, byMin[45].totalSets);
-    assert.match(consequence(byMin[longer]), /nothing added/);
+    assert.match(consequence(byMin[longer]), /\. Nothing added$/);
   }
   assert.ok(byMin[20].totalSets < byMin[45].totalSets);
-  assert.match(consequence(byMin[20]), / out$|fewer sets/);
+  assert.match(consequence(byMin[20]), /^\d+ sets\. (Drops .+|Same exercises, fewer sets)$/);
   assert.ok(byMin[15].totalSets <= byMin[20].totalSets);
 });
 
@@ -46,10 +46,17 @@ test('#17: with the day rebuilt per length, 60 and 90 min add work and say what 
   const byMin = Object.fromEntries(options.map((option) => [option.minutes, option]));
   assert.equal(byMin[60].kind, 'more');
   assert.ok(byMin[60].totalSets > byMin[45].totalSets, `${byMin[60].totalSets} vs ${byMin[45].totalSets}`);
-  assert.match(consequence(byMin[60]), /^\d+ sets · (adds .+|more sets, same exercises)$/);
+  assert.match(consequence(byMin[60]), /^\d+ sets\. (Adds .+|More sets, same exercises)$/);
   assert.ok(byMin[90].totalSets >= byMin[60].totalSets);
   // Shorter still trims the saved day.
   assert.ok(byMin[30].totalSets < byMin[45].totalSets);
+});
+
+test('length lines read as sentences: up to three names, then a count', () => {
+  const more = (added: string[]) => consequence({ minutes: 90, totalSets: 32, dropped: [], added, kind: 'more' });
+  assert.equal(more(['Hip Thrust', 'Leg Curl', 'Cross-Body Crunch']), '32 sets. Adds Hip Thrust, Leg Curl and Cross-Body Crunch');
+  assert.equal(more(['A', 'B', 'C', 'D']), '32 sets. Adds 4 exercises');
+  assert.equal(consequence({ minutes: 15, totalSets: 5, dropped: ['Lunge Pass Through'], kind: 'fewer' }), '5 sets. Drops Lunge Pass Through');
 });
 
 test('#17: Today builds the day at a longer today-only length and the length sheet gets the rebuild', async () => {

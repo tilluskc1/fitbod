@@ -29,6 +29,22 @@ interface Props {
   onSendFeedback?: () => void;
 }
 
+// shortcut: reshapes `progressionLines` strings ("5/5 sets · best 6 reps @ 45 lb total", "4 reps @ 50 lb total");
+// give ProgressionLine structured fields if those formats ever change.
+/** (design P1) "Did 5 of 5 sets, best 6 reps at 45 lb total (plan 5 × 4–6)". */
+function didLine(line: ProgressionLine): string {
+  const did = line.performed
+    ? line.performed.replace(/^(\d+)\/(\d+) (sets?) · best /, 'Did $1 of $2 $3, best ').replace(' @ ', ' at ')
+    : 'Nothing logged';
+  return `${did} (plan ${line.original})`;
+}
+
+/** (design P1) "Next time: 50 lb total × 4": the load first, then the reps. */
+function nextLine(next: string): string {
+  const m = next.match(/^(\d+) reps @ (\d.*)$/);
+  return `Next time: ${m ? `${m[2]} × ${m[1]}` : next.replace(/^Same as today$/, 'same as today')}`;
+}
+
 function minutesOf(workout: WorkoutRecord): number {
   if (workout.endedAt) {
     // (#430) Time away from a resumed workout sits in pausedMs and is left out.
@@ -82,7 +98,7 @@ export default function RecapScreen({
         <div className="check-ring" aria-hidden="true">
           <CheckIcon size={38} />
         </div>
-        {highlight !== 'Work recorded' && <span className="recap-kicker">WORK RECORDED</span>}
+        {highlight !== 'Work recorded' && <span className="recap-kicker">Work recorded</span>}
         <h1 className="recap-title">{highlight}</h1>
         <p className="recap-sub">
           {workout.name}
@@ -106,10 +122,7 @@ export default function RecapScreen({
 
         <section className="feedback">
           <h2>How did today fit?</h2>
-          <p>
-            Optional, and saved with this workout only. It never changes a prescription and adds no
-            catch-up work. Nothing is chosen for you.
-          </p>
+          <p>Optional. Saved with this workout only.</p>
           <div className="feedback-btns">
             {FEEDBACK_CHOICES.map((choice) => (
               <button
@@ -126,7 +139,6 @@ export default function RecapScreen({
             {status === 'saving' && 'Saving…'}
             {status === 'saved' && 'Saved with this workout.'}
             {status === 'error' && 'Not saved yet. Your answer is only in this tab.'}
-            {status === 'idle' && 'No answer saved.'}
             {status === 'error' && (
               <>
                 {' '}
@@ -176,10 +188,8 @@ export default function RecapScreen({
                   <strong>{line.name}</strong>
                   <span className="tag">{line.adapted}</span>
                 </div>
-                <p className="data-note">
-                  Program: {line.original} · Logged: {line.performed ?? 'nothing logged'}
-                </p>
-                <p className="data-note">Next: {line.next}</p>
+                <p className="data-note recap-move">{didLine(line)}</p>
+                <p className="data-note recap-move recap-move--next">{nextLine(line.next)}</p>
                 <p className="data-note">{line.reason}</p>
               </div>
             ))}
@@ -200,12 +210,13 @@ export default function RecapScreen({
         )}
 
         <div className="recap-actions">
-          <button className="primary" onClick={onViewHistory}>
-            View workout history
+          {/* (design P1) Back to Today is the one main action; history is the quieter one. */}
+          <button className="primary" onClick={onBackToday}>
+            Back to Today
             <ArrowIcon />
           </button>
-          <button className="secondary" onClick={onBackToday}>
-            Back to Today
+          <button className="secondary" onClick={onViewHistory}>
+            View workout history
           </button>
         </div>
       </div>

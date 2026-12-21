@@ -213,7 +213,7 @@ test('#203: rendered, the app\'s Today, Plan\'s later list, the switch sheet and
     assert.ok(saved.ok, JSON.stringify(saved));
     const { default: App } = await server.ssrLoadModule('/src/App.tsx');
     const todayText = plain(renderToStaticMarkup(createElement(App)));
-    const shown = todayText.match(/Your Lower A Day Starts Here! timer (\d+) min/);
+    const shown = todayText.match(/Lower A timer (\d+) min/);
     assert.ok(shown, todayText.slice(0, 400));
     const minutes = shown[1];
 
@@ -235,7 +235,7 @@ test('#203: rendered, the app\'s Today, Plan\'s later list, the switch sheet and
       options: switchOptions(profile, state, [], defaultConstraints(profile)), onPick() {}, onClose() {},
       preview: () => null, recovery: {}, onBuild() {}, onPlanToday() {}, onChangeGear() {},
     })));
-    assert.match(switchText, new RegExp(`Lower A Ready · \\d+ sets · ${minutes} min · skips Upper A`));
+    assert.match(switchText, new RegExp(`Lower A \\d+ sets, ${minutes} min\\. Skips Upper A this time`));
 
     // The review of Lower A at 30 min starts from that same figure.
     const { default: AdaptScreen } = await server.ssrLoadModule('/src/screens/AdaptScreen.tsx');

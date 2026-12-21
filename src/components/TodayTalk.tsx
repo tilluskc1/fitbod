@@ -32,7 +32,7 @@ interface Props {
   plannedName: string;
   /**
    * (#296 r2) While a today-only override stands: the day being trained, the same name the hero
-   * shows (App passes the one `program.name`). The badge then reads "Today · Pull".
+   * shows (App passes the one `program.name`). (design P1) Unused since the closed card lost its badge.
    */
   todayName?: string;
   /** The planned day's areas: what "My planned day" trains. */
@@ -82,7 +82,7 @@ const QUESTION_TEXT: Record<Question, string> = {
   train: 'What do you want to train?',
   gear: 'Where are you training?',
 };
-const minutesLabel = (minutes: number) => (minutes === 60 ? '1 hr' : `${minutes} min`);
+const minutesLabel = (minutes: number) => `${minutes} min`;
 
 /**
  * "Plan today with me" (#236) on the #193 composer: one question per screen with tap answers,
@@ -91,7 +91,7 @@ const minutesLabel = (minutes: number) => (minutes === 60 ? '1 hr' : `${minutes}
  * of answering builds the same day. (#426) The mic is a second way to fill that same sentence —
  * `VoiceSheet` only transcribes; it never parses on its own.
  */
-export default function TodayTalk({ profile, plannedName, todayName, plannedAreas, plannedFocus, savedGear, savedMinutes, base, preview, onStart, onActive, openAsk = 0, shade = {}, ask = null, onAskHandled, onMicBlocked, reply }: Props) {
+export default function TodayTalk({ profile, plannedName, plannedAreas, plannedFocus, savedGear, savedMinutes, base, preview, onStart, onActive, openAsk = 0, shade = {}, ask = null, onAskHandled, onMicBlocked, reply }: Props) {
   const [step, setStep] = useState<Question | 'summary' | null>(null);
   const [text, setText] = useState('');
   // Answers sit on top of the text, so typing more never undoes them (see `tapsAfterEdit`).
@@ -265,13 +265,12 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
   if (step === null) {
     const micAvailable = !micBlocked && voiceSupported();
     return (
-      <section className="t7-card tt" aria-label="Plan today with me">
-        <span className="tt-badge">{todayName ? `Today · ${todayName}` : `Planned today · ${plannedName}`}</span>
+      // (design P1) One row: the hero already names the day, so the badge and the explainer go.
+      <section className="t7-card tt tt--closed" aria-label="Plan today with me">
         <div className="tt-open-row">
           <button type="button" className="tt-open" onClick={() => { track('plan-today'); go('time'); }}>
             <span>
               <b>Plan today with me</b>
-              <small>How long, what's sore, what to train. I'll build it from your answers.</small>
             </span>
             <Icon name="chevron_right" size={22} />
           </button>
@@ -414,7 +413,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
   return (
     <section className="t7-card tt" aria-label="Plan today with me">
       <div>
-        <span className="tt-badge">Plan today · {index + 1} of {QUESTIONS.length}</span>
+        <span className="tt-badge">Step {index + 1} of {QUESTIONS.length}</span>
         <h2 ref={titleRef} tabIndex={-1}>{QUESTION_TEXT[question]}</h2>
         <p className="sr-only" aria-live="polite">{line}</p>
       </div>
@@ -435,7 +434,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
               className="tt-say"
               rows={2}
               value={text}
-              placeholder="30 min, legs are sore, upper body."
+              placeholder="30 min, sore legs, upper body"
               onChange={(event) => say(event.target.value)}
             />
             {text.trim() && (
@@ -514,7 +513,7 @@ export default function TodayTalk({ profile, plannedName, todayName, plannedArea
       </div>
       {!last && (
         <button type="button" className="link-btn tt-skip" onClick={build}>
-          Build with these answers
+          Skip the rest and build it
         </button>
       )}
       </div>

@@ -149,8 +149,9 @@ export default function ProgressScreen({
     kg <= 0
       ? 'Bodyweight'
       : `${plannedLoad(loads, history, activeExerciseId, unit)(kg)} ${unitLabel(unit)}${loadMode === 'each' ? ' each' : loadMode === 'total' ? ' total' : ''}`;
-  const sessionLabel = (point: { date: string; workoutName: string }) =>
-    `${dateParts(point.date).month} ${dateParts(point.date).day} · ${point.workoutName}`;
+  const dayLabel = (iso: string) => `${dateParts(iso).month} ${dateParts(iso).day}`;
+  const sessionLabel = (point: { date: string; workoutName: string }) => `${dayLabel(point.date)}, ${point.workoutName}`;
+  const activeName = exerciseOptions.find((option) => option.id === activeExerciseId)?.name ?? 'exercise';
 
   const totals = progressTotals(sessions);
 
@@ -181,7 +182,7 @@ export default function ProgressScreen({
       {openRow}
       {!empty && (
         <>
-          <p className="page-sub">Your records tell the story. No invented scores.</p>
+          <p className="page-sub">What you have logged so far.</p>
 
           <div className="segmented" role="tablist" aria-label="Progress views">
             <button
@@ -240,7 +241,6 @@ export default function ProgressScreen({
         weeks
       ) : tab === 'overview' ? (
         <>
-          {body && <div className="body-pg">{body}</div>}
           <div className="stats-3">
             <div className="stat">
               <span className="stat-label">Workouts</span>
@@ -255,11 +255,11 @@ export default function ProgressScreen({
               <span className="stat-value">{totals.minutes}</span>
             </div>
           </div>
-          <p className="stats-note">all time</p>
-          {totals.approx && <p className="stats-note">≈ includes planned time for older workouts.</p>}
+          <p className="stats-note" style={{ marginTop: 8 }}>
+            All time.{totals.approx ? ' Minutes include planned time for older workouts.' : ''}
+          </p>
 
           <div className="card">
-            <span className="kicker">ONE EXERCISE AT A TIME</span>
             <h2 className="card-title">Working loads</h2>
             {exerciseOptions.length > 0 ? (
               <>
@@ -277,8 +277,7 @@ export default function ProgressScreen({
                   ))}
                 </select>
                 <p className="data-note" style={{ marginTop: 10 }}>
-                  {weighted ? `Best recorded load per set · ${unit}` : 'Best recorded set per session'}.
-                  Open any session to compare the full record.
+                  {weighted ? `Heaviest set per session, in ${unit}.` : 'Best set per session.'}
                 </p>
                 {series.length === 0 ? (
                   <p className="data-note" style={{ marginTop: 14 }}>
@@ -286,11 +285,15 @@ export default function ProgressScreen({
                   </p>
                 ) : weighted ? (
                   <>
+                    {/* One dot is not a line: say when the line starts instead of drawing a lone point. */}
+                    {series.length === 1 ? (
+                      <p className="lift-empty">One {activeName} session so far. Your line starts after the next one.</p>
+                    ) : (
                     <svg
                       className="chart"
                       viewBox={`0 0 ${CHART_W} ${CHART_H}`}
                       role="img"
-                      aria-label={`Best set load for ${exerciseOptions.find((option) => option.id === activeExerciseId)?.name ?? 'exercise'} across ${series.length} sessions`}
+                      aria-label={`Best set load for ${activeName} across ${series.length} sessions`}
                     >
                       <defs>
                         <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
@@ -325,12 +328,11 @@ export default function ProgressScreen({
                         />
                       ))}
                     </svg>
+                    )}
                     <div className="context-row" style={{ borderBottom: 0 }}>
+                      <span>Best set{latest ? `, ${dayLabel(latest.date)}` : ''}</span>
                       <span>
-                        Latest best set{latest ? ` · ${sessionLabel(latest)}` : ''}
-                      </span>
-                      <span>
-                        {loadText(latest?.best ?? 0)} × {latest?.reps ?? 0}
+                        {loadText(latest?.best ?? 0)} × {setText(activeExerciseId, latest?.reps ?? 0)}
                       </span>
                     </div>
                   </>
@@ -347,6 +349,8 @@ export default function ProgressScreen({
               </>
             ) : null}
           </div>
+          {/* Workouts lead the screen; this week's body numbers come after them. */}
+          {body && <div className="body-pg" style={{ marginTop: 16 }}>{body}</div>}
         </>
       ) : (
         <div className="history-list">
@@ -538,7 +542,7 @@ export default function ProgressScreen({
       {empty && body && <div className="body-pg body-pg--empty">{body}</div>}
       {!empty && (
         <p className="data-note">
-          Records live in this browser only. Export a JSON backup before clearing site data.
+          Your workouts are saved on this phone only. Use the download button at the top to back them up.
         </p>
       )}
     </div>

@@ -65,7 +65,7 @@ async function surfaces({ who, program, focus, adapted, current, overridden, equ
       card: pick(todayScreen, /The workout (≈?\d+) min · (\d+) sets/, 'Today card'),
       todayRow: pick(plan, /Today\b.*? (\d+) exercises? · (\d+) sets? · (≈?\d+) min/, 'Plan Today row'),
       sheet: pick(sheet, /(≈?\d+) min · (\d+) exercises? · (\d+) sets/, 'View session'),
-      coach: pick(coach, /Next session .*? · (≈?\d+) min/, 'Coach'),
+      coach: pick(coach, /Next session .*?, (≈?\d+) min/, 'Coach'),
       plan,
     };
   } finally {

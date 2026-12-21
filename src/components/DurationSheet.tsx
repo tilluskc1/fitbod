@@ -24,7 +24,7 @@ function label(minutes: number): string {
 export default function DurationSheet({ options, current, onPick, onClose }: Props) {
   const [scope, setScope] = useState<LengthScope>('today');
   return (
-    <Sheet title="Workout duration" subtitle="Each option shows what changes before you pick it." onClose={onClose}>
+    <Sheet title="Workout length" subtitle="Each option shows what changes." onClose={onClose}>
       <div className="len-scope" role="group" aria-label="Apply to">
         <button type="button" aria-pressed={scope === 'today'} onClick={() => setScope('today')}>This workout</button>
         <button type="button" aria-pressed={scope === 'default'} onClick={() => setScope('default')}>Set as default</button>

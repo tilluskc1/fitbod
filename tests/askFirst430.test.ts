@@ -417,8 +417,8 @@ test('row kind, labels and the menu status line', () => {
   assert.equal(agoLabel(0, 25 * MIN), '25 min ago');
   assert.equal(agoLabel(0, 3 * 60 * MIN), '3 h ago');
   assert.equal(agoLabel(Number.NaN, 0), 'a while ago');
-  assert.equal(menuStatus(one, at(25 * MIN).getTime()), 'Paused · last set 25 min ago');
-  assert.equal(menuStatus(empty, at(2 * MIN).getTime()), 'Open · opened 2 min ago');
+  assert.equal(menuStatus(one, at(25 * MIN).getTime()), 'Paused, last set 25 min ago');
+  assert.equal(menuStatus(empty, at(2 * MIN).getTime()), 'Open, opened 2 min ago');
 });
 
 const plainText = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -452,9 +452,10 @@ test('the menu offers Save only with sets; discard confirms with the count; the 
   await withOpenWorkout(({ WorkoutMenuSheet, ExpiryNote }) => {
     const withSets = plainText(render(WorkoutMenuSheet, { workout: two, now: at(30 * MIN).getTime(), onSave: noop, onHide: noop, onDiscard: noop, onClose: noop }));
     assert.match(withSets, /Push · 2 of 3 sets/);
-    assert.match(withSets, /Paused · last set 29 min ago/);
+    assert.match(withSets, /Paused, last set 29 min ago/);
     assert.match(withSets, /Save 2 sets and finish/);
-    assert.match(withSets, /Hide for now/);
+    assert.match(withSets, /Hide from Today, keep unsaved/);
+    assert.match(withSets, /Only Save adds these sets to your history\./);
     assert.match(withSets, /Discard workout/);
     const none = plainText(render(WorkoutMenuSheet, { workout: open(), now: T0.getTime(), onSave: noop, onHide: noop, onDiscard: noop, onClose: noop }));
     assert.doesNotMatch(none, /Save/);
@@ -498,7 +499,7 @@ test('Ask with a workout open: four ways back, then the plan question; it never 
       onVoice: noop, onText: noop, onClose: noop });
     const text = plainText(html);
     assert.match(text, /Log a set Set 2 of Goblet squat/);
-    assert.match(text, /Swap this exercise/);
+    assert.match(text, /Replace this exercise/);
     assert.match(text, /Back to my workout/);
     assert.match(text, /Finish workout Save 1 set or discard/);
     assert.match(text, /Or ask about today(?:'|&#x27;)s plan/);

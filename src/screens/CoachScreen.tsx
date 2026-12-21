@@ -46,7 +46,7 @@ export default function CoachScreen({ profile, history, program, onWhy, onEdit }
           className={tab === 'review' ? 'on' : ''}
           onClick={() => setTab('review')}
         >
-          Your review
+          Your training
         </button>
         <button
           role="tab"
@@ -61,16 +61,13 @@ export default function CoachScreen({ profile, history, program, onWhy, onEdit }
       {tab === 'review' && (
         <>
           <section className="big-card">
-            <span className="kicker">
-              {finished.length === 0 ? 'A FAMILIAR STARTING POINT' : 'FROM YOUR EXERCISE HISTORY'}
-            </span>
             <h2 className="big-title">
-              {finished.length === 0 ? 'Consistency starts with a familiar plan.' : 'Your work carries forward.'}
+              {finished.length === 0 ? 'Consistency starts with a familiar plan.' : 'Each lift remembers your last session.'}
             </h2>
             <p className="big-copy">
               {finished.length === 0
                 ? 'Start with the plan, edit the loads to suit you, and build your own history one set at a time.'
-                : 'Each movement keeps its own recorded loads and reps. Review the next target before you train.'}
+                : 'Your next weight and reps for a lift come from what you logged for it last time.'}
             </p>
             <button className="primary" onClick={onWhy}>
               How your targets work
@@ -79,8 +76,7 @@ export default function CoachScreen({ profile, history, program, onWhy, onEdit }
           </section>
 
           <div className="card" style={{ marginTop: 14 }}>
-            <span className="kicker">OBSERVE → REVIEW → ADAPT</span>
-            <h2 className="card-title">Your recent context</h2>
+            <h2 className="card-title">Where you are this week</h2>
             {finished.length === 0 ? (
               <p className="big-copy" style={{ marginTop: 10 }}>After your first workout I'll show what changed and why.</p>
             ) : (
@@ -97,22 +93,24 @@ export default function CoachScreen({ profile, history, program, onWhy, onEdit }
                 <span>How it felt</span>
                 <span>
                   {felt
-                    ? `${feedbackLabel(felt.feedback)} · ${felt.workout.name} · ${new Date(felt.workout.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-                    : 'No feedback yet'}
+                    ? `${feedbackLabel(felt.feedback)}, ${felt.workout.name}, ${new Date(felt.workout.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                    : 'Not rated yet'}
                 </span>
               </div>
-              <div className="context-row" style={{ borderBottom: 0 }}>
+              <div className="context-row">
                 <span>Next session</span>
                 <span>
-                  {program.name} · {program.approx ? '≈' : ''}{program.minutes} min
+                  {program.name}, {program.approx ? '≈' : ''}{program.minutes} min
                 </span>
+              </div>
+              {/* The Sunday review lives in Progress › Weeks (weeklyReview.ts), not on this tab. */}
+              <div className="context-row" style={{ borderBottom: 0 }}>
+                <span>Weekly review</span>
+                <span>Sunday, in Progress</span>
               </div>
             </div>
             )}
-            <p className="data-note">
-              Suggestions use your own completed sessions. Example records never trigger a personal
-              review.
-            </p>
+            <p className="data-note">Suggestions only use workouts you finished.</p>
           </div>
         </>
       )}

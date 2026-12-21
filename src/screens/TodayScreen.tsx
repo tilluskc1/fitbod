@@ -13,7 +13,7 @@ import { rowKind } from '../lib/openWorkout';
 import { sessionProgress } from '../lib/session';
 import type { LastPerformance } from '../lib/plan';
 import { toDisplay, unitLabel, unitOf } from '../lib/units';
-import { exerciseMeta, lastSummary, setText, targetSummary } from '../data/flagship';
+import { exerciseMeta, lastSummary, loadLabel, setText, targetSummary } from '../data/flagship';
 import type { Program, ProgramExercise } from '../data/flagship';
 import type { AdaptedWorkout, EquipmentChoice } from '../lib/adapt';
 import { setupFor, todayGlance } from '../lib/adapt';
@@ -55,7 +55,7 @@ interface Props {
   weeklyReview?: ReactNode;
   /** (#520) The Weekly check-in card, under the This week cards; App decides when it shows. */
   bodyCheckIn?: ReactNode;
-  /** (#430) Sets logged in the open workout: the week and session cards fill them in. */
+  /** (#430) Sets logged in the open workout. (design P1) Unused since the Session card went; App still passes it. */
   logged?: number;
   /** (#430) The slight resume row, or the one-time expiry note, under the greeting. */
   openRow?: ReactNode;
@@ -192,6 +192,16 @@ function topLoads(history: WorkoutRecord[], exerciseId: string, limit = 8): numb
   return loads.reverse();
 }
 
+/** (design P1) "5 sets of 6" (plus its load) when every set asks the same reps, else the usual target line. */
+function todayTarget(exercise: ProgramExercise, unit: Unit, format?: (kg: number) => string): string {
+  const reps = exercise.holdSeconds ? [] : exercise.targetReps?.slice(0, exercise.sets) ?? [];
+  if (exercise.sets < 2 || reps.length !== exercise.sets || reps.some((rep) => rep !== reps[0])) {
+    return targetSummary(exercise, exercise.sets, unit, format);
+  }
+  const load = exercise.weight > 0 ? ` @ ${loadLabel(exercise, unit, format)}` : '';
+  return `${exercise.sets} sets of ${reps[0]}${load}`;
+}
+
 function oneDecimal(value: number): string {
   return String(Math.round(value * 10) / 10);
 }
@@ -232,7 +242,6 @@ export default function TodayScreen({
   bodyCheckIn,
   nextNames,
   workoutOpen = false,
-  logged = 0,
   openRow,
   current = null,
   onPreview,
@@ -284,8 +293,6 @@ export default function TodayScreen({
   const timed = adapted.exercises.length > 0;
   const first = adapted.exercises[0];
   const last = first ? lastPerformance(history, first.exerciseId) : null;
-  const total = adapted.totalSets;
-  const progress = Math.min(logged, total);
   // Every day states its feasibility (story contract). The detail and alternatives stay in FeasibilityNote.
   const feasibility = program.feasibility;
   // (#486) An open session wins over both the described and the feasibility chip: the row above already
@@ -334,6 +341,11 @@ export default function TodayScreen({
   const heroSlot = slotLabel;
   const leadId = leadCompoundId(adapted.exercises.map((exercise) => exercise.exerciseId));
   const leadName = adapted.exercises.find((exercise) => exercise.exerciseId === leadId)?.name;
+  const tipText = first
+    ? coachInsight(last, first, unit, targetCoachLine(first.exerciseId, profile, history, unit, first.exerciseId === leadId, adapted.setup), plannedLoad(profile.loads, history, first.exerciseId, unit))
+    : '';
+  // (design P1) Once today is done, the tip is about the next session, not "Today".
+  const coachTip = done ? tipText.replace('Today:', 'Next time:') : tipText;
   const loads = leadId ? topLoads(history, leadId).map((kg) => toDisplay(kg, unit)) : [];
 
   // (#295) At most one Heads-up card, never mid-session: install, then backup, then the rest.
@@ -426,14 +438,17 @@ export default function TodayScreen({
         >
           <img className="t7-hero__photo" src={HERO_PHOTO} alt="" />
           <span className="t7-hero__top">
-            <span className="t7-hero__eyebrow">Your next workout</span>
+            <span className="t7-hero__eyebrow">{done ? 'Today' : 'Your next workout'}</span>
           </span>
+          {/* (design P1) The hero says the day plainly; once it is done, what was logged and what is next. */}
           <h2 className="t7-hero__title">
-            {adapted.exercises.length === 0
+            {done
+              ? `${done.name} done`
+              : adapted.exercises.length === 0
                 ? `Nothing in ${program.name} fits today`
-                : `Your ${program.name} Day Starts Here!`}
+                : program.name}
           </h2>
-          <span className="t7-hero__meta">
+          {done ? <span className="t7-hero__meta">{done.line}</span> : <span className="t7-hero__meta">
             {timed && (
               <>
                 <Icon name="timer" size={16} />
@@ -448,12 +463,24 @@ export default function TodayScreen({
                 <span aria-hidden="true">·</span> {heroSlot}
               </>
             )}
-          </span>
-          <span className={`t7-state t7-state--${chip.tone}`}>
-            <Icon name={chip.icon} size={16} />
-            {chip.label}
-          </span>
+          </span>}
+          {/* (design P1) "Ready" goes (Start workout says it) and Done moved into the hero text; Limited, Open and the rest stay. */}
+          {chip.tone !== 'ready' && chip.tone !== 'done' && (
+            <span className={`t7-state t7-state--${chip.tone}`}>
+              <Icon name={chip.icon} size={16} />
+              {chip.label}
+            </span>
+          )}
         </section>
+
+        {/* (design P1) The backup card sits under the workout list, so a quiet one-line cue keeps the warning on the first screen. */}
+        {card === 'backup' && onBackup && (
+          <p className="backup-cue">
+            <Icon name="info" size={16} />
+            <span>{backup}</span>
+            <button type="button" className="backup-cue__btn" onClick={onBackup}>Back up</button>
+          </p>
+        )}
 
         {/* (#298) Today differs from the saved setup: say what, and undo it in one tap. */}
         <TodayOnlyBar bar={todayBar} onUndo={canRestore ? onUndo : undefined} />
@@ -479,14 +506,6 @@ export default function TodayScreen({
             actions={<button className="notice-card__fix" onClick={onInstall}>Show me how</button>}
           />
         )}
-        {card === 'backup' && onBackup && (
-          <NoticeCard
-            kind="headsUp"
-            className="backup-note"
-            title={backup}
-            actions={<button className="notice-card__fix" onClick={onBackup}>Back up now</button>}
-          />
-        )}
         {card === 'message' && message && (
           <NoticeCard kind="headsUp" title={message} onDismiss={onDismissMessage} />
         )}
@@ -506,7 +525,7 @@ export default function TodayScreen({
 
         <section className="t7-card t7-workout" aria-label="The workout">
           <div className="list-head">
-            <h2>The workout</h2>
+            <h2>{done ? `Next: ${program.name}` : 'The workout'}</h2>
             <span>
               {timed && `${approx ? '≈' : ''}${minutes} min · `}
               {adapted.totalSets} {adapted.totalSets === 1 ? 'set' : 'sets'}
@@ -549,17 +568,15 @@ export default function TodayScreen({
                 {index === 0 && (
                   <span className="compare-block">
                     <span className="compare-line">
-                      <span className="compare-line__label">
-                        {last ? 'Last session' : 'No history yet'}
-                      </span>
+                      <span className="compare-line__label">Last session</span>
                       <span className="compare-line__value">
-                        {last && first ? lastSummary(first, last.sets, unit, plannedLoad(profile.loads, history, first.exerciseId, unit)) : '—'}
+                        {last && first ? lastSummary(first, last.sets, unit, plannedLoad(profile.loads, history, first.exerciseId, unit)) : 'None yet'}
                       </span>
                     </span>
                     <span className="compare-line">
                       <span className="compare-line__label">Today’s target</span>
                       <span className="compare-line__value compare-line__value--target">
-                        {targetSummary(exercise, exercise.sets, unit, plannedLoad(profile.loads, history, exercise.exerciseId, unit))}
+                        {todayTarget(exercise, unit, plannedLoad(profile.loads, history, exercise.exerciseId, unit))}
                       </span>
                     </span>
                   </span>
@@ -598,6 +615,15 @@ export default function TodayScreen({
           </div>
         </section>
 
+        {card === 'backup' && onBackup && (
+          <NoticeCard
+            kind="headsUp"
+            className="backup-note"
+            title={backup}
+            actions={<button className="notice-card__fix" onClick={onBackup}>Back up now</button>}
+          />
+        )}
+
         <section className="coach-card t7-card" aria-label={adjusted ? 'Coach note' : 'Coach insight'}>
           <div className="coach-card__head">
             <span className="t7-chip" aria-hidden="true"><Icon name="chat_bubble" size={12} />Coach</span>
@@ -607,7 +633,7 @@ export default function TodayScreen({
                 {adjusted
                   ? adapted.note
                   : first
-                      ? coachInsight(last, first, unit, targetCoachLine(first.exerciseId, profile, history, unit, first.exerciseId === leadCompoundId(adapted.exercises.map((exercise) => exercise.exerciseId)), adapted.setup), plannedLoad(profile.loads, history, first.exerciseId, unit))
+                      ? coachTip
                       : 'Pick a workout you can keep. The program follows from that.'}
               </p>
               {adapted.exercises.length === 0 && alternativeDay && <p className="coach-card__text">{alternativeDay}</p>}
@@ -624,7 +650,7 @@ export default function TodayScreen({
               <Icon name="info" size={16} />
               Why this target
             </button>
-            {onSkipSlot && (
+            {onSkipSlot && !done && (
               <button className="text-action" onClick={onSkipSlot}>
                 <Icon name="arrow_forward" size={16} />
                 Skip this session
@@ -638,25 +664,6 @@ export default function TodayScreen({
         <WeeklyStreakCards model={weekModel} />
 
         {bodyCheckIn}
-
-        {timed && (
-          <section className="t7-card t7-session" aria-label="Session">
-            <div className="t7-head">
-              <span className="t7-head__l"><span className="t7-ico"><Icon name="timer" size={18} /></span><h2>Session</h2></span>
-              <span className="t7-head__r">{minutes}<small>min</small></span>
-            </div>
-            <p className="t7-lead">{progress}<small>/{total} sets logged</small></p>
-            <div className="t7-ticks" role="img" aria-label={`${progress} of ${total} sets logged`}>
-              {Array.from({ length: total }).map((_, index) => (
-                <i key={index} className={index < progress ? 'on' : ''} />
-              ))}
-            </div>
-            <div className="t7-stats">
-              <div><b>{adapted.exercises.length}</b><span>Exercises</span></div>
-              <div><b>{total}</b><span>Sets</span></div>
-            </div>
-          </section>
-        )}
 
         {leadId && leadName && (
           <section className="t7-card t7-lift" aria-label={`${leadName} top set`}>

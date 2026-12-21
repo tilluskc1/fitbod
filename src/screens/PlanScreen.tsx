@@ -13,7 +13,7 @@ import type { MuscleGroup, Profile, Unit, WeekPlan, WorkoutRecord } from '../typ
 import Demo from '../components/ui/Demo';
 import TodayOnlyBar from '../components/ui/TodayOnlyBar';
 import WeekStrip, { DAY_TYPE_WORD, WEEKDAY_SHORT } from '../components/WeekStrip';
-import { sequenceLabels } from '../lib/sequenceLabels';
+import { sequenceLabels, trainedLabels } from '../lib/sequenceLabels';
 import { doneTodayName } from '../lib/todayDone';
 import { plannedWeekdays } from '../lib/weeklyStreak';
 import type { DayStatus } from '../lib/todayTalk';
@@ -170,14 +170,6 @@ export default function PlanScreen({
         <span>{usualLine(profile)}</span>
         <button type="button" className="plan-usual__edit" onClick={onOpenSettings}>Edit</button>
       </p>
-      {explainer && upcoming.length > 0 && (
-        <p className="plan-explainer">
-          <span>Days differ in exercises because heavy presses rest longer than curls. Time and effort stay even.</span>
-          <button type="button" className="plan-explainer__close" onClick={onDismissExplainer} aria-label="Dismiss">
-            <CloseIcon size={18} />
-          </button>
-        </p>
-      )}
 
       <div className="segmented" role="tablist" aria-label="Plan views">
         <button role="tab" aria-selected={tab === 'week'} className={tab === 'week' ? 'on' : ''} onClick={() => setTab('week')}>
@@ -248,6 +240,7 @@ export default function PlanScreen({
               now={clock}
               mode="compact"
               labels={days.length ? sequenceLabels(sequence ?? [], weekTodayIndex, plannedWeekdays(week, profile.daysPerWeek), todayName, current ? undefined : doneTodayName(history, clock) ?? undefined) : undefined}
+              trained={trainedLabels(history, week.days.map((day) => day.date))}
             />
           )}
           {weekToday && (
@@ -323,11 +316,11 @@ export default function PlanScreen({
             <button type="button" className="card plan-upnext" onClick={onOpenSplit} disabled={!onOpenSplit}>
               <span className="plan-upnext__body">
                 <span className="kicker">Up next</span>
-                <span className="plan-upnext__line">{days.length > 1 ? `Next · ${days[1]}` : `Tomorrow · ${DAY_TYPE_WORD[weekNext.type]}${weekNext.supersets ? ' · supersets' : ''}`}</span>
+                <span className="plan-upnext__line">{days.length > 1 ? `Next: ${days[1]}` : `Tomorrow: ${DAY_TYPE_WORD[weekNext.type]}${weekNext.supersets ? ', supersets' : ''}`}</span>
                 {days.length > 2 ? (
                   <span className="plan-upnext__why">Then {days[2]}.</span>
                 ) : !days.length && weekAfterNext && (
-                  <span className="plan-upnext__why">Then {WEEKDAY_SHORT[(weekTodayIndex + 2) % 7]} · {DAY_TYPE_WORD[weekAfterNext.type]}.</span>
+                  <span className="plan-upnext__why">Then {WEEKDAY_SHORT[(weekTodayIndex + 2) % 7]}: {DAY_TYPE_WORD[weekAfterNext.type]}.</span>
                 )}
               </span>
               {onOpenSplit && <span className="plan-upnext__chev"><ChevronIcon /></span>}
@@ -337,6 +330,15 @@ export default function PlanScreen({
             <button type="button" className="text-link plan-open-split" onClick={onOpenSplit}>
               Change my rotation
             </button>
+          )}
+          {/* (design P1) The explainer left the top of the screen: the week's days come first. */}
+          {explainer && upcoming.length > 0 && (
+            <p className="plan-explainer">
+              <span>Days differ in exercises because heavy presses rest longer than curls. Time and effort stay even.</span>
+              <button type="button" className="plan-explainer__close" onClick={onDismissExplainer} aria-label="Dismiss">
+                <CloseIcon size={18} />
+              </button>
+            </p>
           )}
         </>
       ) : (

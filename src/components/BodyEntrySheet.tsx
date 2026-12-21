@@ -27,9 +27,6 @@ const Minus = () => (
 const Plus = () => (
   <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z" /></svg>
 );
-const Pencil = () => (
-  <svg width={16} height={16} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7L3 17.3zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7L20.7 7z" /></svg>
-);
 const Backspace = () => (
   <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M22 3H7l-7 9 7 9h15a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-3 12.6L17.6 17 14 13.4 10.4 17 9 15.6l3.6-3.6L9 8.4 10.4 7 14 10.6 17.6 7 19 8.4 15.4 12z" /></svg>
 );
@@ -126,7 +123,7 @@ export default function BodyEntrySheet({ log, unit, now, canSkip, onSave, onSkip
   const weightError = error?.field === 'weight' ? <p className="body-err" role="alert">{error.message}</p> : null;
 
   return (
-    <Sheet title="This week's numbers" subtitle="Only weight is needed. The rest is optional." onClose={onClose} variant="body">
+    <Sheet title="This week's numbers" subtitle="Weight only. Measurements are optional." onClose={onClose} variant="body">
       {typing ? (
         <>
           <div className="body-w body-w--typing">
@@ -172,8 +169,8 @@ export default function BodyEntrySheet({ log, unit, now, canSkip, onSave, onSkip
                 aria-label={draft.weight ? `Type body weight, now ${draft.weight} ${unit}` : `Type body weight in ${unit}`}
                 onClick={startTyping}
               >
-                <span className="body-big">{draft.weight || '—'}</span>
-                <span className="body-unit">{unit} · tap to type <Pencil /></span>
+                <span className={`body-big${draft.weight ? '' : ' is-empty'}`}>{draft.weight || 'Enter weight'}</span>
+                <span className="body-unit">{unit}</span>
               </button>
               <button type="button" className="body-stp__b" aria-label={`Weight up ${step} ${unit}`} onClick={() => stepBy(1)} disabled={!canStep}>
                 <Plus />
@@ -183,7 +180,7 @@ export default function BodyEntrySheet({ log, unit, now, canSkip, onSave, onSkip
             {weightError}
           </div>
 
-          <h3 className="body-glab">Measurements · optional</h3>
+          <h3 className="body-glab">Measurements</h3>
           <div className="body-grp">
             {LENGTH_FIELDS.map((field) => {
               const id = `body-${field.metric}`;
@@ -201,7 +198,6 @@ export default function BodyEntrySheet({ log, unit, now, canSkip, onSave, onSkip
                       type="text"
                       inputMode="decimal"
                       autoComplete="off"
-                      placeholder="—"
                       value={draft[field.metric]}
                       aria-invalid={bad || undefined}
                       aria-describedby={bad ? `${id}-err` : undefined}
@@ -221,7 +217,7 @@ export default function BodyEntrySheet({ log, unit, now, canSkip, onSave, onSkip
               <button type="button" className="body-link" onClick={onSkip}>Skip this week</button>
             </div>
           )}
-          <p className="body-foot">Units follow your profile (Settings › Units).</p>
+          <p className="body-foot">Change {unit === 'lb' ? 'pounds and inches' : 'kilograms and centimetres'} in Settings.</p>
         </>
       )}
     </Sheet>

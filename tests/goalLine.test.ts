@@ -3,7 +3,7 @@ import test from 'node:test';
 import { goalLine, programWeek } from '../src/lib/goalLine.ts';
 import type { WorkoutRecord } from '../src/types.ts';
 
-// S8: "Working toward: build muscle · week 3", Coach's week rule.
+// S8: "Building muscle, week 3", Coach's week rule.
 function done(date: string, status: WorkoutRecord['status'] = 'completed', logged = true): WorkoutRecord {
   return {
     id: date, name: 'Upper A', dayIndex: 0, date, status, endedAt: date,
@@ -15,7 +15,7 @@ const at = (date: string) => new Date(`${date}T12:00:00`);
 
 test('week 1 before any completed workout', () => {
   assert.equal(programWeek([], at('2026-12-02')), 1);
-  assert.equal(goalLine('Build Muscle', [], at('2026-12-02')), 'Working toward: build muscle · week 1');
+  assert.equal(goalLine('Build Muscle', [], at('2026-12-02')), 'Building muscle, week 1');
 });
 
 test('week N counts whole weeks from the first completed workout', () => {
@@ -37,8 +37,8 @@ test('a 4-week gap restarts at week 1, a 3-week deload does not', () => {
   assert.equal(programWeek([done('2026-09-01T18:00:00')], at('2026-12-02')), 1);
 });
 
-test('every goal reads in lower case', () => {
-  assert.equal(goalLine('Lose Fat', [], at('2026-12-02')), 'Working toward: lose fat · week 1');
-  assert.equal(goalLine('Get Stronger', [], at('2026-12-02')), 'Working toward: get stronger · week 1');
-  assert.equal(goalLine('General Fitness', [], at('2026-12-02')), 'Working toward: general fitness · week 1');
+test('every goal reads as plain words, no middle dot', () => {
+  assert.equal(goalLine('Lose Fat', [], at('2026-12-02')), 'Losing fat, week 1');
+  assert.equal(goalLine('Get Stronger', [], at('2026-12-02')), 'Getting stronger, week 1');
+  assert.equal(goalLine('General Fitness', [], at('2026-12-02')), 'General fitness, week 1');
 });

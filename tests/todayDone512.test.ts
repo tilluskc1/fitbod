@@ -72,3 +72,11 @@ test('no next workout name: the chip stops after the sets', () => {
   const done = doneToday({ history: [session('2026-11-30', { of: 4 })], now: monday, daysPerWeek: 4, week, nextName: '  ', open: false });
   assert.equal(done?.label, 'Done · Upper A · 4 sets');
 });
+
+test('(design P1) the hero line says what was logged and when the next day is, in words', () => {
+  const done = doneToday({ history: [session('2026-11-30', { of: 23 })], now: monday, daysPerWeek: 4, week, nextName: 'Lower A', open: false });
+  assert.equal(done?.line, '23 sets logged. Next: Lower A on Tuesday');
+  const saturday = new Date('2026-12-05T19:00:00');
+  assert.equal(doneToday({ history: [session('2026-12-05', { name: 'Lower B', of: 20 })], now: saturday, daysPerWeek: 4, week, nextName: 'Upper A', open: false })?.line, '20 sets logged. Next: Upper A');
+  assert.equal(doneToday({ history: [session('2026-11-30', { of: 4 })], now: monday, daysPerWeek: 4, week, nextName: '  ', open: false })?.line, '4 sets logged.');
+});

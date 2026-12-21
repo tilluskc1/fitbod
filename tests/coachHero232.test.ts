@@ -52,7 +52,7 @@ test('Coach hero text reaches 4.5:1 on every background colour, with and without
       const card = html.match(/<section class="big-card">([\s\S]*?)<\/section>/)?.[1];
       assert.ok(card, 'the hero card renders');
       const texts = [...card.matchAll(/<(span|h2|p) class="([^"]+)">([^<]+)</g)].map((m) => ({ cls: m[2], text: m[3] }));
-      assert.deepEqual(texts.map((t) => t.cls), ['kicker', 'big-title', 'big-copy']);
+      assert.deepEqual(texts.map((t) => t.cls), ['big-title', 'big-copy']);
       const backgrounds = backgroundColours();
       assert.ok(backgrounds.length > 0, 'the card has a resolvable background colour');
       for (const { cls, text } of texts) {

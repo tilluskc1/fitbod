@@ -131,8 +131,8 @@ test('Progress prints the load and reps of one completed set, not a mix of two',
   // Per-hand load keeps its qualifier; the pair comes from the 18 kg set alone.
   assert.match(text, /18 kg each × 5/);
   assert.doesNotMatch(text, /18 kg each × 15|20 kg/);
-  // The point names the session it came from.
-  assert.match(text, /Latest best set · Jan 1 · Full body A/);
+  // The point names the day it came from.
+  assert.match(text, /Best set, Jan 1 18 kg each × 5 reps/);
 });
 
 test('a total-load movement says total, not each', async () => {
@@ -183,7 +183,7 @@ test('both segments after a swap and swap-back feed one point, not two', async (
     ]),
   ]);
   assert.match(text, /20 kg each × 6/);
-  assert.equal(text.match(/Latest best set/g)?.length, 1);
+  assert.equal(text.match(/Best set,/g)?.length, 1);
 });
 
 test('correcting a past set moves the point to the corrected evidence', async () => {

@@ -56,7 +56,7 @@ function plannerActions(pending: number, done: number, inSession: boolean, skipp
         // #306: change your mind before set 1; every set not yet logged takes the new values.
         { id: 'set-all', label: 'Set all remaining sets to…', blockedReason: blocked },
         { id: 'replace', label: 'Replace for the remaining sets', blockedReason: blocked },
-        { id: 'remove-today', label: "Remove today's remaining work", blockedReason: blocked },
+        { id: 'remove-today', label: 'End this exercise here', blockedReason: blocked },
       ];
   return [
     { id: 'instructions', label: 'Instructions and demo' },

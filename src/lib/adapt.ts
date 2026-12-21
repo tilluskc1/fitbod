@@ -718,21 +718,23 @@ export function lengthOptions(
   });
 }
 
+/** Up to three names in a sentence; more than that is a count, so the row stays one line. */
 function lengthList(names: string[]): string {
+  if (names.length > 3) return `${names.length} exercises`;
   if (names.length <= 1) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** What one option does, in a few words. */
+/** What one option does, in a few words: "5 sets. Drops Lunge Pass Through". */
 export function consequence(option: LengthOption): string {
   const sets = `${option.totalSets} ${option.totalSets === 1 ? 'set' : 'sets'}`;
   if (option.kind === 'none') return 'Nothing fits this setup';
-  if (option.kind === 'program') return `${sets} · your program`;
-  if (option.kind === 'same') return `${sets} · nothing added`;
+  if (option.kind === 'program') return `${sets}. Your planned workout`;
+  if (option.kind === 'same') return `${sets}. Nothing added`;
   if (option.kind === 'more') {
-    return option.added?.length ? `${sets} · adds ${lengthList(option.added)}` : `${sets} · more sets, same exercises`;
+    return option.added?.length ? `${sets}. Adds ${lengthList(option.added)}` : `${sets}. More sets, same exercises`;
   }
-  return option.dropped.length ? `${sets} · ${lengthList(option.dropped)} out` : `${sets} · fewer sets, same exercises`;
+  return option.dropped.length ? `${sets}. Drops ${lengthList(option.dropped)}` : `${sets}. Same exercises, fewer sets`;
 }
 
 
@@ -784,8 +786,14 @@ export function setupConsequence(option: SetupOption, dayName: string): string {
   const sets = `${option.totalSets} ${option.totalSets === 1 ? 'set' : 'sets'}`;
   const minutes = `${option.approx ? '≈' : ''}${option.minutes} min`;
   if (option.kind === 'none') return `Nothing in ${dayName} works`;
-  if (option.kind === 'program') return `${sets} · ${minutes} · your gear`;
-  if (option.kind === 'same') return `${sets} · ${minutes} · same workout`;
-  if (option.kind === 'rebuilt') return `${sets} · ${minutes} · ${option.choice === 'bands' ? 'bodyweight moves' : 'rebuilt for this gear'}`;
-  return `${option.totalSets} of ${option.baseSets} sets fit · ${minutes}`;
+  if (option.kind === 'program') return `${sets}, ${minutes}. Your usual workout`;
+  if (option.kind === 'same') return `${sets}, ${minutes}. Same workout`;
+  if (option.kind === 'rebuilt') {
+    const how = option.choice === 'bands' ? 'Bodyweight moves'
+      : option.choice === 'bodyweight' ? 'No equipment needed'
+      : option.choice === 'hotel' ? 'Rebuilt for travel gear'
+      : 'Rebuilt for this gear';
+    return `${sets}, ${minutes}. ${how}`;
+  }
+  return `${option.totalSets} of ${option.baseSets} sets fit, ${minutes}`;
 }

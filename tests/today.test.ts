@@ -42,7 +42,8 @@ test('Today shows the plan, the same with or without an open workout (except the
     // Uniform reps read compactly ("3 × 9"), so the row fits at 360 px (#97).
     assert.match(text, /3 × 9 @ 15 kg each/);
     assert.doesNotMatch(text, /8 sets|2 × 9/);
-    assert.match(text, /1 \/11 sets logged/, 'only the logged count reads from the open workout');
+    // (design P1) The Session card (with its "1 /11 sets logged") is gone; the open count reads on the chip below.
+    assert.doesNotMatch(text, /sets logged/);
     // (#486) The hero chip reads "In progress · 1 of 8" (the open session's own sets). (#512, D3) The
     // dock steps aside while open: the resume row above is the one Resume control.
     assert.match(text, /In progress · 1 of 8/);
@@ -90,7 +91,9 @@ test('#512: done today hides the dock behind a Done chip; a described day brings
     }));
     const doneHtml = render(null);
     assert.match(doneHtml, /<button class="pill-primary">Train more today/);
-    assert.match(doneHtml.replace(/<[^>]+>/g, ''), /Done · Full Body A · 1 set/);
+    // (design P1) The Done chip's facts moved into the hero: "<name> done" over "1 set logged. Next: …".
+    assert.match(doneHtml.replace(/<[^>]+>/g, ''), /Full Body A done1 set logged\./);
+    assert.doesNotMatch(doneHtml, /t7-state--done/);
     const extra = render({ status: 'ready', gaps: [], reasons: [] });
     assert.match(extra, /<button class="pill-primary">Start workout/);
     assert.doesNotMatch(extra, /t7-state--done/);
@@ -126,7 +129,7 @@ test('Today preserves the actual fractional load in last performance', async () 
     for (const sentence of coach.split(/(?<=\.)\s+/)) {
       if (/same|last/i.test(sentence)) assert.doesNotMatch(sentence, /\d+(\.\d+)? kg/, sentence);
     }
-    assert.match(text, /Today’s target 8 · 8 · 8 @ 42\.3 kg each/);
+    assert.match(text, /Today’s target 3 sets of 8 @ 42\.3 kg each/);
     // ...and the logged fractional load stays exact one tap away, under "Why this target".
     assert.match(targetReason('dumbbell-floor-press', profile, history, 'kg') ?? '', /42\.3 kg/);
   } finally { await server.close(); }

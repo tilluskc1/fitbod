@@ -88,16 +88,17 @@ test('#260 (#430): the open workout reads in the resume row and the set count', 
     const row = createElement('div', { className: 'rrow-probe' }, 'ROW');
     const html = render(Today, twoDone, { workoutOpen: true, logged: 2, openRow: row });
     assert.match(html, /<div class="rrow-probe">ROW<\/div>/);
-    assert.match(plain(html), /2 \/\d+ sets logged/);
+    // (design P1) The Session card is gone; the open set count reads on the hero chip (the test above).
+    assert.doesNotMatch(html, /t7-session/);
     assert.doesNotMatch(render(Today, null), /rrow-probe/);
   });
 });
 
-test('#260: a day with nothing open is unchanged: Ready, Preview and the adjust action, no Resume', async () => {
+test('#260: a day with nothing open is unchanged: no chip (design P1: Ready went), Start and the adjust action, no Resume', async () => {
   await withToday((Today) => {
     const html = render(Today, null);
-    assert.equal(chipOf(html)?.[3].trim(), 'Ready');
-    assert.equal(chipOf(html)?.[2], 'check');
+    assert.equal(chipOf(html), null, 'the Start workout button already says it is ready');
+    assert.doesNotMatch(html, /\bReady\b/);
     const dock = dockOf(html);
     assert.match(dock, /Short on time or gear\?/);
     assert.match(dock, /<button class="pill-primary">Start workout/);

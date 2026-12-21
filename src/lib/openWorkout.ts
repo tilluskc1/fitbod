@@ -42,8 +42,8 @@ export function menuStatus(workout: WorkoutRecord, nowMs: number): string {
   const word = kind === 'empty' ? 'Open' : kind === 'paused' ? 'Paused' : 'In progress';
   const lastSet = latestSetMs(workout);
   return Number.isFinite(lastSet)
-    ? `${word} · last set ${agoLabel(lastSet, nowMs)}`
-    : `${word} · opened ${agoLabel(lastActiveMs(workout), nowMs)}`;
+    ? `${word}, last set ${agoLabel(lastSet, nowMs)}`
+    : `${word}, opened ${agoLabel(lastActiveMs(workout), nowMs)}`;
 }
 
 /**

@@ -17,7 +17,7 @@ import {
   type Constraints,
   type EquipmentChoice,
 } from '../lib/adapt';
-import { loadModeOf, needsLoad, repsTarget, setText, setUnit } from '../data/flagship';
+import { loadModeOf, needsLoad, setText, setUnit, setsLine } from '../data/flagship';
 import {
   MINUTE_OPTIONS,
   PRESETS,
@@ -69,7 +69,8 @@ the others.
 export function AdjustSheet({ constraints, originalMinutes, unit, profile, onClose, onPreview }: AdjustProps) {
   const gym = Boolean(profile && isGymKit(profile));
   const [current, setCurrent] = useState(constraints);
-  const [text, setText] = useState(constraintSentence(constraints, gym));
+  // Starts empty: today's normal plan is not a change, so the box shows an example instead.
+  const [text, setText] = useState('');
   const [notices, setNotices] = useState<ConstraintNotice[]>([]);
   // Nothing understood is not the same as nothing to change, so say so.
   const [unread, setUnread] = useState(false);
@@ -98,24 +99,21 @@ export function AdjustSheet({ constraints, originalMinutes, unit, profile, onClo
   return (
     <Sheet
       title="Adjust today"
-      subtitle="Tell your coach what changed. Your program stays the same."
+      subtitle="Changes apply to today only. Your plan stays the same."
       onClose={onClose}
       variant="adjust"
       footer={
-        <>
-          <button className="pill-primary" onClick={() => onPreview(current, notices)}>
-            Preview changes
-            <Icon name="arrow_forward" size={20} />
-          </button>
-          <p className="scope-caption">Today only</p>
-        </>
+        <button className="pill-primary" onClick={() => onPreview(current, notices)}>
+          Preview changes
+          <Icon name="arrow_forward" size={20} />
+        </button>
       }
     >
       <div className="constraint-input">
         <Icon name="tune" size={18} />
         <input
           aria-label="Tell your coach what changed"
-          placeholder="Tell your coach what changed"
+          placeholder='Like "30 min, hotel gym"'
           value={text}
           onChange={(event) => onText(event.target.value)}
         />
@@ -232,17 +230,21 @@ function loggedLoad(kg: number, unit: Unit, exerciseId: string, loads: Profile['
   return kg > 0 ? `${plannedLoad(loads, history, exerciseId, unit)(kg)} ${unitLabel(unit)}` : 'Bodyweight';
 }
 
-/** "9 · 9 @ 15 kg" for per-set targets, "8–10 reps @ 18 kg" for a range. */
+/** "5 sets of 6 reps", "9, 9, 8 reps at 15 kg each" when the sets differ. */
 function targetLine(
   planned: { weight: number; reps: number }[],
   unit: Unit,
   exerciseId: string,
   format: (kg: number) => string,
 ): string {
-  if (planned.length === 0) return '—';
-  const reps = repsTarget(exerciseId, planned.length, planned) ?? planned.map((set) => set.reps).join(' · ');
+  if (planned.length === 0) return 'Not set yet';
+  const word = setUnit(exerciseId) === 'seconds' ? 'seconds' : 'reps';
+  const counts = planned.map((set) => set.reps);
+  const reps = counts.every((count) => count === counts[0])
+    ? `${planned.length} ${planned.length === 1 ? 'set' : 'sets'} of ${counts[0]} ${word}`
+    : `${counts.join(', ')} ${word}`;
   const mode = loadModeOf(exerciseId);
-  return planned[0].weight > 0 ? `${reps} @ ${format(planned[0].weight)} ${unitLabel(unit)}${mode === 'each' ? ' each' : mode === 'total' ? ' total' : ''}` : reps;
+  return planned[0].weight > 0 ? `${reps} at ${format(planned[0].weight)} ${unitLabel(unit)}${mode === 'each' ? ' each' : mode === 'total' ? ' total' : ''}` : reps;
 }
 
 export function WhySheet({
@@ -267,22 +269,23 @@ export function WhySheet({
 }) {
   const last = lastPerformance(history, exerciseId);
   return (
-    <Sheet title="Why this target" onClose={onClose}>
+    <Sheet title="How your targets work" onClose={onClose}>
       <p className="sheet-copy">
         {last ? (
           <>
-            Each exercise keeps its own record. Today’s target for <strong>{exerciseName}</strong> is
-            set from that movement alone, never copied from another exercise in the workout. The sets
-            you completed are listed below for comparison.
+            Today’s target for <strong>{exerciseName}</strong> comes only from what you logged for it last
+            time, never from another exercise. Your last sets are below.
           </>
         ) : (
           <>
-            No session has been recorded for <strong>{exerciseName}</strong> yet, so today’s target is
-            the starting prescription rather than a number taken from your history.
+            You have not logged <strong>{exerciseName}</strong> yet, so today starts from the plan’s default.
           </>
         )}
       </p>
-      {reason && <p className="sheet-copy" style={{ marginTop: 10 }}>{reason}</p>}
+      {/* A first time's prescription note repeats the line above, so it gets the plain next step instead. */}
+      {last
+        ? reason && <p className="sheet-copy" style={{ marginTop: 10 }}>{reason}</p>
+        : <p className="sheet-copy" style={{ marginTop: 10 }}>Start light and log what you actually lift. Next time, your target comes from that.</p>}
 
       <div className="context-list" style={{ marginTop: 16 }}>
         <div className="context-row">
@@ -290,8 +293,8 @@ export function WhySheet({
           <span>{last ? setText(exerciseId, last.reps) : 'None yet'}</span>
         </div>
         <div className="context-row">
-          <span>Working load</span>
-          <span>{last ? loggedLoad(last.weight, unit, exerciseId, loads, history) : '—'}</span>
+          <span>Weight</span>
+          <span>{last ? loggedLoad(last.weight, unit, exerciseId, loads, history) : 'Not set yet'}</span>
         </div>
         <div className="context-row" style={{ borderBottom: 0 }}>
           <span>Today’s target</span>
@@ -300,10 +303,9 @@ export function WhySheet({
       </div>
 
       <p className="data-note">
-        Reps climb inside the movement’s range before load moves. A load step comes from your recorded
-        inventory when one exists, otherwise from the default increment for that equipment. An
-        unfinished session repeats its load instead of jumping. Bodyweight work stops at the rep
-        ceiling because the model has no added-load field.
+        When you finish every set, your reps go up next time. Once you reach the top of the rep range,
+        the weight goes up one step. If you stop early, the weight stays the same. Bodyweight moves stop
+        at the top of the range.
       </p>
 
       <div className="sheet-actions">
@@ -317,7 +319,9 @@ export function WhySheet({
 
 /* ---------------- Exercise actions ---------------- */
 
-type ActionMode = 'menu' | 'instructions' | 'history' | 'remove' | 'set-all' | 'note';
+type ActionMode = 'menu' | 'instructions' | 'history' | 'remove' | 'set-all' | 'note' | 'suggest';
+/** (design P1) The three suggestion choices share one menu row, "How often to suggest it". */
+const SUGGEST_IDS: ExerciseActionId[] = ['more', 'less', 'dont-recommend'];
 
 /** Preview body for a profile change; nothing is saved unless Confirm is pressed. */
 export function ConfirmChange({
@@ -379,7 +383,7 @@ export function ExerciseActionsSheet({
   exerciseIndex: number;
   exerciseCount: number;
   /** The logger's thumbnail opens straight to the demo. */
-  initialMode?: 'menu' | 'instructions' | 'history';
+  initialMode?: 'menu' | 'instructions' | 'history' | 'suggest';
   planned: { weight: number; reps: number }[];
   pending: number;
   done: number;
@@ -444,9 +448,7 @@ export function ExerciseActionsSheet({
   return (
     <Sheet
       title={exerciseName}
-      subtitle={`Exercise ${exerciseIndex + 1} of ${exerciseCount} · ${planned.length} ${
-        planned.length === 1 ? 'set' : 'sets'
-      } · ${targetLine(planned, unit, exerciseId, plannedLoad(profile.loads, history, exerciseId, unit))}`}
+      subtitle={`Exercise ${exerciseIndex + 1} of ${exerciseCount}, ${setsLine(planned, unit, exerciseId, plannedLoad(profile.loads, history, exerciseId, unit))}`}
       onClose={onClose}
     >
       {change && (
@@ -479,11 +481,49 @@ export function ExerciseActionsSheet({
           )}
           {onLater && (
             <button className="context-row sheet-menu__row" onClick={onLater}>
-              <span>Later</span>
+              <span>Do this exercise later</span>
               <Icon name="schedule" size={18} />
             </button>
           )}
           {actions.map((action) => {
+            if (SUGGEST_IDS.includes(action.id)) {
+              return action.id === actions.find((item) => SUGGEST_IDS.includes(item.id))?.id ? (
+                <button key="suggest" className="context-row sheet-menu__row" onClick={() => setMode('suggest')}>
+                  <span>How often to suggest it</span>
+                  <Icon name="chevron_right" size={18} />
+                </button>
+              ) : null;
+            }
+            return (
+              <button
+                key={action.id}
+                className={`context-row sheet-menu__row${action.id === 'remove-today' ? ' is-danger' : ''}`}
+                onClick={() => run(action.id)}
+                disabled={Boolean(action.blockedReason)}
+                aria-describedby={action.blockedReason ? 'why-blocked' : undefined}
+              >
+                <span>{action.label}</span>
+                {action.blockedReason ? <LockIcon size={18} /> : <Icon name="chevron_right" size={18} />}
+              </button>
+            );
+          })}
+          {/* Replace and remove share one reason, so it is stated once. */}
+          {blockedReason && (
+            <p className="data-note" id="why-blocked">
+              {blockedReason}
+            </p>
+          )}
+          {excluded && !conflict && (
+            <p className="data-note" role="status">
+              {exerciseName} is excluded from future workouts.
+            </p>
+          )}
+        </div>
+      )}
+
+      {mode === 'suggest' && !change && (
+        <div className="sheet-menu">
+          {actions.filter((action) => SUGGEST_IDS.includes(action.id)).map((action) => {
             const on = action.id === pref;
             return (
               <button
@@ -499,17 +539,11 @@ export function ExerciseActionsSheet({
               </button>
             );
           })}
-          {/* Replace and remove share one reason, so it is stated once. */}
-          {blockedReason && (
-            <p className="data-note" id="why-blocked">
-              {blockedReason}
-            </p>
-          )}
-          {excluded && !conflict && (
-            <p className="data-note" role="status">
-              {exerciseName} is excluded from future workouts.
-            </p>
-          )}
+          <div className="sheet-actions">
+            <button className="secondary" onClick={back}>
+              Back to actions
+            </button>
+          </div>
         </div>
       )}
 
@@ -752,7 +786,7 @@ export function DaySheet({
               <span className="row-body">
                 <strong className="row-name">{entry.name}</strong>
                 <span className="row-meta">
-                  {entry.planned.length} sets · {targetLine(entry.planned, unit, entry.exerciseId, plannedLoad(loads, history, entry.exerciseId, unit))}
+                  {setsLine(entry.planned, unit, entry.exerciseId, plannedLoad(loads, history, entry.exerciseId, unit))}
                 </span>
               </span>
             </div>
@@ -772,21 +806,16 @@ export function DaySheet({
         })}
       </div>
 
-      <p className="data-note">
-        This preview is generated from your own equipment and history. Starting uses exactly these
-        exercises.
-      </p>
+      <p className="data-note">Built from your equipment and history.</p>
 
-      <div className="sheet-actions">
-        {onStart && (
+      {/* (design P1) No second Close: the X at the top and a swipe down already close the sheet. */}
+      {onStart && (
+        <div className="sheet-actions">
           <button className="primary" onClick={onStart} disabled={exercises.length === 0}>
             {startLabel}
           </button>
-        )}
-        <button className="secondary" onClick={onClose}>
-          Close
-        </button>
-      </div>
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -957,11 +986,10 @@ export function StartOverSheet({
   }
 
   return (
-    <Sheet key="choose" title="Save your progress first?" subtitle="Start over on this device" onClose={onClose}>
+    <Sheet key="choose" title="Erase everything on this phone?" onClose={onClose}>
       <p className="sheet-copy">
-        Starting over erases your plan, every logged workout, your preferences, your backup date and any older
-        copies the app kept in this browser, then opens the app as new. A backup file you already saved isn't
-        affected; you can restore it after you set up again.
+        This deletes your plan, every logged workout and your settings, then opens the app as new. A backup file
+        you already saved is safe: you can restore it after setup.
       </p>
       <p className="settings-row__note" style={{ marginTop: 10 }}>
         {lastBackupLine(lastBackupAt)}
@@ -978,11 +1006,11 @@ export function StartOverSheet({
       )}
       <div className="sheet-actions">
         <button className="primary" onClick={backup}>
-          Back up now
+          Back up first
         </button>
         {!sessionOpen && (
           <button className="danger" onClick={() => setConfirming(true)}>
-            {backedUp ? "Erase this phone's data" : 'Erase without saving'}
+            {backedUp ? "Erase this phone's data" : 'Erase without a backup'}
           </button>
         )}
       </div>
@@ -1141,11 +1169,8 @@ export function SwapSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet title="Swap exercise" onClose={onClose}>
-      <p className="sheet-copy">
-        Replacing <strong>{currentName}</strong> keeps your logged sets and only changes the remaining
-        work. New exercises start from their own history; no load is transferred.
-      </p>
+    <Sheet title={`Replace ${currentName}`} onClose={onClose}>
+      <p className="sheet-copy">Sets you logged stay. Only the sets left change.</p>
       <div style={{ marginTop: 14 }}>
         {options.length === 0 && (
           <p className="note-card">No other exercise trains the same pattern with your equipment.</p>
@@ -1156,8 +1181,9 @@ export function SwapSheet({
             // A double tap on the menu can land its second click on this newly opened option.
             if (event.detail <= 1) onPick(option.id);
           }}>
-            <span>{option.name}</span>
-            <span>{option.meta}</span>
+            {/* (design P1) The name reads first; gear and muscles are quieter. */}
+            <span className="swap-row__name">{option.name}</span>
+            <span className="swap-row__meta">{option.meta.replaceAll(' · ', ', ')}</span>
           </button>
         ))}
       </div>
@@ -1175,7 +1201,6 @@ export function SwapSheet({
 interface SettingsProps {
   profile: Profile;
   onChange: (patch: Partial<Profile>) => void;
-  onExport: () => void;
   /** (#225) Share the backup file, or download it where sharing files is unsupported. */
   onBackup: () => void;
   onRestore: (file: File | undefined) => void;
@@ -1194,7 +1219,6 @@ interface SettingsProps {
 export function SettingsSheet({
   profile,
   onChange,
-  onExport,
   onBackup,
   onRestore,
   onStartOver,
@@ -1295,24 +1319,18 @@ export function SettingsSheet({
   return (
     <Sheet title="Training settings" onClose={onClose} variant="settings">
       <div className="glass-scope settings">
-        {/* (#292) Who this is. (#324) Tapping the name still opens the Start over sheet; the row itself sits last. */}
-        <section className="settings-group settings-profile" aria-label="This device">
-          <p className="settings-profile__name">
-            <button type="button" className="today__name-btn" onClick={onStartOver}>
-              {profile.name?.trim() || 'You'}
-            </button>
-          </p>
-        </section>
+        {/* (design 17) No name heading here: it opened erase-everything. Start over lives only in the danger zone. */}
         <section className="settings-group" aria-labelledby="settings-profile">
           <h3 className="settings-group__title" id="settings-profile">
             Profile
           </h3>
           <div className="settings-card">
             <div className="settings-row">
-              <label htmlFor="profile-name">Name (optional)</label>
+              <label htmlFor="profile-name">Name</label>
               <input
                 id="profile-name"
                 className="search"
+                placeholder="Optional"
                 value={name}
                 maxLength={40}
                 autoComplete="given-name"
@@ -1495,9 +1513,6 @@ export function SettingsSheet({
           <div className="settings-card">
             <button className="settings-row settings-row--action" onClick={onBackup}>
               Back up now
-            </button>
-            <button className="settings-row settings-row--action" onClick={onExport}>
-              Export JSON backup
             </button>
             <label className="settings-row settings-row--action">
               Restore from backup

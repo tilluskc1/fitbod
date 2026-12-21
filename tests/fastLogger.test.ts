@@ -88,7 +88,7 @@ test('the logger is one row per set, pre-filled from the prescription; the next 
     assert.match(logged, /role="timer" aria-label="Rest, 75 seconds remaining"/);
     assert.match(logged, /aria-label="Mute rest cue"/);
     assert.match(plain(logged), /Mute Change rest/);
-    assert.match(plain(logged), /1:15 · /, 'a one-line reason built from the rest rule');
+    assert.doesNotMatch(plain(logged), /1:15 · /, '(design P1) no second timer line: the big clock says it, Change rest explains it');
     // Once rest is over (75 s later), the card moves to set 2.
     const after = render(logSet(pressDay(), 0, 0, at(1)), { now: Date.parse(at(1)) + 80_000 });
     assert.equal(focusedSet(after), 2, 'the card moves to set 2');

@@ -30,20 +30,20 @@ test('swap-back segments keep their own accepted targets in details, Why, day an
     const { default: Train } = await server.ssrLoadModule('/src/screens/TrainScreen.tsx');
     const sheetProps = { exerciseId: pending.exerciseId, exerciseName: pending.name, planned: pending.planned,
       history: [], unit: 'kg', onClose: noop };
-    assert.match(plain(renderToStaticMarkup(createElement(WhySheet, sheetProps))), /Today(?:’s target)? 10 @ 20 kg each/);
+    assert.match(plain(renderToStaticMarkup(createElement(WhySheet, sheetProps))), /Today’s target 1 set of 10 reps at 20 kg each/);
     const actions = plain(renderToStaticMarkup(createElement(ExerciseActionsSheet, { ...sheetProps, exerciseIndex: 1,
       exerciseCount: 2, pending: 1, done: 0, profile, inSession: true, skipped: false, onReplace: noop,
       onSaveProfile: noop, onRemoveToday: noop, onReturn: noop })));
-    assert.match(actions, /Exercise 2 of 2 · 1 set · 10 @ 20 kg each/);
+    assert.match(actions, /Exercise 2 of 2, 1 set: 20 kg each × 10/);
     const dayHtml = renderToStaticMarkup(createElement(DaySheet, { name: current.name, minutes: 20,
       exercises: current.exercises, unit: 'kg', onClose: noop }));
-    assert.match(plain(dayHtml), /10 @ 20 kg each/);
+    assert.match(plain(dayHtml), /1 set: 20 kg each × 10/);
     // The day preview shows each exercise's demo photo on its row.
     assert.equal(dayHtml.match(/class="day-row"><span[^>]*class="photo demo[^"]*row-photo/g)?.length, current.exercises.length);
     // An exercise without catalog photos shows the labelled fallback, and its name and sets still read.
     const noPhoto = plain(renderToStaticMarkup(createElement(DaySheet, { name: 'Pull', minutes: 20, unit: 'kg', onClose: noop,
       exercises: [{ exerciseId: 'no-such-photo', name: 'Test Curl', planned: [{ weight: 10, reps: 12 }], performed: [] }] })));
-    assert.match(noPhoto, /No photo yet Test Curl 1 sets · 12/);
+    assert.match(noPhoto, /No photo yet Test Curl 1 set: 10 kg × 12/);
     const trainHtml = renderToStaticMarkup(createElement(Train, { session: current, history: [], now: Date.now(),
       loadOptions: [15, 20], unit: 'kg', onMinimize: noop, onFinish: noop, onUpdateSet: noop, onLogSet: noop,
       onToggleRestPause: noop, onExtendRest: noop }));

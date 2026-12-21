@@ -35,13 +35,14 @@ test('the last backup line reads never, or the day it happened', () => {
   assert.match(lastBackupLine('2026-11-02T09:00:00.000Z'), /^Last backup: (2 Nov|Nov 2)$/);
 });
 
-test('Settings leads with the name, then Profile; Start over sits last under Danger zone (#324); a nameless profile reads "You"', async () => {
+test('Settings opens on Profile with no name heading (design 17); Start over sits last under Danger zone (#324)', async () => {
   const { server, mod } = await sheets();
   try {
-    assert.match(await settingsText(mod, profile), /^Training settings .*?Sam Profile Name/);
+    // The lone name heading opened erase-everything; Start over is reached only from the danger zone.
+    assert.match(await settingsText(mod, profile), /^Training settings Profile Name/);
     assert.match(await settingsText(mod, profile), /About .* Danger zone Start over on this device No account to log out of: this erases this phone.s workouts\. Back up first\. Done$/);
     for (const name of [undefined, '', '   ']) {
-      assert.match(await settingsText(mod, { ...profile, name }), /^Training settings .*?You Profile Name/, `name ${JSON.stringify(name)}`);
+      assert.match(await settingsText(mod, { ...profile, name }), /^Training settings Profile Name/, `name ${JSON.stringify(name)}`);
     }
   } finally {
     await server.close();
@@ -61,16 +62,16 @@ test('Start over never offers to log out or sign out as an action', async () => 
   }
 });
 
-test('the sheet leads with saving: the lime Back up now first, the red erase second', async () => {
+test('the sheet says what it does: the lime Back up first, the red erase second', async () => {
   const { server, mod } = await sheets();
   try {
     const html = renderToStaticMarkup(createElement(mod.StartOverSheet as never, {
       sessionOpen: false, lastBackupAt: '2026-11-02T09:00:00.000Z', onBackup: async () => ({ ok: true, message: null }), onErase: () => ({ ok: true }), onClose: noop,
     }));
     const text = plain(html);
-    assert.match(text, /^Save your progress first\?/);
+    assert.match(text, /^Erase everything on this phone\?/);
     assert.match(text, /Last backup: (2 Nov|Nov 2)/);
-    assert.match(html, /class="primary"[^>]*>Back up now<\/button><button class="danger"[^>]*>Erase without saving</);
+    assert.match(html, /class="primary"[^>]*>Back up first<\/button><button class="danger"[^>]*>Erase without a backup</);
   } finally {
     await server.close();
   }

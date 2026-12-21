@@ -17,7 +17,7 @@ test('#149: each setup shows what still fits against the saved gear', () => {
   const home = options[0];
   assert.equal(home.kind, 'program');
   // #203: the preview names the day's minutes by the timer's model, not the asked 45.
-  assert.match(setupConsequence(home, 'Push'), /^\d+ sets · \d+ min · your gear$/);
+  assert.match(setupConsequence(home, 'Push'), /^\d+ sets, \d+ min\. Your usual workout$/);
   // Asked (45) equals the saved program length, so #203's trim never runs (it only trims an ask
   // under the saved length); the day is shown as generated, and the timer's honest-rest estimate for
   // that set/exercise mix can land a little over the ask (oneMinutesModel.test.ts's "never over the

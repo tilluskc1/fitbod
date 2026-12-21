@@ -1065,7 +1065,7 @@ textarea:focus-visible {
   width: 100%;
   min-height: 56px;
   border-radius: 13px;
-  border: 1px solid #c9dc8a;
+  border: 1px solid var(--line-strong);
   background: var(--surface-container-high);
   color: var(--on-surface);
   padding: 0 16px;
@@ -1314,6 +1314,10 @@ textarea:focus-visible {
   text-align: right;
 }
 
+/* (design P1) Replace sheet: the exercise name is the brightest text; gear and muscles are quieter. */
+.context-row span.swap-row__name { color: var(--on-surface); font-weight: 500; }
+.context-row span.swap-row__meta { color: var(--muted); font-size: 14px; }
+
 .coach-tabs {
   margin-bottom: 6px;
 }
@@ -1481,6 +1485,11 @@ textarea:focus-visible {
   gap: 10px;
 }
 
+/* (design P1) What moved: each card reads left to right like a sentence; the next target is its own green line. */
+.recap section > .list-head { margin-top: 24px; }
+.recap .recap-move { text-align: left; font-size: 14px; }
+.recap .recap-move--next { color: var(--accent-text); font-weight: 500; }
+
 /* ---------- Sheets ---------- */
 
 .sheet-backdrop {
@@ -1542,6 +1551,8 @@ textarea:focus-visible {
   font-size: 14.5px;
   line-height: 1.5;
 }
+/* (design P1) A footnote under the buttons gets room so it never touches the red Discard button. */
+.sheet-copy--after-actions { margin-top: 8px; }
 
 .sheet-actions {
   display: flex;
@@ -1752,6 +1763,27 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
+/* (design P1) Days trained this week: outlined, name in the accent, and a tick that sits on the top edge
+   (centred, clear of the SS and changed badges) so it never touches the day name at 360 wide. */
+.week-strip__day--done { border-color: var(--accent-text); }
+.week-strip__day--done:not(.week-strip__day--today) .week-strip__type { color: var(--accent-text); }
+.week-strip__day--past .week-strip__type { font-weight: 400; }
+.week-strip__tick {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--accent-text);
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
 .week-strip__badge {
   position: absolute;
   top: -6px;
@@ -1805,6 +1837,43 @@ textarea:focus-visible {
   color: var(--on-surface-muted);
   font-size: 14px;
   line-height: 1.55;
+}
+
+.lib-steps {
+  margin: 12px 0 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.lib-caption {
+  margin: -4px 0 12px;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+.lib-pref-label {
+  margin: 18px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* "Never suggest" is a quiet text link, not a full-width button. */
+.lib-never {
+  min-height: 44px;
+  padding: 0;
+  color: var(--on-surface-variant);
+  text-decoration: underline;
+  font-size: 15px;
+}
+
+.lift-empty {
+  margin: 16px 0 4px;
+  color: var(--on-surface-variant);
+  font-size: 15px;
+  line-height: 1.45;
 }
 
 .link-btn {
@@ -1901,9 +1970,10 @@ textarea:focus-visible {
 }
 
 .logo {
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: 0;
-  color: var(--on-surface-muted);
+  color: var(--on-surface);
 }
 
 .logo b {
@@ -2039,7 +2109,7 @@ textarea:focus-visible {
 
 .setup-label {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0;
   color: var(--on-surface-variant);
   margin-top: 22px;
@@ -2075,8 +2145,32 @@ textarea:focus-visible {
 /* #252: the one safety line, inside the sticky bar just above Build my plan. */
 .onboarding-actions.onboarding-actions--notice {
   padding-top: 14px;
-  border-top: 1px solid var(--outline-variant);
   background: var(--surface);
+}
+
+/* (design decision 1) Quiet skip under Continue on step 1; full width so it wraps below the button. */
+.onboarding-skip {
+  flex: 1 0 100%;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--on-surface-variant);
+  font: 500 14px/1.4 inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* (design 02) Ticked gear is a soft outline with a check, so lime stays for the one main choice. */
+.glass-scope .chip-wrap--gear .chip.on {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  color: var(--on-surface);
+  box-shadow: none;
+}
+
+.chip-wrap--gear .chip.on::before {
+  content: '\2713\00a0' / '';
+  color: var(--accent-text);
 }
 
 /* #477 interim fix: the notice makes the sticky bar on step 3 taller than the other steps', so a full
@@ -2091,7 +2185,7 @@ textarea:focus-visible {
 .onboarding-safety {
   flex: 1 0 100%;
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -3121,7 +3215,6 @@ body {
   padding: 4px 20px 12px;
   background: color-mix(in srgb, var(--surface) 96%, transparent);
   backdrop-filter: blur(14px);
-  border-bottom: 1px solid rgb(var(--ink-tint-rgb) / 0.125);
 }
 
 .sheet-sub {
@@ -3968,14 +4061,29 @@ body {
 }
 
 .splash__brand {
-  font-size: 12px;
+  font-size: 17px;
   letter-spacing: 0;
   font-weight: 600;
   color: #ffffff;
 }
 
-.splash__brand b {
-  color: rgba(255, 255, 255, 0.82);
+/* (design 24) Storage blocked: said before setup, in the danger colour. */
+.splash__blocked {
+  margin: 0 0 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--on-surface);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.splash__blocked b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--danger);
+  font-size: 15px;
 }
 
 .splash__title {
@@ -4034,7 +4142,7 @@ body {
   display: flex;
   justify-content: center;
   gap: 18px;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 16px;
 }
 
@@ -4488,6 +4596,9 @@ p.settings-row.settings-row__note {
 .sheet-menu__row:disabled {
   opacity: 0.55;
 }
+
+/* (design P1) "End this exercise here" reads as the one destructive row. */
+.sheet-menu__row.is-danger span { color: var(--danger); }
 
 button.aw-exercise__name-btn {
   /* A 44px tap target around a 28px line, without moving the layout (#136). */
@@ -5428,8 +5539,9 @@ button.aw-exercise__name-btn {
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-card);
-  min-height: 220px;
-  padding: 20px;
+  /* (design P1) Shorter hero: the day's name and one line, so the first exercise shows above the dock. */
+  min-height: 0;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -5448,7 +5560,7 @@ button.aw-exercise__name-btn {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 72% center;
+  object-position: 72% 18%;
 }
 .t7-hero::after {
   content: '';
@@ -5511,6 +5623,11 @@ button.aw-exercise__name-btn {
   padding: 18px;
 }
 .t7-workout .list-head { margin-top: 0; }
+/* (design P1) Quiet one-line backup cue under the hero; the full backup card sits under the workout list. */
+.backup-cue { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 4px; font-size: 14px; color: var(--on-surface-variant); }
+.backup-cue .ms { flex: none; color: var(--on-surface-muted); }
+.backup-cue span:not(.ms) { min-width: 0; }
+.backup-cue__btn { flex: none; margin-left: auto; min-height: 44px; padding: 0 4px; font: inherit; font-weight: 600; color: var(--on-surface); text-decoration: underline; text-underline-offset: 3px; }
 .t7-chip {
   display: inline-flex;
   align-items: center;
@@ -5750,7 +5867,9 @@ button.aw-exercise__name-btn {
 .len-opt__c--none { color: var(--danger); }
 .len-opt .ms { color: var(--accent-text); }
 .len-opt__c--limited { color: var(--amber); }
-.len-opt__c--ready { color: var(--accent-text); }
+.len-opt__c--ready { color: var(--muted); }
+/* Dark glyph on the lime disc: lime on lime read as an empty circle (1.17:1). */
+.len-opt[aria-current='true'] .len-opt__badge .ms { color: var(--on-primary); }
 
 /* ---------- Switch: or train something else (#296) ---------- */
 .sheet--switch { padding-bottom: 0; }
@@ -5866,7 +5985,9 @@ button.aw-exercise__name-btn {
    Composer and preview from the approved mockup (today-talk.html), in the app's tokens. */
 .tt { display: grid; gap: 12px; }
 .tt h2 { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
-.tt-badge { display: inline-block; font-size: 12px; letter-spacing: 0; color: var(--accent-text); font-weight: 600; }
+/* (design P1) Quiet grey step label: lime stays on the chosen chip and the one main button. */
+.tt-badge { display: inline-block; font-size: 13px; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+.tt.tt--closed { gap: 0; padding-top: 8px; padding-bottom: 8px; }
 .tt-open { padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; text-align: left; font: inherit; color: var(--on-surface); }
 .tt-open b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
 .tt-open small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
@@ -5894,7 +6015,7 @@ button.aw-exercise__name-btn {
 /* (ship-fix) The coach's answer card keeps its buttons in the flow, under the full answer. */
 .tt-bar--flow { position: static; z-index: auto; margin: 4px 0 0; padding: 0; background: none; box-shadow: none; }
 .tt-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: center; }
-.tt-skip { justify-self: center; min-height: 44px; }
+.tt-skip { justify-self: center; min-height: 44px; color: var(--muted); }
 .tt-hint { color: var(--muted); font-size: 13px; }
 .tt-say {
   /* (#256) Focus scrolling keeps the box above the planner's pinned action bar. */
@@ -6138,19 +6259,6 @@ button.aw-exercise__name-btn {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
   border-radius: 6px;
-}
-
-/* (#292) Settings opens on the name; (#324) Start over sits last, under "Danger zone". */
-.settings-profile__name {
-  margin: 0 0 8px 16px;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--on-surface);
-}
-
-.settings-profile__name button {
-  overflow-wrap: anywhere;
-  text-align: start;
 }
 
 /* ---------------- Install on this phone (#307) ---------------- */
@@ -6741,7 +6849,7 @@ button.aw-exercise__name-btn {
 .body-ci__copy{margin:10px 0 14px;font-size:15px;line-height:1.4;color:var(--on-surface-muted)}
 .body-ci__skip{display:flex;justify-content:center;margin-top:8px}
 .body-link{min-height:44px;padding:0 14px;border-radius:999px;font-size:15px;font-weight:500;color:var(--on-surface-muted)}
-.body-eb{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text)}
+.body-eb{display:block;font-size:15px;font-weight:600;color:var(--on-surface)}
 .body-unit{font-size:14px;font-weight:300;color:var(--on-surface-variant)}
 .body-big{font-size:48px;font-weight:200;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
 .body-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -6762,10 +6870,11 @@ button.aw-exercise__name-btn {
 .body-typed{min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px}
 .body-typed:focus{outline:none}
 .body-typed .body-big{font-size:56px}
+.body-big.is-empty{font-size:20px;font-weight:600;letter-spacing:0;color:var(--on-surface-variant)}
 .body-caret{display:inline-block;width:2px;height:44px;background:var(--accent-text);vertical-align:-6px;margin-left:2px}
 .body-kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .body-kp button{min-height:56px;border-radius:18px;background:var(--surface-container);border:1px solid var(--outline-variant);font-size:26px;font-weight:300;display:grid;place-items:center;color:var(--on-surface)}
-.body-glab{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--on-surface-variant);margin:16px 0 8px 4px}
+.body-glab{font-size:15px;font-weight:600;color:var(--on-surface-variant);margin:16px 0 8px 4px}
 .body-grp{background:var(--surface-container);border-radius:20px;padding:0 16px}
 .body-field{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:4px 12px;align-items:center;min-height:60px;border-bottom:1px solid var(--outline-variant);padding:8px 0}
 .body-field:last-child{border-bottom:0}
@@ -7112,8 +7221,7 @@ button.aw-exercise__name-btn {
   background: linear-gradient(to top, color-mix(in srgb, var(--surface) 90%, transparent), transparent);
 }
 
-.lg-dock__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
-.lg-dock__name { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lg-dock__head { display: flex; align-items: baseline; justify-content: flex-start; gap: 10px; min-width: 0; }
 .lg-dock__count { flex: none; font-size: 16px; font-weight: 600; white-space: nowrap; }
 .lg-dock__count em { font-style: normal; font-weight: 400; color: var(--on-surface-variant); margin-left: 6px; font-size: 13px; }
 

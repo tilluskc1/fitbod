@@ -3,7 +3,6 @@ import { DEFAULT_SUPPORT, EQUIPMENT_OPTIONS, SUPPORT_OPTIONS } from '../data/exe
 import { gymPatch } from '../data/gymItems';
 import { gymSummary } from '../lib/myGym';
 import MyGymSheet from './MyGymSheet';
-import { DATA_ON_PHONE } from '../lib/dataHome';
 import { SAFETY_NOTICE } from '../lib/safety';
 import { loadLimitText, overLoadLimit, parseLoads } from '../lib/units';
 import type { Equipment, Experience, Goal, GymItemId, Profile, SupportEquipment, Unit } from '../types';
@@ -93,11 +92,9 @@ export default function Onboarding({ onComplete }: Props) {
   return (
     <div className="onboarding glass-scope">
       <div className="onboarding-top">
-        <div className="logo">
-          YOUR STRENGTH <b>·</b> COACH
-        </div>
-        <div className="progress-dots" aria-label={`Step ${step + 1} of 4`}>
-          {[0, 1, 2, 3].map((index) => (
+        <div className="logo">Home Strength</div>
+        <div className="progress-dots" aria-label={`Step ${step + 1} of 3`}>
+          {[0, 1, 2].map((index) => (
             <span key={index} className={`dot ${index <= step ? 'on' : ''}`} />
           ))}
         </div>
@@ -109,7 +106,7 @@ export default function Onboarding({ onComplete }: Props) {
           <p className="muted">A plan you can keep, built around the equipment you actually own.</p>
 
           <label className="setup-label" htmlFor="onboarding-name">
-            What should the coach call you? (optional)
+            Your first name (optional)
           </label>
           <input
             id="onboarding-name"
@@ -173,12 +170,8 @@ export default function Onboarding({ onComplete }: Props) {
               </button>
             ))}
           </div>
-        </section>
-      )}
 
-      {step === 2 && (
-        <section className="onboarding-step">
-          <h1>How many days per week?</h1>
+          <span className="setup-label">How many days per week?</span>
           <p className="muted">Pick a schedule you can actually keep. Missed days never add catch-up work.</p>
           <div className="day-picker">
             {[2, 3, 4, 5, 6].map((days) => (
@@ -216,7 +209,7 @@ export default function Onboarding({ onComplete }: Props) {
         </section>
       )}
 
-      {step === 3 && (
+      {step === 2 && (
         <section className="onboarding-step onboarding-step--equipment">
           <h1>Where do you train?</h1>
           <div className="chip-wrap" role="group" aria-label="Where do you train?">
@@ -237,7 +230,7 @@ export default function Onboarding({ onComplete }: Props) {
             <div className="settings-card onboarding-gym">
               <div className="settings-row settings-row--stack my-gym-row">
                 <div className="settings-row__line">
-                  <span>My gym · optional</span>
+                  <span>My gym (optional)</span>
                   <button className="text-action text-action--lime" onClick={() => setGymOpen(true)}>
                     {gymItems ? 'Edit my gym' : 'List my gym'}
                   </button>
@@ -268,7 +261,7 @@ export default function Onboarding({ onComplete }: Props) {
           {place !== null && (
           <>
           <span className="setup-label">Equipment</span>
-          <div className="chip-wrap">
+          <div className="chip-wrap chip-wrap--gear">
             {EQUIPMENT_OPTIONS.map((item) => (
               <button
                 key={item}
@@ -301,7 +294,7 @@ export default function Onboarding({ onComplete }: Props) {
 
           <span className="setup-label">Benches, racks and bars</span>
           {place === 'home' && <p className="muted">Dumbbells never imply a bench, and barbells never imply a rack.</p>}
-          <div className="chip-wrap">
+          <div className="chip-wrap chip-wrap--gear">
             {SUPPORT_OPTIONS.map((item) => (
               <button
                 key={item}
@@ -321,11 +314,11 @@ export default function Onboarding({ onComplete }: Props) {
         </section>
       )}
 
-      <div className={`onboarding-actions${step === 3 ? ' onboarding-actions--notice' : ''}`}>
+      <div className={`onboarding-actions${step === 2 ? ' onboarding-actions--notice' : ''}`}>
         {/* (#252) In the sticky bar, so it is on screen above Build my plan on every path and height. */}
-        {step === 3 && (
+        {step === 2 && (
           <p className="muted onboarding-safety" role="note">
-            {SAFETY_NOTICE} {DATA_ON_PHONE}
+            {SAFETY_NOTICE}
           </p>
         )}
         {step > 0 && (
@@ -333,10 +326,10 @@ export default function Onboarding({ onComplete }: Props) {
             Back
           </button>
         )}
-        {step < 3 ? (
+        {step < 2 ? (
           <button
             className="primary"
-            disabled={step === 2 && sessionMinutes === null}
+            disabled={step === 1 && sessionMinutes === null}
             onClick={() => setStep((value) => value + 1)}
           >
             Continue
@@ -344,6 +337,12 @@ export default function Onboarding({ onComplete }: Props) {
         ) : (
           <button className="primary" disabled={loadsTooHeavy || place === null} onClick={finish}>
             Build my plan
+          </button>
+        )}
+        {/* (design decision 1) Every later answer already has a default, so the first step can finish here. */}
+        {step === 0 && (
+          <button className="onboarding-skip" onClick={finish}>
+            Skip: use 3 days, 45 min, full gym
           </button>
         )}
       </div>

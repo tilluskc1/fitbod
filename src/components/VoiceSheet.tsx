@@ -219,20 +219,20 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onA
 
   if (stage === 'listening') {
     return (
-      <Sheet title={askTitle ?? 'Listening…'} status={askTitle ? 'Listening…' : undefined} onClose={onClose} variant="voice">
+      <Sheet title={askTitle ?? 'What do you want to do today?'} status={askTitle ? 'Listening…' : undefined} onClose={onClose} variant="voice">
         <div className="tt-voice-listen">
           <div className="tt-voice-mic tt-voice-mic--live" aria-hidden="true">
             <Icon name="mic" size={28} />
             <span className="tt-voice-eq"><i /><i /><i /></span>
           </div>
           <p className="tt-voice-transcript" aria-live="polite">
-            {live || (listening ? 'Say how long, what’s sore, and what to train. Or ask about your last lift.' : 'Starting the mic… allow it if asked.')}
+            {live || (listening ? 'Say how long, what’s sore, and what to train. Or ask about your last lift.' : 'Turning on the microphone. Allow it if your browser asks.')}
           </p>
           <button type="button" className="tt-voice-stop" onClick={() => recognitionRef.current?.stop()}>
             <span className="tt-stopsq" aria-hidden="true" />
             Stop
           </button>
-          <p className="tt-hint">Voice uses your browser's speech service, which may send what you say to its provider.</p>
+          <p className="tt-hint">Your browser turns speech into text and may send it to its provider.</p>
         </div>
       </Sheet>
     );
@@ -264,7 +264,7 @@ export default function VoiceSheet({ base, profile, taps, text, recognition, onA
   return (
     <Sheet title="Here's what I heard" onClose={onClose} variant="voice">
       <p className="tt-voice-transcript tt-voice-transcript--done">“{finalText}”</p>
-      {cardio && <p className="tt-hint">{cardio.charAt(0).toUpperCase() + cardio.slice(1)} noted — not tracked.</p>}
+      {cardio && <p className="tt-hint">{cardio.charAt(0).toUpperCase() + cardio.slice(1)} noted, not tracked.</p>}
       <div className="tt-voice-slots">
         {slots.map((slot) => (
           <button key={slot.question} type="button" className="tt-voice-slot" onClick={() => onEditSlot(slot.question, finalText)}>

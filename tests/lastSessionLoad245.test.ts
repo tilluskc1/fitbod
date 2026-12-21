@@ -52,6 +52,7 @@ test('Today shows the load on the Last session line', async () => {
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     assert.match(text, /Last session 10 · 10 · 10 @ 15 kg each/);
     // No rack saved: the step up is "your next dumbbell", so the target carries no number (unchanged).
-    assert.match(text, /Today’s target 8 · 8 · 8 /);
+    // (design P1) Same reps on every set reads "3 sets of 8".
+    assert.match(text, /Today’s target 3 sets of 8 /);
   } finally { await server.close(); }
 });

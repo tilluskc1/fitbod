@@ -8,6 +8,7 @@
     <link rel="canonical" href="https://fitbod-chi.vercel.app/privacy" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
+      @font-face { font-family: 'Outfit'; font-weight: 200 700; font-display: swap; src: url(/fonts/outfit-latin-var.woff2) format('woff2'); }
       :root { color-scheme: light dark; --surface: #e6f2f1; --card: #ffffff; --text: #141a1a; --muted: #3d4847; --btn: #121515; --on-btn: #ffffff; }
       @media (prefers-color-scheme: dark) { :root { --surface: #13181a; --card: #1f2628; --text: #eef3f2; --muted: #b4c0bd; --btn: #eef3f2; --on-btn: #13181a; } }
       * { box-sizing: border-box; }
@@ -20,12 +21,14 @@
       ul { padding-left: 20px; }
       .updated { font-size: 14px; }
       a { color: var(--text); }
-      .back { display: inline-block; padding: 12px 20px; border-radius: 28px; background: var(--btn); color: var(--on-btn); text-decoration: none; font-weight: 600; }
+      .back { display: inline-block; padding: 12px 0; font-weight: 500; text-underline-offset: 3px; }
+      .foot { margin-top: 40px; padding-top: 20px; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); display: flex; gap: 24px; font-size: 15px; }
+      .foot a { min-height: 44px; display: inline-flex; align-items: center; }
     </style>
   </head>
   <body>
     <main>
-      <a class="back" href="/">Back to Home Strength</a>
+      <a class="back" href="/">Back to the app</a>
       <h1>Privacy</h1>
       <p class="updated">Last updated December 20, 2026.</p>
 
@@ -50,6 +53,10 @@
         <li>Start over in Settings erases your data on this phone.</li>
         <li>To ask about the random ID or reminder data kept on our side, use Send feedback in Settings, About.</li>
       </ul>
+      <nav class="foot" aria-label="More">
+        <a href="/">Back to the app</a>
+        <a href="/terms">Terms</a>
+      </nav>
     </main>
   </body>
 </html>

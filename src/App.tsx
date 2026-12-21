@@ -2086,17 +2086,6 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     setState((currentState) => ({ ...currentState, lastBackupAt: new Date().toISOString() }));
   };
 
-  const exportData = () => {
-    try {
-      downloadText(serializeExport(state), exportFilename());
-    } catch {
-      setNotice(problem('Backup not saved, so nothing was recorded. Try again.'));
-      return;
-    }
-    recordBackup();
-    setNotice(done('Backup downloaded.'));
-  };
-
   /** (#225) Same file as Export, through the Share sheet; a cancel or failure records nothing. */
   const backupNow = async (): Promise<{ ok: boolean; message: string | null }> => {
     const result = await shareBackup(serializeExport(state), exportFilename(), {
@@ -2852,7 +2841,6 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         <SettingsSheet
           profile={state.profile}
           onChange={patchProfile}
-          onExport={exportData}
           onBackup={backupNow}
           onRestore={(file) => void chooseRestoreFile(file, false)}
           onStartOver={() => setSheet({ kind: 'startOver' })}

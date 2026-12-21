@@ -109,8 +109,7 @@ const CALL_SITES: Array<[kind: 'done' | 'headsUp' | 'problem', starts: string]> 
   ['done', '`${row.name} added to the end of ${open.name}.`'],
   ['problem', 'refused'],
   ['done', "'Workout deleted.'"],
-  ['problem', "'Backup not saved, so nothing was recorded. Try again.'"],
-  ['done', "'Backup downloaded.'"],
+  // (design 17) Export JSON merged into Back up now, so its two messages are gone.
   ['done', 'message'],
   ['problem', 'message'],
   ['problem', "'The file could not be read. Nothing changed.'"],

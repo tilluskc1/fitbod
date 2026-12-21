@@ -7,6 +7,7 @@ import Photo from '../components/ui/Photo';
 import Sheet from '../components/ui/Sheet';
 import Demo from '../components/ui/Demo';
 import { BackIcon, ChevronIcon } from '../components/ui/Icons';
+import { exercisePhoto, exerciseFrames, exerciseVideo } from '../lib/media';
 
 interface Props {
   profile: Profile;
@@ -15,6 +16,12 @@ interface Props {
 }
 
 const NONE: Record<string, ExercisePreference> = {};
+const WITH_PHOTOS = EXERCISES.filter((exercise) => exercisePhoto(exercise.id)).length;
+
+/** Written instructions as steps, split only at sentence ends: the text itself is never rewritten. */
+function instructionSteps(text: string): string[] {
+  return text.split(/(?<=[.!?])\s+(?=[A-Z])/).map((step) => step.trim()).filter(Boolean);
+}
 
 export default function LibraryScreen({ profile, onSave, onBack }: Props) {
   const { exclusions } = profile;
@@ -49,14 +56,13 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
         <button className="icon-btn" onClick={onBack} aria-label="Back">
           <BackIcon />
         </button>
-        <h1>Exercise library</h1>
+        <h1>Exercises</h1>
         <span />
       </div>
 
       <p className="page-sub" style={{ margin: '4px 4px 0' }}>
-        {EXERCISES.length} exercises{exclusions.length > 0 ? ` · ${exclusions.length} excluded` : ''}
-        {prefCount > 0 ? ` · ${prefCount} with a preference` : ''}
-        {conflicted.length > 0 ? ` · ${conflicted.length} to review` : ''}
+        {EXERCISES.length} in your plan. {WITH_PHOTOS} have photos so far.
+        {conflicted.length > 0 ? ` ${conflicted.length} to review.` : ''}
       </p>
 
       {prefCount > 0 && (
@@ -76,7 +82,7 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
         id="exercise-search"
         className="search"
         type="search"
-        placeholder="Search exercises…"
+        placeholder="Search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -90,7 +96,7 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
           aria-pressed={muscle === 'Saved'}
           onClick={() => setMuscle('Saved')}
         >
-          Your choices
+          Marked by you
         </button>
         {MUSCLE_GROUPS.map((item) => (
           <button
@@ -113,6 +119,7 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
           const open = openId === exercise.id;
           const ask = (value: ExercisePreference | null) => setPending(preferenceChange(profile, exercise, value));
           const conflict = conflictChanges(profile, exercise);
+          const steps = open ? instructionSteps(exercise.instructions) : [];
           return (
             <div key={exercise.id}>
               <button
@@ -131,7 +138,8 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
                     {pref ? ` · ${PREF_LABEL[pref].toLowerCase()}` : ''}
                   </span>
                 </span>
-                <span className="chev" style={{ transform: open ? 'rotate(90deg)' : 'none' }}>
+                {/* Opens in place, so the arrow points down (up once open). */}
+                <span className="chev" style={{ transform: open ? 'rotate(-90deg)' : 'rotate(90deg)' }}>
                   <ChevronIcon />
                 </span>
               </button>
@@ -139,7 +147,16 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
               {open && (
                 <div className="lib-detail">
                   <Demo exerciseId={exercise.id} name={exercise.name} className="lib-photo" />
-                  <p className="lib-instructions">{exercise.instructions}</p>
+                  {!exerciseVideo(exercise.id) && exerciseFrames(exercise.id).length > 1 && (
+                    <p className="lib-caption">Start and end position. No video for this exercise yet.</p>
+                  )}
+                  {steps.length > 1 ? (
+                    <ol className="lib-steps">
+                      {steps.map((step, index) => <li key={index}>{step}</li>)}
+                    </ol>
+                  ) : (
+                    <p className="lib-instructions">{exercise.instructions}</p>
+                  )}
                   {conflict && pref && (
                     <div className="note-card" role="status" style={{ marginTop: 14 }}>
                       Excluded and marked {PREF_LABEL[pref].toLowerCase()}. The exclusion wins until you pick one.
@@ -159,6 +176,7 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
                       </div>
                     </div>
                   )}
+                  <p className="lib-pref-label">How often should we suggest it?</p>
                   <div className="segmented" role="group" aria-label={`How often to recommend ${exercise.name}`}>
                     {(['more', null, 'less'] as const).map((value) => (
                       <button
@@ -167,22 +185,17 @@ export default function LibraryScreen({ profile, onSave, onBack }: Props) {
                         aria-pressed={(pref ?? null) === value}
                         onClick={() => (pref ?? null) !== value && ask(value)}
                       >
-                        {value ? PREF_LABEL[value] : 'Neutral'}
+                        {value ? PREF_LABEL[value] : 'Normal'}
                       </button>
                     ))}
                   </div>
                   <div>
                     <button
-                      className={excluded ? 'primary' : 'secondary'}
+                      className={excluded ? 'primary' : 'lib-never'}
                       onClick={() => setPending(exclusionChange(profile, exercise, !excluded))}
                     >
-                      {excluded ? 'Allow in workouts' : "Don't recommend again"}
+                      {excluded ? 'Allow in workouts' : 'Never suggest this exercise'}
                     </button>
-                    <p className="data-note">
-                      {excluded
-                        ? 'Excluded exercises are never programmed. The generator reports a coverage gap instead of substituting silently.'
-                        : 'Excluding removes this exercise from future sessions. Nothing changes retroactively.'}
-                    </p>
                   </div>
                 </div>
               )}

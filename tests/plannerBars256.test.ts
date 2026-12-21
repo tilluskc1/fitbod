@@ -31,7 +31,9 @@ test("every planner step and the summary keep their actions in the pinned bar", 
 test('the entry comes before the backup note so the reminder cannot push it under the dock', () => {
   const today = read('src/screens/TodayScreen.tsx');
   const entry = today.indexOf('{composer}');
-  assert.ok(entry >= 0 && entry < today.indexOf("{card === 'backup' && onBackup"));
+  // (design P1) The full backup card sits under the workout list; only a one-line cue stays above.
+  assert.ok(entry >= 0 && entry < today.indexOf('className="backup-note"'));
+  assert.ok(today.indexOf('className="backup-note"') > today.indexOf('aria-label="The workout"'));
 });
 
 test('the keyboard inset is what the visual viewport hides, never negative', async () => {

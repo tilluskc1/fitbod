@@ -70,10 +70,11 @@ test('#476 no week prop: the three new cards stay hidden, #297 still renders as 
 
 test('#476 a composed week shows the compact strip, the "why today" line and the up-next card', async () => {
   const text = await renderPlan({ week: WEEK, onOpenSplit: () => {} });
-  assert.match(text, /Mon U/);
-  assert.match(text, /Tue L/);
+  // (design P1) Day types in short words; an earlier day with nothing trained reads Rest.
+  assert.match(text, /Mon Rest/);
+  assert.match(text, /Tue Lower/);
   assert.match(text, /Lower today — you changed it\./);
-  assert.match(text, /Up next Tomorrow · Rest/);
+  assert.match(text, /Up next Tomorrow: Rest/);
   assert.match(text, /Change my rotation/);
   assert.doesNotMatch(text, /UP NEXT|AFTER THAT|Your selected equipment/);
 });

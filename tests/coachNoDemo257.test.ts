@@ -11,7 +11,7 @@ const profile = {
   equipment: ['Barbell', 'Dumbbell'], support: ['Bench', 'Rack'], unit: 'lb', loads: {},
 };
 
-test('Coach renders two tabs, opens to Your review, and says nothing about a demo', async () => {
+test('Coach renders two tabs, opens to Your training, and says nothing about a demo', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });
   try {
     const { default: Coach } = await server.ssrLoadModule('/src/screens/CoachScreen.tsx');
@@ -19,8 +19,8 @@ test('Coach renders two tabs, opens to Your review, and says nothing about a dem
       profile, history: [], program: { name: 'Upper A', minutes: 60 }, onWhy: () => {}, onEdit: () => {},
     }));
     const tabs = [...html.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1].trim());
-    assert.deepEqual(tabs, ['Your review', 'What I know']);
-    assert.match(html, /aria-selected="true"[^>]*>Your review/);
+    assert.deepEqual(tabs, ['Your training', 'What I know']);
+    assert.match(html, /aria-selected="true"[^>]*>Your training/);
     for (const word of [/demo/i, /scripted/i, /server-side/i, /Talk to coach/]) assert.doesNotMatch(html, word);
   } finally {
     await server.close();

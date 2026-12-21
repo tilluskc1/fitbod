@@ -68,9 +68,9 @@ test('the app logs sets with the role rest and the logger shows it', () => {
   // (#327) A held jump passes an options argument after the rest seconds.
   assert.match(app, /logSet\(filled, exerciseIndex, setIndex, stamp, rest[,)]/);
   const train = readFileSync(new URL('../src/screens/TrainScreen.tsx', import.meta.url), 'utf8');
-  // (#557) The dock's one-line reason is built by restReason from the same rest rule, never typed text.
-  assert.match(train, /restReason\(\{ exercise: ownerDef/);
-  assert.match(train, /seconds: restSecondsNow/);
+  // (design P1) The dock's rest reason line went; the Change rest sheet explains the rule from restRuleText.
+  assert.doesNotMatch(train, /restReason\(/);
+  assert.match(train, /restRuleText\(\{ name: exercise\.name/);
   assert.equal(restLabel(150), '2:30');
   assert.equal(restLabel(180), '3:00');
   assert.equal(restLabel(90), '90 s');

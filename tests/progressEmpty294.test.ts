@@ -120,7 +120,7 @@ for (const [label, history] of [
     assert.doesNotMatch(progress, /stat-value/);
     assert.match(progressText, /No finished workouts yet/);
     // (#430) Nothing to back up or list yet: no backup icon and no Overview / Session history switch.
-    assert.doesNotMatch(progress, /Back up workouts|Progress views|Session history|Records live in this browser/);
+    assert.doesNotMatch(progress, /Back up workouts|Progress views|Session history|saved on this phone only/);
     assert.match(progressText, /After it, you'll see your workouts, sets and minutes here, and a chart for each lift\./);
     assert.match(progress, /<button[^>]*class="primary"[^>]*>Start today(?:'|&#x27;)s workout/);
     assert.doesNotMatch(progressText, /Your first session starts the story/, 'the chart empty state is gone');
@@ -131,7 +131,7 @@ for (const [label, history] of [
     assert.match(coachText, /After your first workout I(?:'|&#x27;|’)ll show what changed and why\./);
     assert.doesNotMatch(coach, /context-row/);
     assert.doesNotMatch(coachText, /Sessions recorded/);
-    assert.match(coachText, /A FAMILIAR STARTING POINT/);
+    assert.match(coachText, /Consistency starts with a familiar plan\./);
   });
 }
 
@@ -153,12 +153,12 @@ for (const unit of ['kg', 'lb'] as const) {
     const { progress, progressText, coachText } = await render(history, { unit });
     assert.deepEqual(tiles(progress), [`Workouts ${totals.workouts}`, `Sets ${totals.sets}`, `Minutes ${totals.minutes}`]);
     assert.deepEqual(tiles(progress), ['Workouts 1', 'Sets 13', 'Minutes 41']);
-    assert.match(progress, /<p class="stats-note">all time<\/p>/);
-    assert.doesNotMatch(progressText, /includes planned time/);
+    assert.match(progress, /<p class="stats-note"[^>]*>All time\.<\/p>/);
+    assert.doesNotMatch(progressText, /include planned time/);
     assert.doesNotMatch(progressText, /No finished workouts yet/);
     assert.match(progress, /aria-label="Back up workouts"/);
     assert.match(coachText, new RegExp(`Sessions recorded ${totals.workouts} `));
-    assert.match(coachText, /FROM YOUR EXERCISE HISTORY/);
+    assert.match(coachText, /Each lift remembers your last session\./);
   });
 }
 
@@ -174,7 +174,7 @@ test('restored legacy history: tiles at once, with the planned-time footnote', a
   assertReal(history);
   const { progress, progressText } = await render(history);
   assert.deepEqual(tiles(progress), ['Workouts 2', 'Sets 7', 'Minutes 50']);
-  assert.match(progressText, /≈ includes planned time for older workouts\./);
+  assert.match(progressText, /All time\. Minutes include planned time for older workouts\./);
 });
 
 async function renderHistory(history: WorkoutRecord[]) {

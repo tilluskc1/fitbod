@@ -170,7 +170,7 @@ test('Today shows the backup line only when one is due', async () => {
   }
 });
 
-test('Settings offers Back up now beside Export and the only-copy note names backups', async () => {
+test('Settings offers one Back up now (design 17 merged Export into it) and the only-copy note names backups', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });
   try {
     const { SettingsSheet } = await server.ssrLoadModule('/src/screens/Sheets.tsx');
@@ -180,7 +180,8 @@ test('Settings offers Back up now beside Export and the only-copy note names bac
     const text = renderToStaticMarkup(createElement(SettingsSheet, {
       profile, onChange: noop, onExport: noop, onBackup: noop, onRestore: noop, onClose: noop, storageNote: 'Saved',
     })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    assert.match(text, /Back up now .*Export JSON backup .*Restore from backup/);
+    assert.match(text, /Back up now Restore from backup/);
+    assert.doesNotMatch(text, /Export|JSON/);
     assert.match(text, /This browser is the only copy\. .*Back up now/);
   } finally {
     await server.close();

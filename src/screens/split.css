@@ -10,10 +10,6 @@
   margin-bottom: 2px;
 }
 
-.split-screen .kicker {
-  margin-bottom: 2px;
-}
-
 .split-screen .page-title {
   font-size: 22px;
   line-height: 1.15;
@@ -42,10 +38,9 @@
   justify-content: space-between;
   padding: 0 14px;
   margin-top: 8px;
-  font-size: 10.5px;
+  /* (design P1) Plain case, like every other label. */
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--on-surface-variant);
 }
 
@@ -111,7 +106,15 @@
 }
 
 .split-screen .week-strip {
-  margin: 0 0 12px;
+  /* Room above for a trained day's tick on the top edge. */
+  margin: 8px 0 12px;
+}
+
+.split-sub {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .split-choose-myself {

@@ -41,7 +41,7 @@ type Named = { id: string; name: string };
 export function preferenceChange(profile: Profile, exercise: Named, value: ExercisePreference | null): ProfileChange {
   const excluded = profile.exclusions.includes(exercise.id);
   return {
-    title: value ? `${PREF_LABEL[value]}: ${exercise.name}?` : `Neutral: ${exercise.name}?`,
+    title: value ? `${PREF_LABEL[value]}: ${exercise.name}?` : `Normal: ${exercise.name}?`,
     detail:
       (value === 'more'
         ? 'Picked ahead of similar exercises when a workout is generated. '

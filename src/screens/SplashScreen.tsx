@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { INSTALLED_FRESH } from '../lib/dataHome';
+import { canSaveHere } from '../lib/storage';
 
 const HERO_VIDEO = '/hero/splash.mp4';
 const HERO_POSTER = '/hero/splash-poster.jpg';
@@ -43,6 +44,8 @@ export default function SplashScreen({ onStart, installed = false, onRestore }: 
   const [reduceMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
   );
+  // (design 24) Checked once on open: warn before setup instead of failing after it.
+  const [canSave] = useState(() => canSaveHere());
 
   return (
     <div className="splash">
@@ -50,9 +53,7 @@ export default function SplashScreen({ onStart, installed = false, onRestore }: 
       <span className="splash__shade" aria-hidden="true" />
 
       <div className="splash__inner">
-        <span className="splash__brand">
-          YOUR STRENGTH <b>·</b> COACH
-        </span>
+        <span className="splash__brand">Home Strength</span>
 
         <div className="splash__lower">
         <div className="splash__copy">
@@ -62,18 +63,26 @@ export default function SplashScreen({ onStart, installed = false, onRestore }: 
             <span className="splash__sub-more"> It builds your plan from the gear, days and time you have, then tracks every set you log.</span>
           </p>
           {/* (ship-fix, P0-3) What it is and how it works, in three plain steps. No price, no user counts. */}
+          {canSave && (
           <ol className="splash__steps">
             <li>Pick your gear, days and minutes.</li>
             <li>Get a plan split across your week, with sets and loads for each day.</li>
             <li>Log each set. Next time's targets come from your own history.</li>
           </ol>
+          )}
         </div>
 
         <div className="splash__foot">
+          {!canSave && (
+            <p className="splash__blocked" role="alert">
+              <b>This browser can't save your workouts.</b> Private browsing or blocked site data is on. You can look
+              around, but everything is lost when you close the tab. Open this page in a normal tab to keep your plan.
+            </p>
+          )}
           <button className="pill-primary" onClick={onStart}>
-            Get started
+            {canSave ? 'Get started' : 'Try it without saving'}
           </button>
-          {installed && onRestore ? (
+          {!canSave ? null : installed && onRestore ? (
             // (#258) In place of the note, so the headline above keeps its place on the photo.
             <p className="splash__note splash__restore" role="note">
               {INSTALLED_FRESH}{' '}

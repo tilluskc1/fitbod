@@ -20,7 +20,7 @@ test('onboarding shows the notice on the last step, before Build my plan', () =>
   const bar = onboarding.indexOf('<div className={`onboarding-actions');
   const notice = onboarding.indexOf('{SAFETY_NOTICE}');
   assert.ok(bar > 0 && notice > bar, 'notice sits in the sticky actions bar');
-  assert.match(onboarding.slice(bar, notice), /step === 3/);
+  assert.match(onboarding.slice(bar, notice), /step === 2/);
   assert.ok(notice < onboarding.lastIndexOf('Build my plan'), 'notice comes before the button');
 });
 

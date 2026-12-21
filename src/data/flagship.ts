@@ -124,6 +124,27 @@ export function setUnit(exerciseId: string): 'reps' | 'seconds' {
   return programExercise(exerciseId)?.holdSeconds ? 'seconds' : 'reps';
 }
 
+/**
+ * (design P1) Short set notation for sheets: "5 × 6" when every set asks the same, "5 sets: 8, 8, 6, 6"
+ * when they differ, and "5 sets: 45 lb × 6" with a load. Holds add "s" ("3 × 30s").
+ */
+export function setsLine(
+  planned: { weight: number; reps: number }[],
+  unit: Unit,
+  exerciseId: string,
+  format: (kg: number) => string,
+): string {
+  if (planned.length === 0) return 'Not set yet';
+  const s = setUnit(exerciseId) === 'seconds' ? 's' : '';
+  const counts = planned.map((set) => set.reps);
+  const same = counts.every((count) => count === counts[0]);
+  const reps = same ? `${counts[0]}${s}` : counts.map((count) => `${count}${s}`).join(', ');
+  const sets = `${planned.length} ${planned.length === 1 ? 'set' : 'sets'}`;
+  if (planned[0].weight <= 0) return same ? `${planned.length} × ${reps}` : `${sets}: ${reps}`;
+  const each = loadModeOf(exerciseId) === 'each' ? ' each' : '';
+  return `${sets}: ${format(planned[0].weight)} ${unitLabel(unit)}${each} × ${reps}`;
+}
+
 /** "9 reps", "45s", or "45 · 45s" for a list — the movement's own unit. */
 export function setText(exerciseId: string, value: number | number[]): string {
   const text = Array.isArray(value) ? value.join(' · ') : String(value);

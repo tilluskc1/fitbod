@@ -21,7 +21,7 @@ import { setCallout } from '../lib/setCallout';
 import { weightSteps } from '../lib/weightSteps';
 import { repsCap } from '../lib/validate';
 import { calibrationInputValue, loadLimitMessage, loadValue, repsLimitMessage, typedLoad, typedReps, unitLabel } from '../lib/units';
-import { restClockLabel, restReason, restRole, restRuleText } from '../lib/sessionTime';
+import { restClockLabel, restRole, restRuleText } from '../lib/sessionTime';
 import { leadCompoundId } from '../lib/progression';
 import { undoSecondsLeft } from '../lib/logUndo';
 import type { LogUndo } from '../lib/logUndo';
@@ -326,11 +326,13 @@ export default function TrainScreen({
   const cueFrom = useRef(rest);
   // (#430) A rest that ran out while the phone was locked past suspension never chimes late on return.
   const awake = idleState(session, now) === 'active';
+  // (design P1) After the workout's last set there is no next set: no countdown, no chime.
+  const allLogged = pairedPendingIndex(session, pairs) < 0;
   useEffect(() => {
     const prev = cueFrom.current;
     cueFrom.current = rest;
-    if (awake && shouldCue({ prev, remaining: rest, active: restActive, paused: restPaused, muted })) playRestCue();
-  }, [rest, restActive, restPaused, muted, awake]);
+    if (awake && !allLogged && shouldCue({ prev, remaining: rest, active: restActive, paused: restPaused, muted })) playRestCue();
+  }, [rest, restActive, restPaused, muted, awake, allLogged]);
 
   // Only unskipped, unfinished work is offered. When nothing is left to log,
   // the trainer shows a review state instead of quietly landing on the last
@@ -367,7 +369,7 @@ export default function TrainScreen({
   const [noteDraft, setNoteDraft] = useState<{ key: string; text: string } | null>(null);
   // (#510) After rest runs out, "Rest over" stays on screen until the next set starts.
   const restOverShown = rest === 0 && restOver && restActive;
-  const resting = rest > 0 || restOverShown;
+  const resting = !allLogged && (rest > 0 || restOverShown);
   // (#557) The dock sits in the layout; --lg-dock is its measured height, so a field scrolled into view and a standing
   // toast clear it. It follows the dock as it changes (rest, strips, a wrapped line).
   const dockRef = useRef<HTMLDivElement>(null);
@@ -851,7 +853,8 @@ export default function TrainScreen({
       {reason && <p className="lg-note" id={reason}>{noLoad ? NEEDS_LOAD_REASON : `Enter ${holdUnit ? 'seconds' : 'reps'} to log this set`}</p>}
       {refused && <p className="lg-note error-text" id={refused} role="alert">{refusal?.text}</p>}
       {/* (S15) The PR target, else the plain prescribed set, under the fields. */}
-      {!set.done && target && <p className={`lg-target lg-target--${target.kind}`}>{target.text}</p>}
+      {/* (design P1) The plain "Planned 45 lb × 6 reps" line goes: the fields already show it. */}
+      {!set.done && target && target.kind !== 'plain' && <p className={`lg-target lg-target--${target.kind}`}>{target.text}</p>}
     </section>
   );
 
@@ -1050,8 +1053,9 @@ export default function TrainScreen({
             : <><b>Set {undo.setNumber} logged</b><span className="lg-strip__tail"> · {rowLine(undoEntry, undoRow)}</span></>}
       </span>
       <button type="button" className="lg-strip__act" onClick={onUndo}
-        aria-label={undoLeft === null ? 'Undo, until you tap Next' : `Undo, ${undoLeft} s`}>
-        Undo<small>{undoLeft === null ? 'until Next' : `${undoLeft} s`}</small>
+        aria-label={undoLeft === null ? (upNext ? 'Undo, until you tap Next' : 'Undo') : `Undo, ${undoLeft} s`}>
+        {/* (design P1) No "until Next" caption when there is no Next (the workout's last exercise). */}
+        Undo{undoLeft !== null ? <small>{undoLeft} s</small> : upNext ? <small>until Next</small> : null}
       </button>
     </div>
   ) : skippedFirst ? (
@@ -1114,21 +1118,11 @@ export default function TrainScreen({
   const showRest = resting && !editing;
   /** The 30 s hand-over between the halves of a superset: Change rest is hidden, the button says what it skips. */
   const onSwitch = showRest && !exerciseDone && partner !== undefined && round !== null && session.restSeconds === PAIR_SWITCH_SECONDS;
-  const ownerAt = session.exercises.flatMap((entry) => entry.performed
-    .filter((row) => row.done && row.completedAt)
-    .map((row) => ({ entry, at: Date.parse(row.completedAt ?? '') })))
-    .reduce<{ entry: WorkoutExercise; at: number } | null>((best, item) => (best === null || item.at >= best.at ? item : best), null);
-  const ownerDef = ownerAt ? exerciseById(ownerAt.entry.exerciseId) : undefined;
-  const ownerIndex = ownerAt ? session.exercises.findIndex((entry) => entry.exerciseId === ownerAt.entry.exerciseId) : -1;
   const leadId = leadCompoundId(session.exercises.map((entry) => entry.exerciseId));
   const shiftOf = (at: number) => (at >= 0 && rests[at] !== undefined && plannedRests[at] !== undefined ? rests[at] - plannedRests[at] : 0);
-  const restSecondsNow = session.restSeconds ?? 75;
-  // The reason is built by the rest functions (never typed here): the same rule that set the timer.
-  const reasonText = ownerAt && ownerDef
-    ? restReason({ exercise: ownerDef, name: ownerAt.entry.name, lead: ownerAt.entry.exerciseId === leadId, goal,
-      sessionMinutes: session.durationMin, seconds: restSecondsNow, switchTo: onSwitch ? exercise.name : undefined, shift: shiftOf(ownerIndex) })
-    : `${restClockLabel(restSecondsNow)} · rest between sets`;
-  const dockCount = round !== null && partner !== undefined
+  // (design P1) The rest's reason line ("2:30 · Back Squat leads today") left the dock; Change rest still explains it.
+  const dockCount = allLogged && exerciseDone ? <>Workout complete</>
+    : round !== null && partner !== undefined
     ? <>Round {round.round} of {round.rounds}{exerciseDone ? <>{' '}<em>done</em></> : null}</>
     : exerciseDone ? <>Set {setsTotal} of {setsTotal}{' '}<em>done</em></>
       : restShown ? <>Set {upSet + 1} of {setsTotal}{' '}<em>next</em></>
@@ -1197,8 +1191,8 @@ export default function TrainScreen({
     <div className={restOverShown && !editing ? 'lg-dock lg-dock--over' : 'lg-dock'} ref={dockRef}
       // (#510) Seen as well as heard: a tap anywhere on the "rest over" dock stops the repeating cue.
       onClick={restOverShown ? cancelRestCue : undefined}>
+      {/* (design P1) The exercise name is the big title above; the dock leads with the set. */}
       <div className="lg-dock__head" role="status" aria-live="polite">
-        <b className="lg-dock__name">{exercise.name}</b>
         <span className="lg-dock__count">{dockCount}</span>
       </div>
       {showRest ? (
@@ -1227,8 +1221,10 @@ export default function TrainScreen({
         </div>
       ) : null}
       {exerciseDone
-        ? <p className="lg-dock__why">{upNext ? <>Next: {upNext.name} · {shortTarget(upNext)}</> : 'Every set is logged.'}</p>
-        : showRest ? <p className="lg-dock__why">{reasonText}</p> : null}
+        ? <p className="lg-dock__why">{upNext ? <>Next: {upNext.name} · {shortTarget(upNext)}</>
+          : progress.done === countedTotal ? `All ${progress.done} sets logged. Finish to see what moved.`
+            : `${progress.done} ${progress.done === 1 ? 'set' : 'sets'} logged. Finish to see what moved.`}</p>
+        : null}
       {!showRest && !exerciseDone && !editing && (
         <div className="lg-dock__meta">
           <span>{session.name} · <b>{progress.done} of {countedTotal}</b> sets · {clock(elapsedMs(session, now))}</span>

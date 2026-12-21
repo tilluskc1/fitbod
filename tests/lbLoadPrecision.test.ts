@@ -71,7 +71,7 @@ test('rack loads read like the target on every surface; typed loads keep their e
       const train = (history: WorkoutRecord[], weight: number, planned: number) => plain(trainHtml(history, weight, planned));
       const sheets = (history: WorkoutRecord[]) => [
         ['exercise history', ExerciseActionsSheet, /own records\. .*?@ ([\d.]+) lb|own records\. .*?@ ([\d.]+) kg/],
-        ['why sheet', WhySheet, /Working load (.+?) lb|Working load (.+?) kg/],
+        ['why sheet', WhySheet, /Weight ([\d.]+) lb|Weight ([\d.]+) kg/],
       ].map(([label, Sheet, re]) => {
         const html = plain(renderToStaticMarkup(createElement(Sheet as never, { exerciseId: id, exerciseName: 'x',
           planned: [{ weight: 18, reps: 10 }], history, unit, loads: who.loads, ...actionProps(who), onClose() {} })));
@@ -157,7 +157,7 @@ test('a held typed load reads as typed on target, header, chip, Today row and re
       assert.doesNotMatch(logger, /Suggested/, `${unit} no invented suggestion`);
       const sheet = plain(renderToStaticMarkup(createElement(ExerciseActionsSheet, { exerciseId: id, exerciseName: 'x', planned: held.planned,
         history, unit, ...actionProps(who), onClose() {} })));
-      assert.match(sheet, new RegExp(`Exercise 1 of 1 · 3 sets · .*@ ${exact.replace('.', '\\.')} each`), `${unit} sheet target`);
+      assert.match(sheet, new RegExp(`Exercise 1 of 1, 3 sets: ${exact.replace('.', '\\.')} each × `), `${unit} sheet target`);
       const line = progressionLines(history[0], who, history, unit)[0];
       assert.match(line.next, new RegExp(`@ ${exact.replace('.', '\\.')} each`), `${unit} recap Next`);
     }
@@ -171,11 +171,11 @@ test('a held typed load reads as typed on target, header, chip, Today row and re
     const meta = catalogRowMeta(exerciseById('barbell-row'), bar, hist, 'lb');
     assert.match(meta, /\b9[0-9](\.5)? lb/, 'barbell step is half-unit');
     assert.doesNotMatch(meta, /\.\d\d lb/);
-    // Rack loads are unchanged.
+    // Rack loads are unchanged. (design P1) This history finished a workout today, so the tip says "Next time".
     assert.match(plain(renderToStaticMarkup(createElement(Today, { profile: { ...profile, unit: 'lb' }, program: FULL_BODY_A,
       adapted: liveAdapted(adapted, profile, historyAt(15)), equipment: 'home', adjusted: false, history: historyAt(15), current: null,
       now: new Date('2026-11-04T10:00:00.000Z'), onPreview() {}, onAdjust() {}, onWhy() {}, onRestore() {},
-      onOpenSettings() {}, onOpenExercise() {} }))), /You owned 33 lb\. Today: 39\.5 lb/);
+      onOpenSettings() {}, onOpenExercise() {} }))), /You owned 33 lb\. Next time: 39\.5 lb/);
   } finally { await server.close(); }
 });
 
@@ -279,7 +279,7 @@ test('a logged load reads like its target when accepted unchanged and as typed o
         const progress = plain(renderToStaticMarkup(createElement(Progress, { history, unit, loads: bar.loads,
           onBackup() {}, onCorrect() {}, onDelete() {}, onFeedback() {}, onGoTrain() {} })));
         assert.match(progress, new RegExp(`${re(shown)} ${unit} total ×`), `${tag} Progress`);
-        for (const [label, Sheet, pattern] of [['exercise history', ExerciseActionsSheet, 'own records\\. .*?@'], ['why sheet', WhySheet, 'Working load']] as const) {
+        for (const [label, Sheet, pattern] of [['exercise history', ExerciseActionsSheet, 'own records\\. .*?@'], ['why sheet', WhySheet, 'Weight']] as const) {
           const sheet = plain(renderToStaticMarkup(createElement(Sheet as never, { exerciseId: 'overhead-press', exerciseName: 'x',
             planned: [{ weight: step, reps: 10 }], history, unit, loads: bar.loads, ...actionProps(bar), onClose() {} })));
           assert.match(sheet, new RegExp(`${pattern} ${re(shown)} ${unit}`), `${tag} ${label}`);

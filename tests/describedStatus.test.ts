@@ -133,8 +133,10 @@ test('#219: Today and Plan show a described day\'s status and reasons as the pre
           equipment: talk.equipment, adjusted: true, history: [], current, workoutOpen: current !== null, now, described, onPreview: noop, onAdjust: noop,
           onWhy: noop, onRestore: noop, onOpenSettings: noop, onOpenExercise: noop, onReviewChange: noop }));
         const chip = chipOf(today);
-        assert.ok(chip, at);
-        if (current) {
+        // (design P1) Ready shows no chip on Today (Start workout says it); Limited and the rest still do.
+        if (!current && preview.status === 'ready') assert.equal(chip, null, at);
+        else assert.ok(chip, at);
+        if (!chip) { /* Ready: nothing more to read on the chip. */ } else if (current) {
           // (#486) A running session now wins the hero chip over the described/feasibility status, the
           // same `rowKind` the resume row reads, so Today never disagrees with itself about being open.
           assert.equal(chip[1], 'progress', `${at}: tone`);

@@ -133,11 +133,10 @@ test('the action sheet renders its named rows and a real dialog', async () => {
     assert.match(text, /Instructions and demo/);
     assert.match(text, /History for this exercise/);
     assert.match(text, /Replace for the remaining sets/);
-    assert.match(text, /Recommend more often/);
-    assert.match(text, /Recommend less often/);
-    assert.match(text, /Don(?:'|&#x27;)t recommend again/);
-    // React escapes the apostrophe in static markup; match the escaped form.
-    assert.match(text, /Remove today(?:'|&#x27;)s remaining work/);
+    // (design P1) The three suggestion choices sit behind one row; the destructive row says what it does.
+    assert.match(text, /How often to suggest it/);
+    assert.doesNotMatch(text, /Recommend more often/);
+    assert.match(html, /class="context-row sheet-menu__row is-danger"><span>End this exercise here<\/span>/);
     assert.doesNotMatch(html, /disabled=""/, 'pending work leaves no disabled row');
     assert.doesNotMatch(text, /not stored yet/i);
     assert.doesNotMatch(text, /bestseller/i);
@@ -210,9 +209,9 @@ test('more and less are exclusive in the sheet, and the active one returns to ne
     let next: Profile = { ...profile, ...preferenceChange(profile, press, 'more').patch };
     next = { ...next, ...preferenceChange(next, press, 'less').patch };
     assert.deepEqual(next.preferences, { 'dumbbell-floor-press': 'less' });
-    assert.match(preferenceChange(next, press, null).title, /Neutral/);
+    assert.match(preferenceChange(next, press, null).title, /Normal/);
 
-    const html = renderToStaticMarkup(createElement(ExerciseActionsSheet, sheetProps({ preferences: next.preferences })));
+    const html = renderToStaticMarkup(createElement(ExerciseActionsSheet, { ...sheetProps({ preferences: next.preferences }), initialMode: 'suggest' }));
     assert.equal(html.match(/aria-pressed="true"/g)?.length, 1, 'only one of more/less is on');
     assert.match(html, /aria-pressed="true"[^>]*>(?:(?!<\/button>).)*Recommend less often/s);
   });
@@ -226,7 +225,8 @@ test('an excluded exercise with a preference shows the conflict, and exclusion w
     assert.match(text, /exclusion wins until you pick one/i);
     assert.match(text, /Keep exclusion/);
     assert.match(text, /Keep more often/);
-    assert.match(text, /Allow in workouts again/);
+    // (design P1) The choices themselves live one tap in, under "How often to suggest it".
+    assert.match(plain(renderToStaticMarkup(createElement(ExerciseActionsSheet, { ...sheetProps(both), initialMode: 'suggest' }))), /Allow in workouts again/);
     // Asking for a preference on an excluded exercise says the exclusion stays.
     const excluded = { ...profile, exclusions: [press.id] };
     assert.match(preferenceChange(excluded, press, 'less').detail, /stays excluded/i);

@@ -26,7 +26,15 @@ interface Props {
   onChangeGear: () => void;
 }
 
-const STATUS: Record<SwitchOption['status'], string> = { ready: 'Ready', limited: 'Limited', none: 'Not enough equipment' };
+// Ready says nothing: lime marks only the selection, and a row that can be trained needs no label.
+const STATUS: Record<SwitchOption['status'], string> = { ready: '', limited: 'Limited', none: 'Not enough equipment' };
+
+/** "Up next. 14 sets, 40 min" or "14 sets, 40 min. Skips Legs this time". */
+function detail(option: SwitchOption): string {
+  const counts = `${option.totalSets} ${option.totalSets === 1 ? 'set' : 'sets'}${option.totalSets > 0 ? `, ${option.approx ? '≈' : ''}${option.minutes} min` : ''}`;
+  const lead = [option.offset === 0 ? 'Up next' : '', STATUS[option.status]].filter(Boolean).join('. ');
+  return `${lead ? `${lead}. ` : ''}${counts}${option.offset > 0 ? `. Skips ${listOf(option.skips)} this time` : ''}`;
+}
 
 function listOf(names: string[]): string {
   if (names.length <= 1) return names.join('');
@@ -46,22 +54,19 @@ export default function SwitchSheet({ options, onPick, onClose, preview, recover
   return (
     <Sheet
       title="Switch workout"
-      subtitle="Within your split. Skipping never adds catch-up work."
+      subtitle="Pick another day from your plan. Nothing is added later to make up for it."
       onClose={onClose}
       variant="switch"
       footer={(
-        <>
-          {picks.parts.length === 0 && <p className="sw-hint" id="sw-hint">Pick at least one</p>}
-          <button
-            type="button"
-            className="pill-primary sw-build"
-            disabled={!canBuild}
-            aria-describedby={picks.parts.length === 0 ? 'sw-hint' : built ? 'sw-line' : undefined}
-            onClick={() => onBuild(picks)}
-          >
-            Build this workout
-          </button>
-        </>
+        <button
+          type="button"
+          className="pill-primary sw-build"
+          disabled={!canBuild}
+          aria-describedby={picks.parts.length === 0 ? 'sw-hint' : built ? 'sw-line' : undefined}
+          onClick={() => onBuild(picks)}
+        >
+          Build this workout
+        </button>
       )}
     >
       <div className="len-list">
@@ -69,12 +74,8 @@ export default function SwitchSheet({ options, onPick, onClose, preview, recover
           <button key={option.slotId} type="button" className="len-opt" aria-current={option.offset === 0 ? 'true' : undefined} onClick={() => onPick(option)}>
             <span className="len-opt__badge" aria-hidden="true">{option.name.charAt(0)}</span>
             <span className="len-opt__text">
-              <span className="len-opt__name">{option.name}{option.offset === 0 ? ' · next' : ''}</span>
-              <span className={`len-opt__c len-opt__c--${option.status}`}>
-                {STATUS[option.status]} · {option.totalSets} {option.totalSets === 1 ? 'set' : 'sets'}
-                {option.totalSets > 0 ? ` · ${option.approx ? '≈' : ''}${option.minutes} min` : ''}
-                {option.offset > 0 ? ` · skips ${listOf(option.skips)}` : ''}
-              </span>
+              <span className="len-opt__name">{option.name}</span>
+              <span className={`len-opt__c len-opt__c--${option.status}`}>{detail(option)}</span>
             </span>
             {option.offset === 0 ? <Icon name="check" size={20} /> : <span />}
           </button>
@@ -84,7 +85,7 @@ export default function SwitchSheet({ options, onPick, onClose, preview, recover
             <span className="len-opt__badge" aria-hidden="true"><Icon name="arrow_forward" size={18} /></span>
             <span className="len-opt__text">
               <span className="len-opt__name">Skip {first.name}</span>
-              <span className="len-opt__c">{next.name} becomes next. A skip earns no progression.</span>
+              <span className="len-opt__c">{next.name} becomes next. Skipped days do not count toward progress.</span>
             </span>
             <span />
           </button>
@@ -101,6 +102,8 @@ export default function SwitchSheet({ options, onPick, onClose, preview, recover
             </button>
           ))}
         </div>
+        {/* Above the figures: in the footer it was printed across their legs. */}
+        {picks.parts.length === 0 && <p className="sw-hint" id="sw-hint">Pick at least one</p>}
         <BodyMap selected={mapMuscles(picks)} shade={shade} areas={AREAS} onToggle={(area) => setPicks(togglePart(picks, area))} />
         <div className="sw-chips sw-chips--parts" role="group" aria-label="Body parts">
           {AREAS.map((area) => (

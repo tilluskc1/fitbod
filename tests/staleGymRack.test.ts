@@ -62,8 +62,10 @@ test('the Adjust sheet names a gym kit\'s setup, not dumbbells', async () => {
     const { AdjustSheet } = await server.ssrLoadModule('/src/screens/Sheets.tsx');
     const adjust = (profile: Profile) => renderToStaticMarkup(createElement(AdjustSheet, {
       constraints: defaultConstraints(profile), originalMinutes: 35, unit: 'lb', profile, onClose: noop, onPreview: noop }));
-    assert.match(adjust(gym), /value="I only have 35 minutes and my gym"/);
-    assert.match(adjust(home), /value="I only have 35 minutes and dumbbells"/);
+    // The box starts empty (today's plan is not a change); the setup list names the gym kit.
+    assert.match(adjust(gym), /placeholder="Like &quot;30 min, hotel gym&quot;" value=""/);
+    assert.match(adjust(gym), /equipment-choice__name">Your gym</);
+    assert.doesNotMatch(adjust(home), /equipment-choice__name">Your gym</);
   } finally { await server.close(); }
 });
 

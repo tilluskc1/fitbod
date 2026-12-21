@@ -65,18 +65,19 @@ test('Today coach line is short and states the same numbers as the target', asyn
   await withServer(async (load) => {
     const { default: Today } = await load('/src/screens/TodayScreen.tsx');
     const cases: [string, Profile, WorkoutRecord[], string, string][] = [
-      ['earned step', profile, earnedHistory(), 'You owned 15 kg. Today: 18 kg for 8.', '8 · 8 · 8 @ 18 kg each'],
+      ['earned step', profile, earnedHistory(), 'You owned 15 kg. Today: 18 kg for 8.', '3 sets of 8 @ 18 kg each'],
       ['ceiling', { ...profile, loads: { Dumbbell: [10, 15] } }, earnedHistory(),
-        'Top of your rack — own 15 kg for 10.', '10 · 10 · 10 @ 15 kg each'],
-      ['unfinished', profile, unfinishedHistory(), 'Finish every set: 15 kg for 10.', '10 · 10 · 10 @ 15 kg each'],
-      ['unfinished below the range', profile, pressHistory([[15, 4], [15, 4]]), 'Finish every set: 15 kg for 8.', '8 · 8 · 8 @ 15 kg each'],
-      ['off-rack', profile, pressHistory([[15.25, 9], [15.25, 9]]), 'Finish every set: 15.25 kg for 9.', '9 · 9 · 9 @ 15.25 kg each'],
+        'Top of your rack — own 15 kg for 10.', '3 sets of 10 @ 15 kg each'],
+      ['unfinished', profile, unfinishedHistory(), 'Finish every set: 15 kg for 10.', '3 sets of 10 @ 15 kg each'],
+      ['unfinished below the range', profile, pressHistory([[15, 4], [15, 4]]), 'Finish every set: 15 kg for 8.', '3 sets of 8 @ 15 kg each'],
+      ['off-rack', profile, pressHistory([[15.25, 9], [15.25, 9]]), 'Finish every set: 15.25 kg for 9.', '3 sets of 9 @ 15.25 kg each'],
       ['mixed loads', profile, pressHistory([[12.3, 10], [15, 10], [15, 10]]),
-        'One load for every set: 12.3 kg for 10.', '10 · 10 · 10 @ 12.3 kg each'],
-      ['lb off-rack', { ...profile, unit: 'lb' }, pressHistory([[20, 9], [20, 9]]), 'Finish every set: 44.09 lb for 9.', '9 · 9 · 9 @ 44.09 lb each'],
-      ['first session', profile, [], 'First time on this one. Start light, log what you lift.', '8 · 8 · 8'],
-      ['lb', { ...profile, unit: 'lb' }, earnedHistory(), 'You owned 33 lb. Today: 39.5 lb for 8.', '8 · 8 · 8 @ 39.5 lb each'],
+        'One load for every set: 12.3 kg for 10.', '3 sets of 10 @ 12.3 kg each'],
+      ['lb off-rack', { ...profile, unit: 'lb' }, pressHistory([[20, 9], [20, 9]]), 'Finish every set: 44.09 lb for 9.', '3 sets of 9 @ 44.09 lb each'],
+      ['first session', profile, [], 'First time on this one. Start light, log what you lift.', '3 sets of 8'],
+      ['lb', { ...profile, unit: 'lb' }, earnedHistory(), 'You owned 33 lb. Today: 39.5 lb for 8.', '3 sets of 8 @ 39.5 lb each'],
     ];
+    // (design P1) Same reps on every set reads "3 sets of 8".
     for (const [label, who, history, line, target] of cases) {
       const today = plain(renderToday(Today, who, history));
       assert.ok(today.includes(line), `${label}: coach line`);
