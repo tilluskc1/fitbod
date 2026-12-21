@@ -53,7 +53,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -141,7 +140,8 @@ async function bleed(page) {
   return { dock: true, bleeds: !withCard.equals(without) };
 }
 
-const cardShows = (page) => page.getByText('Not backed up yet.').count();
+// (design P1) The card moved under the workout list; a one-line cue near the top repeats its text, so count the card itself.
+const cardShows = (page) => page.locator('.backup-note', { hasText: 'Not backed up yet.' }).count();
 
 const browser = await chromium.launch();
 try {

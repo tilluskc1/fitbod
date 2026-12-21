@@ -44,7 +44,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -89,10 +88,14 @@ async function shot(page, name) {
   await page.screenshot({ path: join(shots, `426-${name}.png`) });
 }
 
+/** The listening sheet's body: there while the mic is starting or listening, gone once it stops. */
+const LISTENING = '.tt-voice-listen';
+
 /** Opens the sheet and waits for the effect that wires up `window.__voiceLive`, so a fired event always hits the live recognizer. */
 async function openListening(page, mic) {
   await mic.click();
-  await page.locator('text=Listening…').waitFor();
+  // (design P1) The mic sheet is titled "What do you want to do today?" (as the typed Ask is); "Listening…" shows only from Ask.
+  await page.locator(LISTENING).waitFor();
 }
 
 async function voiceFlow(browser, where) {
@@ -109,18 +112,18 @@ async function voiceFlow(browser, where) {
   check(micBox.width <= 44 && micBox.height <= 44, `${where}: mic is ${micBox.width}x${micBox.height}, want small (<=44px)`);
   check(Math.abs(micBox.y - openBox.y) < openBox.height, `${where}: mic not beside the main entry`);
   // (#506) The R2 disclosure moved off Today into the listening sheet itself.
-  check(!(await page.getByText("Voice uses your browser's speech service").isVisible().catch(() => false)), `${where}: R2 disclosure still on Today`);
+  check(!(await page.getByText('Your browser turns speech into text').isVisible().catch(() => false)), `${where}: R2 disclosure still on Today`);
   await shot(page, `${where}-today`);
 
   // Heard: a sentence with sore (not pain) and a cardio word goes to the "heard you" card.
   await openListening(page, mic);
-  check(await page.getByText("Voice uses your browser's speech service, which may send what you say to its provider.").isVisible(), `${where}: R2 disclosure not shown in the listening sheet`);
+  check(await page.getByText('Your browser turns speech into text and may send it to its provider.').isVisible(), `${where}: R2 disclosure not shown in the listening sheet`);
   await shot(page, `${where}-listening`);
   await page.evaluate(() => window.__voiceSay('thirty minutes, lower back is a bit sore, some biking and upper body'));
   await page.evaluate(() => window.__voiceEnd());
   await page.locator("text=Here's what I heard").waitFor();
   check(await page.getByText('“thirty minutes, lower back is a bit sore, some biking and upper body”').isVisible(), `${where}: transcript not shown`);
-  check(await page.getByText('Biking noted — not tracked.').isVisible(), `${where}: cardio notice missing`);
+  check(await page.getByText('Biking noted, not tracked.').isVisible(), `${where}: cardio notice missing`);
   check(await page.locator('.tt-voice-slot__value').getByText('30 min').isVisible(), `${where}: Time slot wrong`);
   check(await page.locator('.tt-voice-slot__value').getByText('Back', { exact: true }).isVisible(), `${where}: Sore slot wrong`);
   await shot(page, `${where}-heard`);
@@ -288,9 +291,9 @@ async function deadRecognizer(browser, where) {
   await onboard(page);
   const mic = page.locator('.tt-mic');
   await openListening(page, mic);
-  check(await page.getByText('Starting the mic… allow it if asked.').isVisible(), `${where}: no "starting" line before the recognizer reports listening`);
+  check(await page.getByText('Turning on the microphone. Allow it if your browser asks.').isVisible(), `${where}: no "starting" line before the recognizer reports listening`);
   await page.waitForTimeout(6000);
-  check(await page.locator('text=Listening…').isVisible(), `${where}: sheet gave up before the stall window (old 5 s watchdog)`);
+  check(await page.locator(LISTENING).isVisible(), `${where}: sheet gave up before the stall window (old 5 s watchdog)`);
   await page.getByText("Voice didn't start. Try again, or type it instead.").waitFor({ timeout: 10000 });
   await shot(page, `${where}-stalled`);
   await page.getByRole('button', { name: 'Use the chips instead' }).click();
@@ -311,7 +314,7 @@ async function slowStart(browser, where) {
   const mic = page.locator('.tt-mic');
   await openListening(page, mic);
   await page.waitForTimeout(3000);
-  check(await page.locator('text=Listening…').isVisible(), `${where}: sheet stopped while the mic was still starting`);
+  check(await page.locator(LISTENING).isVisible(), `${where}: sheet stopped while the mic was still starting`);
   await page.evaluate(() => window.__voiceStart());
   // `onstart` lands outside a React event, so the re-render is scheduled, not synchronous: an
   // instant isVisible() raced it and failed ~1 in 20 WebKit runs under CI load. Wait for the render
@@ -338,10 +341,10 @@ async function silenceWindows(browser, where) {
   await openListening(page, mic);
   await page.evaluate(() => window.__voiceStart());
   await page.waitForTimeout(6500);
-  check(await page.locator('text=Listening…').isVisible(), `${where}: pre-speech window shorter than 8 s`);
+  check(await page.locator(LISTENING).isVisible(), `${where}: pre-speech window shorter than 8 s`);
   await page.getByRole('heading', { name: "Didn't catch that" }).waitFor({ timeout: 4000 });
   await page.getByRole('button', { name: 'Try again' }).click();
-  await page.locator('text=Listening…').waitFor();
+  await page.locator(LISTENING).waitFor();
   await page.evaluate(() => window.__voiceStart());
   await page.evaluate(() => window.__voiceSay('thirty minutes, upper body'));
   await page.locator("text=Here's what I heard").waitFor({ timeout: 4000 });
@@ -360,7 +363,7 @@ async function homeScreenApp(browser, where, { width = 390, height = 844 } = {})
   check(!(await page.locator('.tt-mic').isVisible().catch(() => false)), `${where}: mic shown in the Home Screen app`);
   check(await page.getByText("Voice works in Safari, not the Home Screen app. Type here instead.").isVisible(),
     `${where}: no Home Screen app voice line`);
-  check(!(await page.getByText("Voice uses your browser's speech service").isVisible().catch(() => false)), `${where}: speech-service hint on Today`);
+  check(!(await page.getByText('Your browser turns speech into text').isVisible().catch(() => false)), `${where}: speech-service hint on Today`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check(!overflow, `${where} ${width}x${height}: sideways scroll with the Home Screen app line shown`);
   await shot(page, `${where}-${width}x${height}-today`);
@@ -372,7 +375,7 @@ async function homeScreenApp(browser, where, { width = 390, height = 844 } = {})
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await page.getByRole('heading', { name: 'What do you want to do today?' }).waitFor({ timeout: 2000 });
   check(Date.now() - started < 2000, `${where}: Ask waited before opening the typed sheet`);
-  check(!(await page.locator('text=Listening…').isVisible().catch(() => false)), `${where}: Ask opened listening in the Home Screen app`);
+  check(!(await page.locator(LISTENING).isVisible().catch(() => false)), `${where}: Ask opened listening in the Home Screen app`);
   await shot(page, `${where}-${width}x${height}-ask`);
   await page.close();
 }

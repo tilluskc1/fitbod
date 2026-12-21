@@ -49,7 +49,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -73,7 +72,7 @@ async function finishWorkout(page) {
 }
 
 
-const LINE = /^Working toward: build muscle · week (\d+)$/;
+const LINE = /^Building muscle, week (\d+)$/;
 for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   let browser;
   try { browser = await engine.launch(); } catch { if (engineName === 'webkit') { console.log('webkit not installed, skipped'); continue; } throw new Error('chromium missing'); }
@@ -86,7 +85,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await page.clock.setFixedTime(day(0));
       await onboard(page);
       const first = (await page.locator('.today__goal').innerText()).trim();
-      check(first === 'Working toward: build muscle · week 1', `${where}: week 1 before any workout (${first})`);
+      check(first === 'Building muscle, week 1', `${where}: week 1 before any workout (${first})`);
       await finishWorkout(page);
       await page.clock.setFixedTime(day(14));
       await page.reload();

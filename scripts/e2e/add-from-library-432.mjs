@@ -55,7 +55,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -206,13 +205,13 @@ try {
       await page.locator('.aw-exercise__name-btn').click();
       const menu = page.getByRole('dialog');
       const rows = (await menu.locator('.sheet-menu__row').allInnerTexts()).map(flat);
-      check(!rows.some((r) => /Replace|Recommend|Don't recommend/.test(r)), `${where}: actions for an added row ${rows}`);
+      check(!rows.some((r) => /Replace|Recommend|Don't recommend|How often to suggest/.test(r)), `${where}: actions for an added row ${rows}`);
       await menu.getByRole('button', { name: 'Instructions', exact: true }).click();
       await menu.locator('ol.ex-steps li').first().waitFor();
       check(await menu.getByRole('img', { name: /demonstration/ }).count() === 0, `${where}: instructions are text only`);
       await menu.getByRole('button', { name: 'Close' }).first().click();
       await page.getByRole('button', { name: 'Ask', exact: true }).click();
-      check(await page.getByRole('dialog').getByRole('button', { name: 'Swap this exercise' }).count() === 0, `${where}: no Swap for an added row`);
+      check(await page.getByRole('dialog').getByRole('button', { name: 'Replace this exercise' }).count() === 0, `${where}: no Replace for an added row`);
       await page.getByRole('dialog').getByRole('button', { name: 'Back to my workout' }).click();
       for (let i = 0; i < 2; i += 1) {
         await skipRest(page);

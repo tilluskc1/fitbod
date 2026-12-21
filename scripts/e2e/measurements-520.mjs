@@ -47,7 +47,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -127,7 +126,8 @@ try {
     const value = dialog.locator('.body-stp__v');
     check(squash(await value.textContent()).startsWith('182.4'), `${where}: weight not prefilled with 182.4 (${await value.textContent()})`);
     check(squash(await dialog.textContent()).includes('Last week 182.4 lb'), `${where}: no last-week line in the sheet`);
-    check(await dialog.locator('input[placeholder="—"]').count() === 3, `${where}: measurements not empty "—"`);
+    // (design P1) Empty measurement boxes show only the unit, no dash placeholder.
+    check(await dialog.locator('.body-inp input').count() === 3 && (await dialog.locator('.body-inp input').evaluateAll((els) => els.every((i) => i.value === '' && i.placeholder === ''))), `${where}: measurements not empty`);
     check(squash(await dialog.locator('.body-grp').textContent()).includes('in'), `${where}: measurements not in inches`);
     await sideways(page, `${where} entry-lb-in`);
     await dialog.getByRole('button', { name: 'Weight up 0.2 lb' }).click();

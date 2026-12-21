@@ -80,7 +80,6 @@ async function toGearStep(page, place = 'gym') {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   if (place === 'home') await page.getByRole('button', { name: 'At home' }).click();

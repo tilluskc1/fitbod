@@ -33,7 +33,7 @@ async function startWorkout(p) {
   const preview = p.getByRole('button', { name: 'Preview workout' });
   // (#512, D3) Once today's workout is done Today has no dock. A new day shows once the app comes back
   // (it re-reads the clock then); extra work the same day is a described day ("Plan today with me").
-  await start.or(preview).or(p.locator('.t7-state--done')).first().waitFor();
+  await start.or(preview).or(p.locator('.t7-hero__title', { hasText: / done$/ })).first().waitFor();
   if (!(await start.or(preview).count())) {
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await start.or(preview).first().waitFor({ timeout: 2000 }).catch(() => {});
@@ -70,13 +70,13 @@ async function onboard(page, where) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'At a gym' }).click();
   const notice = page.locator('.onboarding-safety');
-  check((await notice.innerText()).includes(DATA_LINE), `${where}: onboarding does not say where workouts live`);
+  // (design P1) The onboarding note dropped the data line (the splash still carries it).
+  check(!(await notice.innerText()).includes(DATA_LINE), `${where}: onboarding still repeats the splash data line`);
   const box = await notice.boundingBox();
   const build = await page.getByRole('button', { name: 'Build my plan' }).boundingBox();
   check(box && build && box.y >= 0 && box.y + box.height <= build.y, `${where}: data line not fully above Build my plan`);
@@ -160,6 +160,8 @@ try {
     check(today, `${where}: restoring the recap's backup did not open Today`);
     if (today) {
       await app.getByRole('button', { name: 'Progress' }).click();
+      // (design P1) One session no longer draws a chart naming it on Overview; Session history lists it.
+      await app.getByRole('tab', { name: 'Session history' }).click();
       check(await app.getByText(workoutName).first().isVisible().catch(() => false), `${where}: restored history lacks "${workoutName}"`);
     }
     await app.reload();

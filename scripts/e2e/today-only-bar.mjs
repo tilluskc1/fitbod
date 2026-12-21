@@ -37,7 +37,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -67,7 +66,8 @@ try {
 
     // Travel for today.
     await pill.click();
-    check(await page.getByText('Your gym (usual)').count() > 0, `${where}: the gear menu does not mark the usual gym`);
+    // (design P1) The option reads "Your gym"; the subtitle names the usual setup instead of "(usual)".
+    check(await page.getByText('Your gym', { exact: true }).count() > 0 && await page.getByText(/You usually train at a full gym\./).count() > 0, `${where}: the gear menu does not mark the usual gym`);
     await page.getByRole('button', { name: /Travel gym/ }).click();
     await page.waitForSelector('.t7-today-only');
     const bar = (await page.locator('.t7-today-only').innerText()).replace(/\s+/g, ' ');

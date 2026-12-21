@@ -77,7 +77,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -86,8 +85,8 @@ async function onboard(page) {
 const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null')?.state ?? null, KEY);
 const heroTitle = async (page) => squash(await page.locator('.t7-hero__title').innerText());
 const sheetTitle = async (page) => squash(await page.locator('.sheet-title').first().innerText().catch(() => ''));
-/** The planned day Today offers, from "Your Pull Day Starts Here!". */
-const offered = async (page) => (await heroTitle(page)).match(/^Your (.+) Day Starts Here!$/)?.[1] ?? null;
+/** The planned day Today offers, from the hero title ("Pull"). */
+const offered = async (page) => ((t) => (/ done$|^Nothing in /.test(t) ? null : t))(await heroTitle(page)); // (design P1) the hero title is the day name alone
 const row = (page) => page.locator('.rrow');
 /** The row's words as read aloud; under 400px "sets"/"logged" are hidden on screen (the mock's one line at 360). */
 const rowText = async (page) => squash(await row(page).locator('.rrow__text').textContent().catch(() => '') ?? '');
@@ -107,7 +106,7 @@ async function start(page) {
   // is done it reads "Train more today", so the next planned workout is still tomorrow's: come back first.
   const go = page.locator('.flow-dock').getByRole('button', { name: /^(Start workout|Train more today)$/ });
   await go.first().waitFor();
-  if (await page.locator('.t7-state--done').count()) {
+  if (await page.locator('.t7-hero__title', { hasText: / done$/ }).count()) {
     await later(page, new Date(await page.evaluate(() => Date.now()) + DAY));
     await go.first().waitFor();
   }
@@ -243,7 +242,7 @@ try {
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     check((await stored(page)).current !== null, `${where} D: Cancel discarded the workout`);
     await row(page).locator('.rrow__more').click();
-    await page.getByRole('button', { name: /Hide for now/ }).click();
+    await page.getByRole('button', { name: /Hide from Today, keep unsaved/ }).click();
     check(await row(page).count() === 0, `${where} D: Hide left the row`);
     check((await stored(page)).current !== null, `${where} D: Hide closed the workout`);
     await page.reload();
@@ -300,7 +299,7 @@ try {
     const kept = JSON.stringify(await stored(page));
     await page.locator('nav.tabbar .tab-action').click();
     await page.getByRole('button', { name: /Back to my workout/ }).waitFor();
-    check(await sheetTitle(page) === 'What do you want to do today?', `${where} E: Ask opened "${await sheetTitle(page)}"`);
+    check(await sheetTitle(page) === 'What do you need?', `${where} E: Ask opened "${await sheetTitle(page)}"`);
     check(await page.getByRole('button', { name: /Start workout/ }).count() === 0, `${where} E: Ask offers a Start`);
     await shot(page, 'ask-open', where);
     await page.getByRole('button', { name: /Back to my workout/ }).click();

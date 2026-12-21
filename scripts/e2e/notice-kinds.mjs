@@ -33,7 +33,7 @@ async function startWorkout(p) {
   // "Train more today", so the next planned workout is still tomorrow's: come back the next morning first.
   const dock = p.locator('.flow-dock').getByRole('button', { name: /^(Start workout|Train more today)$/ });
   await dock.first().waitFor();
-  if (await p.locator('.t7-state--done').count()) {
+  if (await p.locator('.t7-hero__title', { hasText: / done$/ }).count()) {
     // A reload drops the page's save-failure switch, so carry it over (the save error comes back on the next save).
     const [now, failing] = await p.evaluate(() => [Date.now(), Boolean(window.__failSaves)]);
     await p.clock.setFixedTime(new Date(now + 864e5));
@@ -62,7 +62,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -152,7 +151,7 @@ try {
     // In the logger a toast never takes a tap meant for Log or Finish.
     await page.locator('button.lg-log:not(.lg-log--back):not([disabled])').first().click();
     await page.locator('button.flow-more').click();
-    await page.getByRole('button', { name: "Remove today's remaining work" }).click();
+    await page.getByRole('button', { name: 'End this exercise here' }).click();
     await page.getByRole('button', { name: "Remove from today's workout" }).click();
     await toast.waitFor({ timeout: 3000 }).catch(() => {});
     check(await toast.count() === 1, `${where}: no toast in the logger`);
@@ -270,10 +269,10 @@ try {
     await problemCard.waitFor({ timeout: 3000 }).catch(() => {});
     check(await problemCard.count() === 1, `${where} (#332): no Problem card after a failed save on Today`);
     check(!(await toast.count()), `${where} (#332): the Done showing when the save failed stayed beside the card`);
-    // Raised after: export from the card's own Data button; "Backup downloaded." shows, the card stays.
+    // Raised after: back up from the card's own Data button (Settings), "Backup downloaded." shows, the card stays.
     await problemCard.getByRole('button', { name: 'Data' }).click();
     const downloaded = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export JSON backup' }).click();
+    await page.getByRole('dialog', { name: 'Training settings' }).getByRole('button', { name: 'Back up now' }).click(); // (design P1) Settings' one backup button
     await downloaded;
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await toast.waitFor({ timeout: 3000 }).catch(() => {});
@@ -362,7 +361,7 @@ try {
     const exportFrom = async (page) => {
       await page.getByRole('button', { name: 'Open profile and settings' }).click();
       const downloaded = page.waitForEvent('download');
-      await page.getByRole('button', { name: 'Export JSON backup' }).click();
+      await page.getByRole('dialog', { name: 'Training settings' }).getByRole('button', { name: 'Back up now' }).click(); // (design P1) Settings' one backup button
       await downloaded;
       await page.getByRole('button', { name: 'Done', exact: true }).click();
       await page.locator(TOAST).waitFor({ timeout: 3000 }).catch(() => {});

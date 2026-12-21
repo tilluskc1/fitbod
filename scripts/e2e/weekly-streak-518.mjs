@@ -81,7 +81,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -170,8 +169,8 @@ try {
       } else {
         check(await page.locator('.wk-hist').count() === 0, `${at}: Recent weeks shows in the first week`);
       }
-      // Today's sets stay on the Session card.
-      check(await page.locator('.t7-session').getByText(/sets logged/).count() === 1, `${at}: the Session card lost its sets`);
+      // (design P1) The Session card was removed (the hero and the week card carry the count); it must not come back.
+      check(await page.locator('.t7-session').count() === 0, `${at}: the removed Session card is back`);
       // Nothing sideways, nothing clipped.
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(wide <= 0, `${at}: the page scrolls sideways by ${wide}px`);

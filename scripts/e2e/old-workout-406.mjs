@@ -55,7 +55,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -63,7 +62,7 @@ async function onboard(page) {
 }
 const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null')?.state ?? null, KEY);
 const heroTitle = async (page) => squash(await page.locator('.t7-hero__title').innerText());
-const offered = async (page) => (await heroTitle(page)).match(/^Your (.+) Day Starts Here!$/)?.[1] ?? null;
+const offered = async (page) => ((t) => (/ done$|^Nothing in /.test(t) ? null : t))(await heroTitle(page)); // (design P1) the hero title is the day name alone
 /** From the logger (Minimize) or another tab, back to Today. */
 const toToday = async (page) => {
   const minimize = page.getByRole('button', { name: 'Minimize workout' });
@@ -156,7 +155,7 @@ try {
     await toToday(page);
     // (#292) The name on Today opens the Start over sheet directly.
     await page.locator('.today__name-btn').click();
-    await page.locator('.sheet-title', { hasText: 'Save your progress first?' }).waitFor();
+    await page.locator('.sheet-title', { hasText: 'Erase everything on this phone?' }).waitFor();
     const note = squash(await page.locator('.sheet .note-card, .note-card').first().innerText());
     check(note === 'A workout is in progress. Finish or discard it first, then start over.', `${where}: Start over reads "${note}"`);
     await page.close();

@@ -36,7 +36,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -104,7 +103,7 @@ async function runOne(browserType, engine, width, height) {
     const back = page.getByRole('button', { name: 'Back to Today' });
     if (await back.count()) await back.click();
     await page.waitForSelector('.t7-hero');
-    check(await page.locator('.t7-state--done').count() === 0, `${tag} C: a partial session reads Done`);
+    check(await page.locator('.t7-hero__title', { hasText: / done$/ }).count() === 0, `${tag} C: a partial session reads Done`);
     check(await page.locator('.flow-dock').getByRole('button', { name: 'Train more today' }).count() === 1, `${tag} C: the dock has no "Train more today"`);
     const after = squash(await page.locator('.t7-hero__title').innerText());
     check(after === heroTitle, `${tag} C: the plan day moved from "${heroTitle}" to "${after}"`);

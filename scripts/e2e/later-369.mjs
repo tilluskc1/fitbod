@@ -60,7 +60,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Beginner/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -83,7 +82,7 @@ async function later(page) {
   await more(page).click();
   const first = sheetRows(page).first();
   await first.waitFor();
-  if ((await first.locator('span').first().innerText()).trim() === 'Later') return first;
+  if ((await first.locator('span').first().innerText()).trim() === 'Do this exercise later') return first;
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' }).catch(() => {});
   return null;

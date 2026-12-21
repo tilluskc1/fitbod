@@ -59,7 +59,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -303,7 +302,7 @@ try {
     await train.locator('.rrow__go').click();
     await train.waitForSelector('.lg-ex');
     await train.locator('button.flow-more').click();
-    await train.getByRole('button', { name: "Remove today's remaining work" }).click();
+    await train.getByRole('button', { name: 'End this exercise here' }).click();
     await train.getByRole('button', { name: "Remove from today's workout" }).click();
     const where = `${width}x${height}-train-message`;
     // One set was logged first, so the message says it is kept (#105), not "skipped".

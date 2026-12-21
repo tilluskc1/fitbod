@@ -53,7 +53,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -176,7 +175,8 @@ async function runOne(engine, engineName, width, height) {
     await card(page).waitFor();
     check(await exerciseOfCount(page) === 1, `${where}: "Exercise X of Y" shows ${await exerciseOfCount(page)} times`);
     const plain = await targetText(page);
-    check(/^Planned \d+ lb × 6 reps$/.test(plain), `${where}: no history reads "${plain}"`);
+    // (design P1) The plain line no longer repeats the boxes ("Planned 45 lb × 6 reps"): its slot is kept, empty.
+    check(plain === '' && await target(page).getAttribute('class') === 'lg-target lg-target--plain', `${where}: no history reads "${plain}"`);
     check(!/beat|PR/.test(plain), `${where}: the plain line names a PR`);
     const plainY = await logOffset(page);
     const plainLayout = await layout(page);
@@ -233,7 +233,8 @@ async function runOne(engine, engineName, width, height) {
     await runOutRest(page);
     const over = page.locator('.lg-dock--over');
     const overText = squash(await over.innerText());
-    check(/^Barbell Bench Press Set 3 of 5 ?next 0:00 rest over Mute Change rest .*Start set 3$/.test(overText),
+    // (design P1) The dock no longer repeats the exercise name: the big title above already shows it.
+    check(/^Set 3 of 5 ?next 0:00 rest over Mute Change rest .*Start set 3$/.test(overText) && !overText.includes('Barbell Bench Press'),
       `${where}: rest over reads "${overText}"`);
     const startText = squash(await page.locator('button.lg-go').innerText());
     check(/^(arrow_forward )?Start set 3$/.test(startText), `${where}: Start reads "${startText}"`);
@@ -276,7 +277,7 @@ async function runOne(engine, engineName, width, height) {
     check(await finish.count() === 1, `${where}: all logged has ${await finish.count()} Finish workout buttons`);
     // (#557) The last exercise holds on "Set N of N done" with the dock saying so, until Finish.
     const sum = squash(await page.locator('.lg-dock__why').innerText().catch(() => ''));
-    check(sum === 'Every set is logged.', `${where}: all logged reads "${sum}"`);
+    check(/^All \d+ sets logged\. Finish to see what moved\.$/.test(sum), `${where}: all logged reads "${sum}"`);
     check(await fits(page), `${where}: sideways scroll when all logged`);
     await shot(page, '5-all-logged', where);
     check(errors.length === 0, `${where}: page errors (${errors.join('; ')})`);
@@ -308,7 +309,7 @@ async function runOne(engine, engineName, width, height) {
     await pr.locator('button.lg-go').click();
     await card(pr).waitFor();
     const below = await targetText(pr);
-    check(/^Planned \d+ lb × \d+ reps?$/.test(below) && !/beat|PR/.test(below), `${where}: after a set below its prior set, set 2 reads "${below}"`);
+    check(below === '' && await target(pr).getAttribute('class') === 'lg-target lg-target--plain', `${where}: after a set below its prior set, set 2 reads "${below}"`);
     await pr.getByRole('button', { name: /^\+ \d+ lb$/ }).click();
     check(await targetText(pr) === below, `${where}: stepping set 2 moved the plain line ("${await targetText(pr)}" vs "${below}")`);
     // (The raised load opens the big-jump note in the card, so Log's height is checked on the other cases.)
@@ -330,7 +331,7 @@ async function runOne(engine, engineName, width, height) {
       if (change) await edit(other, change);
       await card(other).waitFor();
       const text = await targetText(other);
-      check(/^Planned /.test(text) && !/beat|PR/.test(text), `${where}: ${name} reads "${text}"`);
+      check(text === '' && await target(other).getAttribute('class') === 'lg-target lg-target--plain', `${where}: ${name} reads "${text}"`);
       check(await logOffset(other) === plainY, `${where}: Log moved on ${name}`);
       check(await layout(other) === plainLayout, `${where}: the reserved line or the set table moved on ${name} (${await layout(other)} vs ${plainLayout})`);
       await other.close();

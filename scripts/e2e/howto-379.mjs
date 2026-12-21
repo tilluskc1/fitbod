@@ -117,7 +117,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Beginner/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -236,7 +235,7 @@ try {
     await page.keyboard.press('Escape');
     await hold(page);
     await menuItem(page, 'Replace').click();
-    check((await dialog(page).getByRole('heading', { name: 'Swap exercise' }).count()) === 1, `${where}: menu Replace did not open Swap exercise`);
+    check((await dialog(page).getByRole('heading', { name: `Replace ${first}` }).count()) === 1, `${where}: menu Replace did not open "Replace ${first}"`);
     await page.keyboard.press('Escape');
     await hold(page);
     await menuItem(page, 'Later').click();

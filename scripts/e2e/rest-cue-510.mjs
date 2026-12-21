@@ -51,7 +51,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -98,7 +97,7 @@ async function runOne(browserType, engine, width, height) {
     const overText = squash(await over.innerText().catch(() => ''));
     // (#522) Rest over holds the card's place: "Rest over · Set N of M · Go. · Next set · w × r".
     // (#557) The dock reads the set count, 0:00 "rest over", Mute / Change rest, the reason and "Start set N".
-    check(/^\S.* Set \d+ of \d+ ?next 0:00 rest over .*Start set \d+$/.test(overText), `${tag}: bar reads "${overText}"`);
+    check(/^Set \d+ of \d+ ?next 0:00 rest over .*Start set \d+$/  /* (design P1) the dock no longer repeats the exercise name */.test(overText), `${tag}: bar reads "${overText}"`);
     check(await tones(page) - before === 2, `${tag}: expected one two-note chime at zero, got ${await tones(page) - before} notes`);
     // The logger's floor follows what covers it (review: the swap kept the countdown's height). (#522) Rest over
     // is in the page, not a dock: nothing covers the logger, so --lg-dock is 0px.

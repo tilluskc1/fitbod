@@ -854,7 +854,11 @@ export default function TrainScreen({
       {refused && <p className="lg-note error-text" id={refused} role="alert">{refusal?.text}</p>}
       {/* (S15) The PR target, else the plain prescribed set, under the fields. */}
       {/* (design P1) The plain "Planned 45 lb × 6 reps" line goes: the fields already show it. */}
-      {!set.done && target && target.kind !== 'plain' && <p className={`lg-target lg-target--${target.kind}`}>{target.text}</p>}
+      {/* (design P1) The plain "Planned 45 lb × 6" line repeats the boxes, so it stays empty, but its reserved
+          height stays: a PR target appearing later must not move Log or the set table (#522). */}
+      {!set.done && target && (target.kind === 'plain'
+        ? <p className="lg-target lg-target--plain" aria-hidden="true" />
+        : <p className={`lg-target lg-target--${target.kind}`}>{target.text}</p>)}
     </section>
   );
 

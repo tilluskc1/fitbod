@@ -117,7 +117,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -189,10 +188,12 @@ try {
       await shot(page, 'card', width, height);
       // (product, #517) The example names the same day Today's header does: "Lower A today · 60 min",
       // or on a rest day the next planned day and its weekday, "Lower A · Thu".
-      const badge = ((await page.locator('.tt-badge').first().textContent()) ?? '').trim();
-      const planned = badge.replace(/^Planned today · /i, '');
+      // (design P1) No "Planned today · X" badge any more: the hero names the day, or once it is done the list reads "Next: X".
+      const title = ((await page.locator('.t7-hero__title').textContent()) ?? '').trim();
+      const badge = / done$/.test(title) ? ((await page.locator('.t7-workout .list-head h2').textContent()) ?? '').trim() : title;
+      const planned = badge.replace(/^Next: /, '');
       const example = (await card(page).locator('.reminders-ban b').innerText()).trim();
-      check(badge.toLowerCase().startsWith('planned today · ') && planned.length > 0, `${where}: no Today header to compare: ${badge}`);
+      check(planned.length > 0 && !/ done$/.test(planned), `${where}: no Today header to compare: ${badge}`);
       const restDay = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].some((weekday) => example === `${planned} · ${weekday}`);
       check(example === `${planned} today · 60 min` || restDay, `${where}: card example "${example}" does not match the header "${badge}"`);
 

@@ -47,7 +47,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -164,11 +163,12 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await sweep(page, `${where} Today`, '.screen');
       await noOverflow(page, `${where} Today`);
 
-      // Training settings: the name and the session length slider.
+      // Training settings: the session length slider.
       await page.getByRole('button', { name: 'Open profile and settings' }).click();
       const settings = page.getByRole('dialog', { name: 'Training settings' });
       await settings.waitFor();
-      await target(settings.locator('.today__name-btn'), 'name', `${where} Settings`);
+      // (design 17) Settings has no name button any more (it opened erase-everything); Today's name keeps its check above.
+      check(await settings.locator('.today__name-btn').count() === 0, `${where} Settings: the name button is back`);
       await target(settings.locator('.glass-range'), 'session length slider', `${where} Settings`);
       if (SHOTS) {
         await settings.locator('.glass-range').scrollIntoViewIfNeeded();

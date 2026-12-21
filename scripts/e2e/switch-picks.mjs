@@ -64,7 +64,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -80,9 +79,10 @@ const chip = (page, name) => page.locator('.sw-chip', { hasText: new RegExp(`^${
 /** The sheet scrolled to its end: chips, the consequence and its note above the pinned Build. */
 const toBottom = (page) => page.locator('.sheet--switch').evaluate((sheet) => { sheet.scrollTop = sheet.scrollHeight; });
 /** The planner card's badge as written (textContent: the stylesheet uppercases it on screen). */
-const badge = async (page) => squash(await page.locator('.tt-badge').first().textContent());
-/** "Your Pull Day Starts Here!" -> "Pull": the day name the hero shows. */
-const heroDay = async (page) => (await heroTitle(page)).match(/^Your (.+) Day Starts Here!$/)?.[1] ?? null;
+/** (design P1) The closed "Plan today with me" card is one row with no badge: the hero alone names the day. */
+const noBadge = async (page) => (await page.locator('section.tt--closed .tt-badge').count()) === 0 && (await page.locator('section.tt--closed').count()) === 1;
+/** "Pull": the day name the hero title shows (null once done). */
+const heroDay = async (page) => ((t) => (/ done$|^Nothing in /.test(t) ? null : t))(await heroTitle(page)); // (design P1) the hero title is the day name alone
 /** (#296 r2) The Today toast, fully faded in, shares no pixel with the greeting row nor the hero. */
 async function toastClear(page, where, label) {
   const pill = page.locator('.done-toast .done-toast__pill');
@@ -134,8 +134,8 @@ try {
     await onboard(page);
     const planned = await heroTitle(page);
     check(/Push/.test(planned), `${where}: a 3-day plan does not start on Push ("${planned}")`);
-    // (#296 r2) No override: the badge is unchanged.
-    check(await badge(page) === 'Planned today · Push', `${where}: the badge with no override reads "${await badge(page)}"`);
+    // (#296 r2) No override: the hero names the planned day; the closed card has no badge (design P1).
+    check(await heroDay(page) === 'Push' && await noBadge(page), `${where}: with no override the hero reads "${await heroTitle(page)}" or the closed card shows a badge`);
 
     // A finished chest session yesterday: the Chest chip says so and stays selectable.
     await page.evaluate((key) => {
@@ -210,20 +210,20 @@ try {
     check(Object.keys(after).sort().join() === Object.keys(before).sort().join(), `${where}: stored keys changed`);
     const bar = squash(await page.locator('.t7-today-only__l').innerText());
     check(/^Today only: Pull \(you chose\)/.test(bar), `${where}: bar reads "${bar}"`);
-    // (#296 r2) The toast clears the greeting; the badge names the hero's day.
+    // (#296 r2) The toast clears the greeting; the hero names the built day (no badge to echo it, design P1).
     await toastClear(page, where, '"Changed for today"');
     const built = await heroDay(page);
-    check(built === 'Pull' && await badge(page) === `Today · ${built}`, `${where}: hero day "${built}" but the badge reads "${await badge(page)}"`);
+    check(built === 'Pull' && await noBadge(page), `${where}: hero day "${built}", or the closed card shows a badge`);
     await shot(page, 'built', where);
 
-    // Undo returns to the planned day, and the badge with it.
+    // Undo returns to the planned day.
     await page.locator('.t7-today-only__undo').click();
     check(await heroTitle(page) === planned, `${where}: Undo left "${await heroTitle(page)}"`);
-    check(await badge(page) === 'Planned today · Push', `${where}: after Undo the badge reads "${await badge(page)}"`);
+    check(await heroDay(page) === 'Push' && await noBadge(page), `${where}: after Undo the hero reads "${await heroTitle(page)}" or a badge shows`);
     await toastClear(page, where, 'Undo');
 
     // (#296 r2) A described day as Plan today with me stores it (the same override, its own focus):
-    // the badge names the hero's day too.
+    // the hero names it too.
     await page.evaluate(([key, override]) => {
       const saved = JSON.parse(localStorage.getItem(key));
       saved.state.todayOverride = { ...override, focus: ['Shoulders', 'Biceps', 'Triceps'] };
@@ -232,9 +232,9 @@ try {
     await page.reload();
     await page.waitForSelector('.t7-hero');
     const described = await heroDay(page);
-    check(Boolean(described) && described !== 'Push' && await badge(page) === `Today · ${described}`, `${where}: described day: hero "${described}", badge "${await badge(page)}"`);
+    check(Boolean(described) && described !== 'Push' && await noBadge(page), `${where}: described day: hero "${described}", or the closed card shows a badge`);
     await page.locator('.t7-today-only__undo').click();
-    check(await badge(page) === 'Planned today · Push', `${where}: after the described day's Undo the badge reads "${await badge(page)}"`);
+    check(await heroDay(page) === 'Push' && await noBadge(page), `${where}: after the described day's Undo the hero reads "${await heroTitle(page)}" or a badge shows`);
 
     // Limited: bodyweight today, Arms (no biceps work without gear); the reason and the gear fix show.
     await page.locator('.t7-pill--gym').click();

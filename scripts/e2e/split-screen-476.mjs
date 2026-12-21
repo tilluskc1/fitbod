@@ -52,7 +52,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^3\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -81,14 +80,17 @@ try {
     // line, the "Up next" card (sentence case, never shouted) and the link into the split screen.
     const planBody = squash(await page.locator('.screen').innerText());
     check(await page.locator('.week-strip--compact').count() === 1, `${where}: no compact week strip on Plan`);
-    check(/Up next (Tomorrow|Next) ·/.test(planBody), `${where}: no "Up next" card (${planBody.slice(0, 200)})`);
+    check(/Up next (Tomorrow|Next): /.test(planBody), `${where}: no "Up next" card (${planBody.slice(0, 200)})`);
     check(!/UP NEXT|AFTER THAT|Your selected equipment/.test(planBody), `${where}: shouted or stale copy on Plan`);
     check(await page.locator('.plan-open-split').count() === 1, `${where}: no "Change my rotation" link`);
 
     // 2. Opening the split screen from Plan.
     await page.locator('.plan-open-split').click();
     await page.waitForSelector('.split-map');
-    check(await page.getByText('Your word moves the map.').count() === 1, `${where}: split screen kicker missing`);
+    // (design P1) The kicker and the note card under the map are gone; one sub line under the headline replaces them.
+    check(await page.getByText('Your word moves the map.').count() === 0, `${where}: the removed split screen kicker is back`);
+    check(squash(await page.locator('.split-screen .split-sub').innerText().catch(() => '')) === 'Pick what fits or say it in your words. Only today and the days after it can change.', `${where}: split screen sub line missing`);
+    check(await page.locator('.split-screen .note-card').count() === 0, `${where}: the removed explainer card is back`);
     const chips = ['Legs sore', 'Short on time', 'Back tight'];
     for (const label of chips) check(await page.getByRole('button', { name: label }).count() === 1, `${where}: "${label}" chip missing`);
     const fresh = await mapStates(page);
@@ -100,7 +102,8 @@ try {
     // an Abs day for it, reads as overdue rather than plain "Never trained" (muscleRowState's own rule).
     check(fresh.Core === 'Overdue → Abs added', `${where}: fresh Core reads "${fresh.Core}"`);
     const headlineBefore = squash(await page.locator('.split-screen .page-title').innerText());
-    check(/your usual rotation/.test(headlineBefore), `${where}: undescribed headline reads "${headlineBefore}"`);
+    // (design P1) "Lower body today." style, never "your usual rotation" (it may not be).
+    check(/^.+ today\.$/.test(headlineBefore) && !/usual/.test(headlineBefore), `${where}: undescribed headline reads "${headlineBefore}"`);
 
     // The muscle map is the hero: visible without scrolling, with the week strip reduced to one
     // slim row underneath it rather than crowding it or pushing it below the fold.
@@ -111,17 +114,15 @@ try {
     check(!!mapBox && !!stripBox && mapBox.y < stripBox.y, `${where}: week strip sits above the muscle map`);
     await shot(page, 'split-fresh', where);
 
-    // 3. "Legs sore": the headline drops "your usual rotation" and the three leg rows turn sore,
-    // live, with nothing applied yet.
+    // 3. "Legs sore": the three leg rows turn sore, live, with nothing applied yet; the headline keeps
+    // the plain "<Focus> today." form.
     await page.getByRole('button', { name: 'Legs sore' }).click();
-    await page.waitForFunction(() => !document.querySelector('.split-screen .page-title')?.textContent?.includes('your usual rotation'));
+    await page.waitForFunction(() => [...document.querySelectorAll('.split-map__state')].some((el) => el.textContent.includes('you said')));
     const headlineAfter = squash(await page.locator('.split-screen .page-title').innerText());
-    check(!/your usual rotation/.test(headlineAfter), `${where}: sore headline still reads "${headlineAfter}"`);
+    check(/^.+ today\.$/.test(headlineAfter) && !/usual/.test(headlineAfter), `${where}: sore headline reads "${headlineAfter}"`);
     const sore = await mapStates(page);
     for (const muscle of ['Quads', 'Hamstrings', 'Glutes']) check(sore[muscle] === 'Sore · you said', `${where}: ${muscle} reads "${sore[muscle]}" after Legs sore`);
     check(sore.Chest === 'Never trained', `${where}: Chest changed to "${sore.Chest}" from an unrelated chip`);
-    const explainerAfter = squash(await page.locator('.split-screen .note-card').innerText());
-    check(explainerAfter.length > 0 && !/Say what's going on today/.test(explainerAfter), `${where}: explainer did not react ("${explainerAfter}")`);
     await shot(page, 'split-sore', where);
 
     // 4. Untoggle, then describe today for real: a typed focus (Chest and arms: #490's catalog puts a barbell pullover beside the barbell row on a Chest and back day, which leaves no pairable accessory) (deterministic across any weekday,
@@ -151,7 +152,7 @@ try {
     const bandText = squash(await band.first().innerText());
     check(/^Superset Rest 90s after both\. A1 .+ A2 .+$/.test(bandText), `${where}: superset card reads "${bandText}"`);
     const planAfter = squash(await page.locator('.screen').innerText());
-    check(/Up next (Tomorrow|Next) ·/.test(planAfter), `${where}: "Up next" card lost after applying`);
+    check(/Up next (Tomorrow|Next): /.test(planAfter), `${where}: "Up next" card lost after applying`);
     check(!/UP NEXT|AFTER THAT|Your selected equipment/.test(planAfter), `${where}: shouted or stale copy after applying`);
     await shot(page, 'plan-applied', where);
 

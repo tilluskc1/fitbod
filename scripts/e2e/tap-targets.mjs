@@ -87,7 +87,6 @@ try {
     await page.getByRole('button', { name: /Build muscle/i }).click();
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: /Intermediate/ }).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: /^4\s*days$/ }).click();
     // #262: the four session lengths share one row (60 min never wraps alone), each a 44px target.
     const lengths = page.getByRole('group', { name: 'Session length' }).getByRole('button');

@@ -31,7 +31,7 @@ async function startWorkout(p) {
   const preview = p.getByRole('button', { name: 'Preview workout' });
   // (#512, D3) Once today's workout is done Today has no dock. A new day shows once the app comes back
   // (it re-reads the clock then); extra work the same day is a described day ("Plan today with me").
-  await start.or(preview).or(p.locator('.t7-state--done')).first().waitFor();
+  await start.or(preview).or(p.locator('.t7-hero__title', { hasText: / done$/ })).first().waitFor();
   if (!(await start.or(preview).count())) {
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await start.or(preview).first().waitFor({ timeout: 2000 }).catch(() => {});
@@ -66,7 +66,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -98,7 +97,9 @@ async function heroMatchesPlan(page, where) {
   await page.waitForSelector('.plan-row--today');
   const planToday = (await page.locator('.plan-row--today .plan-row__name').innerText()).trim();
   const plan = await page.locator('body').innerText();
-  check(counterOf(hero), `${where}: hero lacks a day counter ("${hero.replace(/\n/g, ' | ')}")`);
+  // (design P1) A done day's hero reads "<Day> done" and "N sets logged. Next: <Day> on <Weekday>" in place of the counter.
+  const doneHero = / done\n/.test(hero);
+  check(doneHero ? !counterOf(hero) && /\bNext: \S/.test(hero) : counterOf(hero), `${where}: hero lacks a day counter ("${hero.replace(/\n/g, ' | ')}")`);
   check(planToday && hero.includes(planToday), `${where}: hero "${hero.replace(/\n/g, ' | ')}" does not name Plan Today "${planToday}"`);
   // #476's own "Up next" card is sentence case ("Up next" on the week's tomorrow entry), never the
   // old shouted "UP NEXT" counter leftover (#297) this check guards against, so matching stays

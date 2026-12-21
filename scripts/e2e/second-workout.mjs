@@ -52,7 +52,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -109,8 +108,10 @@ try {
     await page.waitForSelector('.t7-hero');
     check(await page.locator('.t7-hero__title').innerText() === firstDay, `${where}: the week's first day is up again`);
     const card = (await page.locator('.t7-workout .compare-block').first().innerText()).replace(/\s+/g, ' ');
-    const last = card.match(/Last session (\d+)[\d · ]* @ ([\d.]+) lb (?:total|each)/);
-    const target = card.match(/Today’s target (\d+)[\d · ]* @ ([\d.]+) lb (?:total|each)/);
+    // (design P1) "5 sets of 6 at 45 lb total" when every set matches; mixed sets keep "6 · 6 · 5 @ 45 lb total". [, reps, load].
+    const load = (label) => ((m) => m && [m[0], m[1] ?? m[2], m[3]])(card.match(new RegExp(`${label} (?:\\d+ sets? of (\\d+)|(\\d+)[\\d · ]*) (?:at|@) ([\\d.]+) lb (?:total|each)`)));
+    const last = load('Last session');
+    const target = load('Today’s target');
     check(Boolean(last), `${where}: Last session shows the load (${card})`);
     check(Boolean(target), `${where}: the target carries its load (${card})`);
 

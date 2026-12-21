@@ -47,7 +47,6 @@ async function onboard(page, name) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: '60 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -95,8 +94,8 @@ try {
     const row = page.getByRole('button', { name: /Start over on this device/ });
     await row.waitFor({ state: 'attached', timeout: 3000 }).catch(() => {});
     check(await row.count() === 1, `${where}: Settings has ${await row.count()} Start over rows, want 1`);
-    const block = page.locator('.settings-profile');
-    check((await block.innerText().catch(() => '')).includes('Sam'), `${where}: profile block does not show the name`);
+    // (design 17) No name heading in Settings any more: Profile shows the name in its field.
+    check(await page.locator('#profile-name').inputValue().catch(() => '') === 'Sam', `${where}: Profile does not show the name`);
     check(await inView(page, page.locator('#settings-profile'), height), `${where}: Settings does not open on Profile`);
     check(!(await inView(page, row.first(), height)), `${where}: Start over is still in view on open; it belongs at the bottom`);
     // (#324) Start over is the last block, under "Danger zone".
@@ -109,13 +108,10 @@ try {
     await row.first().scrollIntoViewIfNeeded();
     await shot(page, `324-settings-bottom-${where}.png`);
 
-    // 1b. Tapping the name in Settings opens the sheet; closing it goes back to Settings.
-    await block.getByRole('button', { name: 'Sam' }).click();
+    // 1b. (design 17) The name in Settings no longer opens the sheet: Start over lives only in the Danger zone.
     const sheet = page.locator('.sheet');
-    check(await page.getByRole('heading', { name: 'Save your progress first?' }).isVisible().catch(() => false), `${where}: the name in Settings does not open the sheet`);
-    await sheet.getByRole('button', { name: 'Close' }).click();
-    await page.waitForTimeout(400);
-    check(await block.isVisible().catch(() => false), `${where}: closing the sheet opened from Settings did not return to Settings`);
+    const settingsDialog = page.getByRole('dialog', { name: 'Training settings' });
+    check(await page.locator('.settings-profile').count() === 0 && await settingsDialog.getByRole('button', { name: 'Sam' }).count() === 0, `${where}: Settings still has a name button`);
     await page.getByRole('button', { name: 'Close' }).first().click();
     await page.waitForTimeout(400);
 
@@ -123,21 +119,21 @@ try {
     // closing it returns to Today, not Settings, and changes nothing stored.
     const untouched = await dump(page);
     await page.locator('.today__name-btn').click();
-    check(await page.getByRole('heading', { name: 'Save your progress first?' }).isVisible().catch(() => false), `${where}: the name on Today does not open the Start over sheet`);
+    check(await page.getByRole('heading', { name: 'Erase everything on this phone?' }).isVisible().catch(() => false), `${where}: the name on Today does not open the Start over sheet`);
     await sheet.getByRole('button', { name: 'Close' }).click();
     await page.waitForTimeout(400);
-    check(await page.locator('.settings-profile').count() === 0, `${where}: closing the sheet opened from Today landed on Settings`);
+    check(await settingsDialog.count() === 0, `${where}: Settings did not open: closing the sheet opened from Today landed on Settings`);
     check(await page.locator('.today__name-btn').isVisible(), `${where}: closing the sheet did not return to Today`);
     check(JSON.stringify(await dump(page)) === JSON.stringify(untouched), `${where}: opening and closing the sheet changed localStorage`);
 
     // 2. From the name on Today, the sheet leads with saving (#292's flow, unchanged below).
     const before = await dump(page);
     await page.locator('.today__name-btn').click();
-    check(await page.getByRole('heading', { name: 'Save your progress first?' }).isVisible().catch(() => false), `${where}: sheet does not lead with "Save your progress first?"`);
+    check(await page.getByRole('heading', { name: 'Erase everything on this phone?' }).isVisible().catch(() => false), `${where}: sheet does not lead with "Erase everything on this phone?"`);
     check((await sheet.innerText()).includes('Last backup: never'), `${where}: sheet does not say "Last backup: never"`);
-    const backup = sheet.getByRole('button', { name: 'Back up now' });
-    check(/\bprimary\b/.test(await backup.getAttribute('class')), `${where}: Back up now is not the primary button`);
-    check(await sheet.getByRole('button', { name: 'Erase without saving' }).isVisible(), `${where}: no "Erase without saving" before a backup`);
+    const backup = sheet.getByRole('button', { name: 'Back up first' });
+    check(/\bprimary\b/.test(await backup.getAttribute('class')), `${where}: Back up first is not the primary button`);
+    check(await sheet.getByRole('button', { name: 'Erase without a backup' }).isVisible(), `${where}: no "Erase without a backup" before a backup`);
     await shot(page, `292-sheet-${where}.png`);
 
     // 3. A cancelled backup says so and changes nothing stored.
@@ -146,7 +142,7 @@ try {
     await page.waitForTimeout(150);
     check((await sheet.innerText()).includes('Backup cancelled. Nothing was erased.'), `${where}: a cancelled backup is not reported`);
     check(JSON.stringify(await dump(page)) === JSON.stringify(before), `${where}: a cancelled backup changed localStorage`);
-    check(await sheet.getByRole('button', { name: 'Erase without saving' }).isVisible(), `${where}: a cancelled backup counts as saved`);
+    check(await sheet.getByRole('button', { name: 'Erase without a backup' }).isVisible(), `${where}: a cancelled backup counts as saved`);
 
     // 4. A share that fails (not a cancel) falls back to downloading the file, and that counts as a backup.
     await page.evaluate(() => { window.__share = 'fail'; });
@@ -182,7 +178,7 @@ try {
     check(!Object.keys(after).some((key) => key.startsWith(KEY)), `${where}: app keys left after erasing: ${Object.keys(after).join(', ')}`);
     await context.close();
 
-    // 7. A profile with no name: the block says "You".
+    // 7. A profile with no name: the Profile name field is empty (design 17: no "You" heading).
     const blank = await browser.newContext({ viewport: { width, height } });
     const nameless = await blank.newPage();
     await onboard(nameless, '');
@@ -193,12 +189,12 @@ try {
     }, KEY);
     await nameless.reload();
     await nameless.getByRole('button', { name: 'Open profile and settings' }).click();
-    const youBlock = nameless.locator('.settings-profile');
-    await youBlock.waitFor({ timeout: 3000 }).catch(() => {});
-    check((await youBlock.innerText().catch(() => '')).split('\n')[0].trim() === 'You', `${where}: nameless block does not show "You"`);
+    const nameField = nameless.locator('#profile-name');
+    await nameField.waitFor({ timeout: 3000 }).catch(() => {});
+    check(await nameField.inputValue().catch(() => null) === '', `${where}: nameless Profile name field is not empty`);
     // 8. The Danger zone row itself opens the same sheet.
     await nameless.getByRole('button', { name: /Start over on this device/ }).click();
-    check(await nameless.getByRole('heading', { name: 'Save your progress first?' }).isVisible().catch(() => false), `${where}: the Start over row does not open the sheet`);
+    check(await nameless.getByRole('heading', { name: 'Erase everything on this phone?' }).isVisible().catch(() => false), `${where}: the Start over row does not open the sheet`);
     await blank.close();
   }
 } finally {

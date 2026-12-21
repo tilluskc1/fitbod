@@ -31,7 +31,6 @@ const logAt = (session: WorkoutRecord, exerciseIndex: number, at: string) =>
   logSet(updatePerformedSet(session, exerciseIndex, 0, { weight: 15 }), exerciseIndex, 0, at);
 const twoDone = logAt(logAt(fresh, 0, '2026-11-04T10:02:00.000Z'), 1, '2026-11-04T10:05:00.000Z');
 
-const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const noop = () => {};
 const chipOf = (html: string) => /<span class="t7-state t7-state--(\w+)"><span [^>]*>(\w+)<\/span>([^<]+)<\/span>/.exec(html);
 const dockOf = (html: string) => /<div class="flow-dock"[\s\S]*?<\/div>/.exec(html)?.[0] ?? '';

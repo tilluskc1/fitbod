@@ -44,7 +44,6 @@ async function onboard(page) {
   await page.getByRole('button', { name: /Build muscle/i }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /Intermediate/ }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /^4\s*days$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Build my plan' }).click();
@@ -95,7 +94,7 @@ try {
     await page.getByRole('button', { name: 'Plan', exact: true }).click();
     await page.locator('.plan-row--today').getByRole('button', { name: 'View' }).click();
     const todayPreview = flat(await page.getByRole('dialog').innerText());
-    await page.getByRole('dialog').locator('button.secondary', { hasText: 'Close' }).click();
+    await page.getByRole('dialog').locator('.sheet-close').click(); // (design P1) the X is the sheet's one Close
 
     // 1. A fresh user: one card, no tiles, no zero.
     await page.getByRole('button', { name: 'Progress' }).click();
@@ -120,7 +119,7 @@ try {
     check(coachText.includes("After your first workout I'll show what changed and why."), `${where}: Coach's one line`);
     check(!/\b0\b/.test(coachText), `${where}: Coach shows no "0"`);
     if (shots) {
-      await page.locator('.card', { hasText: 'Your recent context' }).scrollIntoViewIfNeeded();
+      await page.locator('.card', { hasText: 'Where you are this week' }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(shots, `294-coach-new-${where}.png`) });
     }
 
@@ -168,12 +167,12 @@ try {
       const { height: h } = await label.boundingBox();
       check(h <= 20, `${where}: a tile label wraps (${h}px)`);
     }
-    check(flat(await page.locator('.screen').innerText()).includes('all time'), `${where}: "all time" under the tiles`);
+    check(flat(await page.locator('.screen').innerText()).includes('All time.'), `${where}: "All time." under the tiles`);
     check(await page.locator('.progress-empty').count() === 0, `${where}: no empty state with a workout`);
     if (shots) await page.screenshot({ path: join(shots, `294-progress-one-${where}.png`) });
     check(await coachCount(page, where) === want.workouts, `${where}: Coach's count equals the stored history`);
     if (shots) {
-      await page.locator('.card', { hasText: 'Your recent context' }).scrollIntoViewIfNeeded();
+      await page.locator('.card', { hasText: 'Where you are this week' }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(shots, `294-coach-one-${where}.png`) });
     }
 
@@ -193,7 +192,7 @@ try {
     const legacySeen = await tiles(page);
     check(legacyWant.workouts === 2 && legacyWant.approx, `${where}: the legacy record is stored (${JSON.stringify(legacyWant)})`);
     check(JSON.stringify(legacySeen.values) === JSON.stringify([legacyWant.workouts, legacyWant.sets, legacyWant.minutes]), `${where}: legacy tiles ${legacySeen.values} vs stored ${JSON.stringify(legacyWant)}`);
-    check(flat(await page.locator('.screen').innerText()).includes('≈ includes planned time for older workouts.'), `${where}: the planned-time note`);
+    check(flat(await page.locator('.screen').innerText()).includes('All time. Minutes include planned time for older workouts.'), `${where}: the planned-time note`);
     if (shots) await page.screenshot({ path: join(shots, `294-progress-legacy-${where}.png`) });
     check(await coachCount(page, where) === legacyWant.workouts, `${where}: Coach's count equals the stored history after restore`);
 
