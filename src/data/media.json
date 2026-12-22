@@ -453,5 +453,19 @@
       "/exercises/cross-body-crunch/1.jpg"
     ],
     "source": "Cross-Body_Crunch"
+  },
+  "v-bar-pulldown": {
+    "frames": [
+      "/exercises/v-bar-pulldown/0.jpg",
+      "/exercises/v-bar-pulldown/1.jpg"
+    ],
+    "source": "V-Bar_Pulldown"
+  },
+  "close-grip-ez-bar-curl": {
+    "frames": [
+      "/exercises/close-grip-ez-bar-curl/0.jpg",
+      "/exercises/close-grip-ez-bar-curl/1.jpg"
+    ],
+    "source": "Close-Grip_EZ_Bar_Curl"
   }
 }

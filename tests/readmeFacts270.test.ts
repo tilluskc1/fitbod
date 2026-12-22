@@ -20,14 +20,14 @@ test('README and PRODUCT.md state the real exercise count', () => {
   }
 });
 
-test('README says 65 exercises have photographs, and the rest are text-only, only while that is true', () => {
+test('README says 67 exercises have photographs, and the rest are text-only, only while that is true', () => {
   const mediaMap = media as Record<string, { frames: string[] }>;
   const withPhotos = EXERCISES.filter((e) => mediaMap[e.id]?.frames?.length);
   const withTwo = withPhotos.filter((e) => mediaMap[e.id].frames.length === 2);
-  assert.equal(withPhotos.length, 65, `README claims 65 have photos; actual: ${withPhotos.length}`);
-  assert.equal(withTwo.length, 65, `README says two photographs each; not two: ${withPhotos.filter((e) => mediaMap[e.id].frames.length !== 2).map((e) => e.id)}`);
+  assert.equal(withPhotos.length, 67, `README claims 67 have photos; actual: ${withPhotos.length}`);
+  assert.equal(withTwo.length, 67, `README says two photographs each; not two: ${withPhotos.filter((e) => mediaMap[e.id].frames.length !== 2).map((e) => e.id)}`);
   const textOnly = EXERCISES.filter((e) => !mediaMap[e.id]?.frames?.length);
-  assert.equal(textOnly.length, 126, `README says 126 text-only; actual: ${textOnly.length}`);
+  assert.equal(textOnly.length, 124, `README says 124 text-only; actual: ${textOnly.length}`);
 });
 
 test('the docs name the shipped app and its units, and drop Phase 1 claims', () => {

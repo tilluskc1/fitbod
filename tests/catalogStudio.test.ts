@@ -55,11 +55,11 @@ test('coverage: pattern by kit shows no vertical pull without a bar', () => {
 });
 
 test('flags: media and catalog agree today, a broken frame and a missing entry are caught', () => {
-  // 65 exercises have photos; the rest are text-only (no-media is expected for those, and only
+  // 67 exercises have photos; the rest are text-only (no-media is expected for those, and only
   // those; no broken-frame, no-exercise or no-swap flags).
   const today = catalogFlags({ exists: publicFile });
   assert.ok(today.every((flag) => flag.kind === 'no-media'));
-  const withMedia = new Set(['lunge-pass-through', 'dumbbell-seated-one-leg-calf-raise', 'cross-body-crunch']);
+  const withMedia = new Set(['lunge-pass-through', 'dumbbell-seated-one-leg-calf-raise', 'cross-body-crunch', 'v-bar-pulldown', 'close-grip-ez-bar-curl']);
   assert.deepEqual(
     today.map((flag) => flag.exerciseId),
     EXERCISES.slice(62).filter((exercise) => !withMedia.has(exercise.id)).map((exercise) => exercise.id),

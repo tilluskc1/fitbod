@@ -171,8 +171,8 @@ test('P1-6: an exercise without a photo says so in words in the demo player, and
   try {
     const { default: HowTo } = await server.ssrLoadModule('/src/components/ui/HowTo.tsx');
     const media = JSON.parse(read('src/data/media.json')) as Record<string, { frames?: string[] }>;
-    assert.ok(!media['close-grip-ez-bar-curl'], 'the catalog has no photo for it: nothing is borrowed from another exercise');
-    const html = renderToStaticMarkup(createElement(HowTo, { exerciseId: 'close-grip-ez-bar-curl', name: 'Close-Grip EZ Bar Curl', onClose: () => {} }));
+    assert.ok(!media['cable-rear-delt-fly'], 'the catalog has no photo for it: nothing is borrowed from another exercise');
+    const html = renderToStaticMarkup(createElement(HowTo, { exerciseId: 'cable-rear-delt-fly', name: 'Cable Rear Delt Fly', onClose: () => {} }));
     assert.match(html, /No photo yet/);
     const withPhoto = renderToStaticMarkup(createElement(HowTo, { exerciseId: 'barbell-curl', name: 'Barbell Curl', onClose: () => {} }));
     assert.doesNotMatch(withPhoto, /No photo yet/);

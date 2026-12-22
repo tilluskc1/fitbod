@@ -65,9 +65,9 @@ before clearing site data, changing phones or moving into the installed app.
 
 ## Catalog
 
-191 exercises across gym, home and bodyweight kits. 65 have two photographs from
+191 exercises across gym, home and bodyweight kits. 67 have two photographs from
 [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain / Unlicense); the other
-126 are text-only and render with the app's photo fallback.
+124 are text-only and render with the app's photo fallback.
 #472 promoted 44 and held out 104 further candidates pending a real content/safety pass
 (`docs/review/472-promoted-exercises.md`); #490 ran that pass and kept 84 of the 104, dropping 20 for
 duplication or unsupervised-training safety (`docs/review/490-content-safety-pass.md`).
