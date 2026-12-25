@@ -545,6 +545,14 @@ and how to check it. If a rule can be a script or a test, make it one and say wh
    any day but Monday. Rule: a refused typed key is refused as a whole, a correction box holds a blank
    draft until blur, and the week card reads the strip's rule (today is the slot up next). Check:
    `tests/qaP1.test.ts`, plus `pressSequentially`/Backspace and a Sun, Mon and Wed fixed clock in browser checks.
+67. **Open-then-save, thousands commas, an open screen at midnight, and a full list each need their own check.**
+   The 2026-12-25 Nutrition QA found four P1s that passed every unit test: "1,500" saved as 2 kcal, saving a
+   +25 g protein entry unchanged added 100 kcal, the open sheet stayed on yesterday past midnight, and
+   deleting a saved meal showed its Undo only on another screen (and the 100-meal limit dropped the typed
+   meal). Rule: an edit saved unchanged stores what it loaded; "1,500" is 1500; a screen showing today
+   follows the date; a refused save keeps the form; a delete note shows where the tap was. Check:
+   `tests/nutritionLog.test.ts` and the midnight block of `scripts/e2e/nutrition.mjs` (`clock.install` +
+   `fastForward` with the sheet open).
 
 ## Recurring edge cases (put the relevant ones in every brief)
 

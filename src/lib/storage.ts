@@ -549,14 +549,17 @@ export interface ExportFile {
   schemaVersion: number;
   exportedAt: string;
   state: AppState;
+  /** (Nutrition P1) Optional sibling from `fitbod-clone-v1:nutrition`; old files and old apps ignore it. */
+  nutrition?: unknown;
 }
 
-export function serializeExport(state: AppState, now = new Date().toISOString()): string {
+export function serializeExport(state: AppState, now = new Date().toISOString(), nutrition?: unknown): string {
   const file: ExportFile = {
     app: APP_MARKER,
     schemaVersion: SCHEMA_VERSION,
     exportedAt: now,
     state,
+    ...(nutrition === undefined ? {} : { nutrition }),
   };
   return JSON.stringify(file, null, 2);
 }

@@ -212,6 +212,11 @@ import BodyCheckIn from './components/BodyCheckIn';
 import BodyEntrySheet from './components/BodyEntrySheet';
 import BodyTrendCard, { AddBodyButton } from './components/BodyTrendCard';
 import { checkInCopy, showCheckIn, upsertEntry } from './lib/bodyLog';
+import NutritionCard, { NutritionOfferRow, NutritionSettings } from './components/NutritionCard';
+import NutritionSheet, { type NutritionView } from './screens/NutritionSheet';
+import { NUTRITION_KEY, dayTotals, entriesOn, showNutritionOffer, type NutritionState } from './lib/nutrition';
+import { loadNutrition, mergeNutrition, nutritionForExport, readBackupNutrition, saveNutrition } from './lib/nutritionStorage';
+import { resolveTargets } from './lib/nutritionTargets';
 import { weekKeyOf } from './lib/weeklyStreak';
 import
  Onboarding from './components/Onboarding';
@@ -277,7 +282,9 @@ type SheetState =
   | { kind: 'confirm'; change: ProfileChange }
   | { kind: 'delete-workout'; workoutId: string }
   // (#520) This week's numbers: weight and optional measurements.
-  | { kind: 'body' };
+  | { kind: 'body' }
+  // (Nutrition P1) The Nutrition sheet; `view` opens it on Quick add, Targets or Saved meals.
+  | { kind: 'nutrition'; view?: NutritionView };
 
 interface SaveUi {
   kind: 'idle' | 'saved' | 'error';
@@ -405,6 +412,38 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   // (#477) A restore file that parsed cleanly, held here until the lifter confirms; cancel discards it
   // untouched. `fromSplash` tells confirmRestore whether to drop the splash once a profile lands.
   const [pendingRestore, setPendingRestore] = useState<{ filename: string; state: AppState; fromSplash: boolean } | null>(null);
+  // (Nutrition P1) The staged file's optional nutrition sibling; null when absent or malformed.
+  const [pendingNutrition, setPendingNutrition] = useState<NutritionState | null>(null);
+  // (Nutrition P1) Its own key, read once here and re-read before every write and on another tab's change.
+  const [nutrition, setNutrition] = useState<NutritionState>(() => loadNutrition().state);
+  const nutritionRef = useRef(nutrition);
+  const [nutritionError, setNutritionError] = useState<string | null>(null);
+  /** (Nutrition P1) Apply a change to the freshest stored copy, then save; a failed save keeps it in this tab. */
+  const nutritionUnsaved = useRef(false);
+  const changeNutrition = (change: (state: NutritionState) => NutritionState): boolean => {
+    const stored = loadNutrition();
+    // After a failed save the newest copy is this tab's, not the stored one.
+    const base = stored.status === 'ok' && !nutritionUnsaved.current ? stored.state : nutritionRef.current;
+    const next = change(base);
+    const saved = saveNutrition(next, base.revision, dayKey(new Date()));
+    nutritionRef.current = saved.ok ? saved.state : next;
+    setNutrition(nutritionRef.current);
+    setNutritionError(saved.ok ? null : saved.error);
+    nutritionUnsaved.current = !saved.ok;
+    return saved.ok;
+  };
+  // (Nutrition P1) Another tab logged, edited or erased nutrition: show its copy.
+  useEffect(() => {
+    const onNutritionStorage = (event: StorageEvent) => {
+      if (event.key !== NUTRITION_KEY && event.key !== null) return;
+      const loaded = loadNutrition();
+      if (loaded.status !== 'ok' && loaded.status !== 'empty') return;
+      nutritionRef.current = loaded.state;
+      setNutrition(loaded.state);
+    };
+    window.addEventListener('storage', onNutritionStorage);
+    return () => window.removeEventListener('storage', onNutritionStorage);
+  }, []);
   const [recovery, setRecovery] = useState<{ message: string; raw: string } | null>(
     initial.status === 'corrupt'
       ? { message: initial.error ?? 'Saved data could not be read.', raw: initial.raw ?? '' }
@@ -655,6 +694,20 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   const profile = useMemo(() => ownedProfile(state.profile), [state.profile]);
   const unit = unitOf(profile);
   const today = useMemo(() => new Date(now), [now]);
+  const todayKey = dayKey(today);
+  // (Nutrition P1) Outside a workout `now` only moves on return to the app; an app left open overnight
+  // rolls over to the new local day just after midnight.
+  useEffect(() => {
+    const [y, m, d] = todayKey.split('-').map(Number);
+    const next = new Date(y, m - 1, d + 1, 0, 0, 5).getTime();
+    let timer = 0;
+    // A clock or time-zone change can fire it while it is still the same day: wait again instead of stopping.
+    const arm = () => {
+      timer = window.setTimeout(() => (dayKey(new Date()) === todayKey ? arm() : setNow(Date.now())), Math.max(1000, next - Date.now()));
+    };
+    arm();
+    return () => window.clearTimeout(timer);
+  }, [todayKey]);
   const override = useMemo(() => activeOverride(state, today), [state, today]);
 
   /**
@@ -700,7 +753,6 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
-  const todayKey = dayKey(today);
   const reminderMinutes = profile?.sessionMinutes ?? 35;
   const reminderDays = profile?.daysPerWeek ?? 3;
   const pushHour = askState.hour ?? DEFAULT_HOUR;
@@ -2058,6 +2110,13 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
   };
 
   /** (#520) Save a weigh-in; a second save on the same local day replaces that day's entry. */
+  /** (Nutrition P1) A weight typed in Nutrition targets is a weigh-in like any other; the sheet stays open. */
+  const saveNutritionWeight = (weightKg: number) =>
+    setState((currentState) => ({
+      ...currentState,
+      bodyLog: upsertEntry(currentState.bodyLog, { id: uid(), date: new Date().toISOString(), weightKg: Math.round(weightKg * 1000) / 1000 }),
+    }));
+
   const saveBody = (entry: Omit<BodyEntry, 'id' | 'date'>) => {
     const at = new Date();
     closeSheet();
@@ -2088,7 +2147,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
 
   /** (#225) Same file as Export, through the Share sheet; a cancel or failure records nothing. */
   const backupNow = async (): Promise<{ ok: boolean; message: string | null }> => {
-    const result = await shareBackup(serializeExport(state), exportFilename(), {
+    const result = await shareBackup(serializeExport(state, undefined, nutritionForExport(nutritionRef.current)), exportFilename(), {
       nav: typeof navigator === 'undefined' ? undefined : navigator,
       download: downloadText,
     });
@@ -2125,6 +2184,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
       setNotice(problem(`Restore rejected: ${parsed.error}`));
       return;
     }
+    setPendingNutrition(readBackupNutrition(text));
     setPendingRestore({ filename: file.name, state: parsed.state, fromSplash });
   };
 
@@ -2136,6 +2196,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     if (!pendingRestore) return;
     const merged = mergeImport(state, pendingRestore.state);
     setState({ ...merged.state, todayOverride: state.todayOverride ?? null });
+    const backupNutrition = pendingNutrition;
+    const nutritionMerged = backupNutrition ? changeNutrition((local) => mergeNutrition(local, backupNutrition)) : false;
     setNotice(done(
       `Restored ${merged.summary.newWorkouts} workout${merged.summary.newWorkouts === 1 ? '' : 's'}; ${merged.summary.duplicateWorkouts} already present.` +
         (merged.summary.activeSessionConflict
@@ -2145,6 +2207,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         (merged.summary.backupSessionSavedSets
           ? ` Saved ${setsLabel(merged.summary.backupSessionSavedSets)} from the backup's open workout to Progress; your open workout stays open.`
           : '') +
+        (nutritionMerged ? ' Nutrition merged.' : '') +
         // Restore must not drop an answer the backup simply predates, and it
         // must say so rather than keeping it quietly.
         (merged.summary.feedbackPreserved > 0
@@ -2525,6 +2588,30 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
                 onSkip={skipBodyWeek}
               />
             ) : undefined}
+            nutritionCard={nutrition.enabled ? (
+              <NutritionCard
+                totals={dayTotals(entriesOn(nutrition, todayKey))}
+                targets={resolveTargets(nutrition, profile, state.bodyLog)?.targets ?? null}
+                error={nutritionError}
+                onOpen={() => setSheet({ kind: 'nutrition' })}
+                onLog={() => setSheet({ kind: 'nutrition', view: 'quick' })}
+                onSetUp={() => setSheet({ kind: 'nutrition', view: 'targets' })}
+              />
+            ) : showNutritionOffer({
+              enabled: nutrition.enabled,
+              offerDismissed: nutrition.offerDismissed,
+              completedWorkouts: state.history.filter((workout) => workout.status === 'completed').length,
+              workoutOpen: Boolean(current),
+              checkInShown,
+            }) ? (
+              <NutritionOfferRow
+                onSetUp={() => {
+                  changeNutrition((prev) => ({ ...prev, enabled: true, offerDismissed: true }));
+                  setSheet({ kind: 'nutrition', view: resolveTargets(nutrition, profile, state.bodyLog) ? 'day' : 'targets' });
+                }}
+                onDismiss={() => changeNutrition((prev) => ({ ...prev, offerDismissed: true }))}
+              />
+            ) : undefined}
             workoutOpen={Boolean(current)}
             logged={openDone}
             openRow={openRow}
@@ -2742,6 +2829,20 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
         />
       )}
 
+      {sheet.kind === 'nutrition' && profile && (
+        <NutritionSheet
+          nutrition={nutrition}
+          today={todayKey}
+          profile={profile}
+          bodyLog={state.bodyLog}
+          unit={unit}
+          initial={sheet.view}
+          error={nutritionError}
+          onChange={changeNutrition}
+          onSaveWeight={saveNutritionWeight}
+          onClose={closeSheet}
+        />
+      )}
       {sheet.kind === 'body' && profile && (
         <BodyEntrySheet
           log={state.bodyLog}
@@ -2848,6 +2949,14 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           onFeedback={() => openFeedback('settings')}
           onClose={closeSheet}
           storageNote={storageNote}
+          nutrition={
+            <NutritionSettings
+              enabled={nutrition.enabled}
+              onToggle={(on) => changeNutrition((prev) => ({ ...prev, enabled: on, ...(on ? { offerDismissed: true } : {}) }))}
+              onTargets={() => setSheet({ kind: 'nutrition', view: 'targets' })}
+              onFavorites={() => setSheet({ kind: 'nutrition', view: 'favorites' })}
+            />
+          }
           reminders={
             <RemindersSettings
               availability={pushState}

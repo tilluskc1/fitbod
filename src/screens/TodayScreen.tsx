@@ -55,6 +55,8 @@ interface Props {
   weeklyReview?: ReactNode;
   /** (#520) The Weekly check-in card, under the This week cards; App decides when it shows. */
   bodyCheckIn?: ReactNode;
+  /** (Nutrition P1) The Nutrition card or its one-time offer: after the check-in, before the top-set chart. */
+  nutritionCard?: ReactNode;
   /** (#430) Sets logged in the open workout. (design P1) Unused since the Session card went; App still passes it. */
   logged?: number;
   /** (#430) The slight resume row, or the one-time expiry note, under the greeting. */
@@ -240,6 +242,7 @@ export default function TodayScreen({
   week: weekPlan = null,
   weeklyReview,
   bodyCheckIn,
+  nutritionCard,
   nextNames,
   workoutOpen = false,
   openRow,
@@ -664,6 +667,8 @@ export default function TodayScreen({
         <WeeklyStreakCards model={weekModel} />
 
         {bodyCheckIn}
+
+        {!composing && nutritionCard}
 
         {leadId && leadName && (
           <section className="t7-card t7-lift" aria-label={`${leadName} top set`}>

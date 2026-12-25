@@ -1,0 +1,89 @@
+/* (Nutrition P1) Today card, offer row and the Nutrition sheet. Tokens only, so dark mode follows #484. */
+
+/* Today card: ring, two thin lines and a quiet Log pill. About 96px tall. */
+.nut-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 14px 16px; }
+.nut-card__body { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 12px; min-width: 0; min-height: 44px; text-align: left; color: var(--on-surface); }
+.nut-card__lines { display: grid; gap: 3px; min-width: 0; }
+.nut-card__t { font-size: 15px; font-weight: 500; line-height: 1.2; }
+.nut-card__note { font-size: 13px; line-height: 1.3; color: var(--on-surface-variant); }
+.nut-card__row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; line-height: 1.25; color: var(--on-surface-variant); }
+.nut-card__row b { font-weight: 500; color: var(--on-surface); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nut-card__log { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: var(--on-surface); }
+.nut-card__err { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--danger); }
+.nut-ring { flex: none; }
+.nut-bar { display: block; height: 4px; border-radius: 3px; background: var(--tick-empty); overflow: hidden; }
+.nut-bar i { display: block; height: 100%; border-radius: 3px; background: var(--tick-done); transition: width 0.4s ease; }
+
+/* The one-time offer: one slim row, two quiet links. */
+.nut-offer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 16px; }
+.nut-offer p { margin: 0; min-width: 0; font-size: 14px; color: var(--on-surface-muted); }
+.nut-offer__a { display: inline-flex; flex: none; }
+.nut-offer__a .body-link { padding: 0 10px; font-size: 14px; }
+.nut-offer__yes { color: var(--on-surface); font-weight: 600; }
+
+/* Sheet */
+.nut { display: grid; gap: 12px; padding-bottom: 8px; }
+.nut-day { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.nut-day__l { text-align: center; font-size: 15px; font-weight: 500; }
+.nut-day__b { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-container-high); border: 1px solid var(--outline-variant); color: var(--on-surface); flex: none; }
+.nut-day__b:disabled { opacity: 0.4; }
+.nut-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 16px; border-radius: 20px; background: var(--card); }
+.nut-total { display: grid; gap: 6px; min-width: 0; }
+.nut-total span { font-size: 12.5px; color: var(--on-surface-variant); }
+.nut-total b { font-size: 28px; font-weight: 200; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nut-total small { font-size: 13px; font-weight: 300; letter-spacing: 0; color: var(--on-surface-variant); }
+.nut-totals__more { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--on-surface-muted); font-variant-numeric: tabular-nums; }
+.nut-totals .nut-link { grid-column: 1 / -1; justify-self: start; padding: 0; }
+.nut-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 999px; background: var(--surface-container-high); font-size: 14px; color: var(--on-surface); }
+.nut-status--bad { color: var(--danger); }
+.nut-status__undo { min-height: 44px; padding: 0 14px; border-radius: 999px; font-weight: 600; color: var(--on-surface); text-decoration: underline; text-underline-offset: 3px; }
+.nut-sec { display: grid; gap: 8px; }
+.nut-sec__h { display: flex; align-items: center; justify-content: space-between; }
+.nut-h { margin: 0; font-size: 13px; font-weight: 500; color: var(--on-surface-variant); }
+.nut-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.nut-pill { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--outline-variant); font-size: 14px; font-weight: 500; color: var(--on-surface); }
+.nut-favs { display: flex; gap: 8px; margin: 0; padding: 0 0 4px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.nut-favs li { flex: none; }
+.nut-fav { min-height: 56px; max-width: 200px; padding: 8px 14px; display: grid; gap: 2px; text-align: left; border-radius: 16px; background: var(--card); border: 1px solid var(--outline-variant); color: var(--on-surface); }
+.nut-fav b { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nut-fav small { font-size: 12px; color: var(--on-surface-variant); white-space: nowrap; }
+.nut-list { display: grid; margin: 0; padding: 0; list-style: none; border-radius: 20px; background: var(--card); overflow: hidden; }
+.nut-list li + li { border-top: 1px solid var(--surface-container-highest); }
+.nut-row { width: 100%; min-height: 60px; padding: 10px 16px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; text-align: left; color: var(--on-surface); }
+.nut-row__t { min-width: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nut-row__t small { font-weight: 400; color: var(--on-surface-variant); }
+.nut-row__m { grid-column: 1; font-size: 12.5px; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
+.nut-row__time, .nut-row__i { grid-column: 2; grid-row: 1 / span 2; font-size: 12.5px; color: var(--on-surface-variant); }
+.nut-empty { margin: 0; padding: 16px; border: 1px dashed var(--outline); border-radius: 20px; text-align: center; font-size: 14px; color: var(--on-surface-variant); }
+.nut-hint { margin: 0; font-size: 13px; line-height: 1.4; color: var(--on-surface-variant); }
+.nut-warn { color: var(--amber); }
+.nut-basis { margin: 0; font-size: 14px; color: var(--on-surface); }
+.nut-muted { font-size: 13px; color: var(--on-surface-variant); }
+.nut-link { min-height: 44px; }
+.nut-back { justify-self: start; padding: 0; }
+.nut-danger { align-self: center; color: var(--danger); }
+.nut-confirm { display: grid; gap: 10px; }
+.nut-confirm p { margin: 0; font-size: 14px; text-align: center; }
+.nut-confirm__a { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nut .secondary:disabled { opacity: 0.55; }
+
+/* Forms */
+.nut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nut-field { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.nut-field input[inputmode='text'] { text-align: left; }
+.nut-basis { text-wrap: balance; }
+.nut-field label { font-size: 13px; color: var(--on-surface-muted); }
+.nut-field .body-inp input { font-size: 17px; }
+.nut-field .body-inp input:disabled { color: var(--on-surface-variant); }
+.nut-field .body-err { margin: 0; font-size: 13px; }
+.nut-select { min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--surface-container-high); border: 1px solid var(--outline); font: inherit; font-size: 15px; color: var(--on-surface); }
+.nut-serv { display: grid; grid-template-columns: 1fr 44px 48px 44px; align-items: center; gap: 6px; font-size: 14px; color: var(--on-surface-muted); }
+.nut-serv output { text-align: center; font-size: 20px; font-weight: 300; color: var(--on-surface); font-variant-numeric: tabular-nums; }
+.nut-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--on-surface); }
+.nut-check input { width: 22px; height: 22px; accent-color: var(--btn); }
+.nut-item { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--card); }
+.nut-item__h { display: grid; grid-template-columns: 1fr 44px; gap: 8px; align-items: end; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nut-bar i { transition: none; }
+}
