@@ -250,15 +250,79 @@ function targetLine(
 /** Bases that follow the usual rules; any other (step down, hold, rack top, mixed load, new range) is its own exception. */
 const USUAL_BASES = new Set<ProgressionBasis>(['first-time', 'load-increase', 'rep-increase', 'repeat', 'go-heavier']);
 
+/** Basis-led badge for the hero: a number only when the planned and logged figures on screen give it. */
+type WhyBadge = { text: string; tone: 'up' | 'down' | 'hold' | 'new' };
+function targetBadge(
+  prescription: Prescription | null | undefined,
+  planned: { weight: number; reps: number }[],
+  done: { weight: number; reps: number }[],
+  format: (kg: number) => string,
+  unit: Unit,
+  timed: boolean,
+): WhyBadge | null {
+  if (!prescription) return null;
+  const { basis } = prescription;
+  if (basis === 'first-time' || !prescription.last) return { text: 'New', tone: 'new' };
+  if (basis === 'repeat' || basis === 'hold') return { text: 'Hold', tone: 'hold' };
+  if (basis === 'deload' || basis === 'stalled') return { text: 'Step down', tone: 'down' };
+  if (basis === 'comeback') return { text: 'Comeback', tone: 'down' };
+  if (!planned.length || !done.length || timed) return null;
+  const same = (values: number[]) => values.every((value) => value === values[0]);
+  const todayKg = planned[0].weight;
+  const lastKg = Math.max(...done.map((set) => set.weight));
+  // Both figures as the sheet prints them, so the badge is the visible difference and never a rounding artefact.
+  const shown = (kg: number) => (kg > 0 ? Number(format(kg)) : 0);
+  const diff = Math.round((shown(todayKg) - shown(lastKg)) * 100) / 100;
+  if (basis === 'load-increase' || basis === 'go-heavier') {
+    return same(planned.map((set) => set.weight)) && todayKg > 0 && lastKg > 0 && diff > 0
+      ? { text: `+${diff} ${unitLabel(unit)}`, tone: 'up' }
+      : null;
+  }
+  if (basis === 'rep-increase' || basis === 'rack-top') {
+    const reps = planned.map((set) => set.reps);
+    const lastReps = done.map((set) => set.reps);
+    const more = reps[0] - lastReps[0];
+    if (same(reps) && same(lastReps) && diff === 0 && more > 0) return { text: `+${more} ${more === 1 ? 'rep' : 'reps'}`, tone: 'up' };
+    // Uneven sets or a new load: the direction is still the rule's, but no single number is true.
+    return basis === 'rep-increase' ? { text: 'Reps up', tone: 'up' } : null;
+  }
+  return null;
+}
+
+const svg = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.4,
+  strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+const WhyIcon = {
+  up: () => <svg {...svg}><path d="M12 19V5M6 11l6-6 6 6" /></svg>,
+  down: () => <svg {...svg}><path d="M12 5v14M6 13l6 6 6-6" /></svg>,
+  hold: () => <svg {...svg}><path d="M6 9h12M6 15h12" /></svg>,
+  new: () => <svg {...svg}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.5 2.5M15.2 15.2l2.5 2.5M6.3 17.7l2.5-2.5M15.2 8.8l2.5-2.5" /></svg>,
+  check: () => <svg {...svg}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>,
+  bolt: () => <svg {...svg}><path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z" /></svg>,
+  pause: () => <svg {...svg}><path d="M9 6v12M15 6v12" /></svg>,
+  clock: () => <svg {...svg}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>,
+  info: () => <svg {...svg} width={15} height={15}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.1" /></svg>,
+  arrow: () => <svg {...svg}><path d="M5 12h14M13 6l6 6-6 6" /></svg>,
+};
+type RuleIcon = 'check' | 'bolt' | 'pause' | 'clock';
+
 /** The usual progression rules, only when today's target follows them, so the strip never contradicts the reason. */
-function whyRules(timed: boolean, bodyweight: boolean, basis?: ProgressionBasis | null): [string, string][] {
-  if (timed) return [['Timed holds', 'Same time every session']];
+function whyRules(timed: boolean, bodyweight: boolean, basis?: ProgressionBasis | null): [string, string, RuleIcon][] {
+  if (timed) return [['Timed holds', 'Same time every session', 'clock']];
   if (basis && !USUAL_BASES.has(basis)) return [];
   return [
-    ['Finish every set', 'Reps go up next time'],
-    ['Top of the rep range', bodyweight ? 'Reps stop there' : 'Weight goes up one step'],
-    ['Stop early', bodyweight ? 'Target stays the same' : 'Weight stays the same'],
+    ['Finish every set', 'Reps go up next time', 'check'],
+    ['Top of the rep range', bodyweight ? 'Reps stop there' : 'Weight goes up one step', 'bolt'],
+    ['Stop early', bodyweight ? 'Target stays the same' : 'Weight stays the same', 'pause'],
   ];
+}
+
+/** Set pills: one per set, a held time with its "s". */
+function SetPills({ sets, timed }: { sets: { reps: number }[]; timed: boolean }) {
+  return (
+    <span className="why-pills" aria-hidden="true">
+      {sets.map((set, index) => <b key={index}>{timed ? `${set.reps}s` : set.reps}</b>)}
+    </span>
+  );
 }
 
 export function WhySheet({
@@ -302,58 +366,114 @@ export function WhySheet({
   const mixed = weights.some((weight) => weight !== weights[0]);
   // A today-only rack that lowered the load breaks "weight stays the same" too.
   const rules = whyRules(timed, bodyweight, prescription?.uncapped !== undefined ? 'rack-top' : prescription?.basis);
+  const format = plannedLoad(loads, history, exerciseId, unit);
+  const badge = targetBadge(prescription, planned, last?.done ?? [], format, unit, timed);
+  // The hero's big figure: the load when there is one, else the reps or the held seconds.
+  const todayKg = planned[0]?.weight ?? 0;
+  const reps = planned.map((set) => set.reps);
+  const evenReps = reps.every((count) => count === reps[0]);
+  const repsText = evenReps ? String(reps[0]) : `${Math.min(...reps)}–${Math.max(...reps)}`;
+  const modeWord = mode === 'each' ? 'each' : mode === 'total' ? 'total' : '';
   return (
     <Sheet title="How your targets work" onClose={onClose}>
-      <section className="why-target" aria-labelledby="why-target-label">
-        <h3 className="why-target__label" id="why-target-label">Today’s target</h3>
-        <p className="why-target__value">{targetLine(planned, unit, exerciseId, plannedLoad(loads, history, exerciseId, unit))}</p>
+      <section className="why-hero" aria-labelledby="why-target-label">
+        <h3 className="why-hero__label" id="why-target-label">Today’s target</h3>
+        <p className="why-hero__line">{targetLine(planned, unit, exerciseId, format)}</p>
         {/* A first time's prescription note repeats the line above, so it gets the plain next step instead. */}
         {last
-          ? why && <p className="why-target__reason">{why}</p>
-          : <p className="why-target__reason">Start light and log what you actually lift. Next time, your target comes from that.</p>}
-      </section>
-
-      <section className="why-last" aria-labelledby="why-last-label">
-        <div className="why-last__head">
-          <h3 id="why-last-label">Last time</h3>
-          {last && <span>{when}</span>}
-        </div>
-        {last ? (
-          <>
-            <div className="why-last__row">
-              <span>Sets</span>
-              {last.done.length ? (
-                <span className="why-sets">
-                  <span className="sr-only">{last.done.map((set) => set.reps).join(', ')} {timed ? 'seconds' : 'reps'}</span>
-                  <span className="why-sets__chips" aria-hidden="true">
-                    {last.done.map((set, index) => <b key={index}>{timed ? `${set.reps}s` : set.reps}</b>)}
-                    {!timed && <i>reps</i>}
-                  </span>
-                </span>
-              ) : <span>None logged</span>}
-            </div>
-            {last.done.length > 0 && (
-              <div className="why-last__row">
-                <span>{mixed ? 'Heaviest weight' : 'Weight'}</span>
-                <span>{loggedLoad(heaviest, unit, exerciseId, loads, history)}{heaviest > 0 && mode !== 'none' ? ` ${mode}` : ''}</span>
-              </div>
-            )}
-            {/* A timed hold keeps its catalog time, so the logged-sets line would not be true for it. */}
-            {!timed && <p className="why-last__note">Only what you logged for <strong>{exerciseName}</strong> sets today’s target, never another exercise.</p>}
-          </>
-        ) : (
-          <p className="why-last__note">You have not logged <strong>{exerciseName}</strong> yet, so today starts from the plan’s default.</p>
+          ? why && <p className="why-hero__reason">{why}</p>
+          : <p className="why-hero__reason">Start light and log what you actually lift. Next time, your target comes from that.</p>}
+        {planned.length > 0 && (
+          <div className="why-hero__metric" aria-hidden="true">
+            <span className="why-hero__big">
+              <b>{todayKg > 0 ? format(todayKg) : repsText}</b>
+              <span>{todayKg > 0 ? <>{unitLabel(unit)}<i>{modeWord}</i></> : timed ? 'sec' : 'reps'}</span>
+            </span>
+            <span className="why-hero__tiles">
+              <span><b>{planned.length}</b>{planned.length === 1 ? 'set' : 'sets'}</span>
+              {todayKg > 0 && <span><b>{repsText}</b>{timed ? 'sec' : 'reps'}</span>}
+            </span>
+          </div>
+        )}
+        {badge && (
+          <span className={`why-badge why-badge--${badge.tone}`} aria-hidden="true">
+            {badge.text}{WhyIcon[badge.tone]()}
+          </span>
         )}
       </section>
 
-      {rules.length > 0 && <dl className="why-rules">
-        {rules.map(([condition, outcome]) => (
-          <div key={condition}>
-            <dt>{condition}</dt>
-            <dd>{outcome}</dd>
+      <section className="why-last" aria-labelledby="why-last-label">
+        {last ? (
+          <>
+            <div className="why-flow">
+              <div className="why-card why-card--last">
+                <div className="why-card__head">
+                  <h3 id="why-last-label">Last time</h3>
+                  <span>{when}</span>
+                </div>
+                <div className="why-card__row">
+                  <span className="why-card__key">Sets</span>
+                  {last.done.length ? (
+                    <span className="why-sets">
+                      <span className="sr-only">{last.done.map((set) => set.reps).join(', ')} {timed ? 'seconds' : 'reps'}</span>
+                      <SetPills sets={last.done} timed={timed} />
+                    </span>
+                  ) : <span>None logged</span>}
+                </div>
+                {last.done.length > 0 && (
+                  <div className="why-card__row why-card__row--load">
+                    <span className="why-card__key">{mixed ? 'Heaviest weight' : 'Weight'}</span>
+                    <span className={`why-card__load${heaviest > 0 ? '' : ' why-card__load--none'}`}>{loggedLoad(heaviest, unit, exerciseId, loads, history)}{heaviest > 0 && mode !== 'none' && <i> {mode}</i>}</span>
+                  </div>
+                )}
+              </div>
+              {planned.length > 0 && (
+                <>
+                  <span className="why-flow__arrow" aria-hidden="true"><WhyIcon.down /></span>
+                  <div className="why-card why-card--today" aria-hidden="true">
+                    <div className="why-card__head"><span>Today</span></div>
+                    <div className="why-card__row"><span className="why-card__key">Sets</span><SetPills sets={planned} timed={timed} /></div>
+                    <div className="why-card__row why-card__row--load">
+                      <span className="why-card__key">Target</span>
+                      <span className={`why-card__load${todayKg > 0 ? '' : ' why-card__load--none'}`}>
+                        {todayKg > 0 ? <>{format(todayKg)} {unitLabel(unit)}{modeWord && <i> {modeWord}</i>}</> : 'Bodyweight'}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+            {/* A timed hold keeps its catalog time, so the logged-sets line would not be true for it. */}
+            {!timed && (
+              <p className="why-note"><WhyIcon.info />
+                <span>Only what you logged for <strong>{exerciseName}</strong> sets today’s target, never another exercise.</span>
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="why-card why-card--empty">
+            <h3 id="why-last-label">Last time</h3>
+            <p className="why-note why-note--empty"><WhyIcon.new />
+              <span>You have not logged <strong>{exerciseName}</strong> yet, so today starts from the plan’s default.</span>
+            </p>
           </div>
-        ))}
-      </dl>}
+        )}
+      </section>
+
+      {rules.length > 0 && (
+        <section className="why-rules" aria-labelledby="why-rules-label">
+          <h3 id="why-rules-label">How targets move</h3>
+          <dl>
+            {rules.map(([condition, outcome, icon]) => (
+              <div key={condition} className={`why-rule why-rule--${icon}`}>
+                <span className="why-rule__icon" aria-hidden="true">{WhyIcon[icon]()}</span>
+                <dt>{condition}</dt>
+                <dd>{outcome}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
     </Sheet>
   );
 }

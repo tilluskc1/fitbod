@@ -137,3 +137,46 @@ test('no progression reason carries an em dash', () => {
     }
   }
 });
+
+test('the hero badge comes from the basis and the figures on screen, and never shows a wrong number', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });
+  try {
+    const { WhySheet } = await server.ssrLoadModule('/src/screens/Sheets.tsx');
+    const history = [record('a', '2026-12-04T10:00:00.000Z', [[15, 10], [15, 10], [15, 10]])];
+    const last = { date: '2026-12-04T10:00:00.000Z', done: [10, 10, 10].map((reps) => ({ weight: 15, reps })) };
+    const three = (weight: number, reps: number) => [0, 1, 2].map(() => ({ weight, reps }));
+    // The badge text as rendered, or null when the hero has none.
+    const badge = (prescription: unknown, planned = three(18, 8), unit: 'kg' | 'lb' = 'kg', loads = profile.loads) => {
+      const html = renderToStaticMarkup(createElement(WhySheet as never, { exerciseId: ID, exerciseName: 'Floor press',
+        planned, history, unit, loads, onClose: noop, prescription }));
+      return html.match(/class="why-badge[^"]*"[^>]*>([^<]*)</)?.[1] ?? null;
+    };
+    const as = (basis: ProgressionBasis, withLast = true) => ({ basis, last: withLast ? last : null });
+    assert.equal(badge(targetPrescription(ID, profile, history)), '+3 kg');
+    assert.equal(badge(as('load-increase')), '+3 kg');
+    assert.equal(badge(as('go-heavier'), three(17.5, 8), 'kg', { Dumbbell: [15, 17.5] }), '+2.5 kg');
+    assert.equal(badge(as('rep-increase'), three(15, 11)), '+1 rep');
+    assert.equal(badge(as('rep-increase'), three(15, 12)), '+2 reps');
+    assert.equal(badge(as('first-time')), 'New');
+    assert.equal(badge(as('load-increase', false)), 'New');
+    assert.equal(badge(as('deload'), three(12.5, 10)), 'Step down');
+    assert.equal(badge(as('stalled'), three(12.5, 10)), 'Step down');
+    assert.equal(badge(as('hold'), three(15, 10)), 'Hold');
+    assert.equal(badge(as('repeat'), three(15, 10)), 'Hold');
+    assert.equal(badge(as('comeback'), three(12.5, 10)), 'Comeback');
+    // No safe number, no number: an "increase" that is not higher, mixed planned loads; reps up at a new load says only "Reps up".
+    assert.equal(badge(as('load-increase'), three(15, 8)), null);
+    assert.equal(badge(as('load-increase'), [{ weight: 18, reps: 8 }, { weight: 15, reps: 8 }]), null);
+    assert.equal(badge(as('rep-increase'), three(18, 11)), 'Reps up');
+    assert.equal(badge(as('rack-top'), three(18, 11)), null);
+    assert.equal(badge(as('mixed-load')), null);
+    assert.equal(badge(null), null);
+    assert.equal(badge(undefined), null);
+    // lb: the difference of the two printed loads, the same figures the Last time and Today cards show.
+    const lb = badge(as('load-increase'), three(18, 8), 'lb');
+    const html = renderToStaticMarkup(createElement(WhySheet as never, { exerciseId: ID, exerciseName: 'Floor press',
+      planned: three(18, 8), history, unit: 'lb', loads: profile.loads, onClose: noop, prescription: as('load-increase') }));
+    const [lastLb, todayLb] = [...plain(html).matchAll(/([\d.]+) lb each/g)].map((m) => Number(m[1])).filter((n, i, all) => all.indexOf(n) === i).sort((x, y) => x - y);
+    assert.equal(lb, `+${Math.round((todayLb - lastLb) * 100) / 100} lb`);
+  } finally { await server.close(); }
+});
