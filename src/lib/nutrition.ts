@@ -31,7 +31,8 @@ export interface MacroTargets {
   fatG: number;
 }
 
-export type EntrySource = 'quick' | 'favorite' | 'custom' | 'copy';
+/** `voice`: confirmed from a typed or spoken Ask (Nutrition P3). */
+export type EntrySource = 'quick' | 'favorite' | 'custom' | 'copy' | 'voice';
 
 export interface FoodEntry extends MacroSet {
   id: string;

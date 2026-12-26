@@ -214,8 +214,10 @@ import BodyTrendCard, { AddBodyButton } from './components/BodyTrendCard';
 import { checkInCopy, showCheckIn, upsertEntry } from './lib/bodyLog';
 import NutritionCard, { NutritionOfferRow, NutritionSettings } from './components/NutritionCard';
 import NutritionSheet, { type NutritionView } from './screens/NutritionSheet';
-import { NUTRITION_KEY, dayTotals, entriesOn, showNutritionOffer, type NutritionState } from './lib/nutrition';
-import { loadNutrition, mergeNutrition, nutritionForExport, readBackupNutrition, saveNutrition } from './lib/nutritionStorage';
+import { NUTRITION_KEY, dayTotals, entriesOn, logEntry, removeEntries, scaleMacros, showNutritionOffer, type MacroSet, type NutritionState } from './lib/nutrition';
+import { parseNutritionLog, type NutritionParseResult } from './lib/nutritionParse';
+import NutritionLogPill, { type NutritionLogActions } from './components/NutritionLogPill';
+import { NUTRITION_SAVE_FAILED, loadNutrition, mergeNutrition, nutritionForExport, readBackupNutrition, saveNutrition } from './lib/nutritionStorage';
 import { resolveTargets } from './lib/nutritionTargets';
 import { weekKeyOf } from './lib/weeklyStreak';
 import
@@ -274,7 +276,8 @@ type SheetState =
   // (#430) The open workout's `...` sheet, its discard confirm, and the centre Ask (with or without a workout).
   | { kind: 'workoutMenu' }
   | { kind: 'discardWorkout' }
-  | { kind: 'ask' }
+  // (Nutrition P3) `log`: a food log read from text typed in this sheet, confirmed right here.
+  | { kind: 'ask'; log?: { id: number; result: NutritionParseResult } }
   | { kind: 'typedAsk' }
   | { kind: 'swap'; exerciseIndex: number }
   // (#432) Ask's Add exercise: a library row joins the open workout only.
@@ -284,7 +287,8 @@ type SheetState =
   // (#520) This week's numbers: weight and optional measurements.
   | { kind: 'body' }
   // (Nutrition P1) The Nutrition sheet; `view` opens it on Quick add, Targets or Saved meals.
-  | { kind: 'nutrition'; view?: NutritionView };
+  // (Nutrition P3) `prefill`: Ask's Edit opens Custom entry with what was read.
+  | { kind: 'nutrition'; view?: NutritionView; prefill?: { name: string; macros: MacroSet } };
 
 interface SaveUi {
   kind: 'idle' | 'saved' | 'error';
@@ -432,6 +436,43 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
     nutritionUnsaved.current = !saved.ok;
     return saved.ok;
   };
+  /** (Nutrition P3) A typed or spoken message read as food; null with Nutrition off, so the coach is unchanged. */
+  const readFoodLog = (text: string): NutritionParseResult | null =>
+    nutritionRef.current.enabled ? parseNutritionLog(text, nutritionRef.current.favorites) : null;
+  /** (Nutrition P3) Ask's pill: logs on the local day of the tap itself, so a log after midnight lands on the new day. */
+  const nutritionLog: NutritionLogActions = {
+    log: (proposal) => {
+      let id: string | null = null;
+      let refused = "Couldn't log that.";
+      const saved = changeNutrition((prev) => {
+        const now = new Date();
+        const logged = logEntry(prev, {
+          ...proposal.macros,
+          name: proposal.name,
+          servings: proposal.servings,
+          source: 'voice',
+          ...(proposal.favoriteId ? { favoriteId: proposal.favoriteId } : {}),
+          ...(proposal.servingLabel ? { servingLabel: proposal.servingLabel } : {}),
+          ...(proposal.kcalFromMacros ? { kcalFromMacros: true } : {}),
+        }, now, dayKey(now));
+        if (!logged.ok || !logged.entry) {
+          if (!logged.ok) refused = logged.error;
+          return prev;
+        }
+        id = logged.entry.id;
+        return logged.state;
+      });
+      // Kept in this tab even when the phone refuses the save; say so on the pill too.
+      return id ? { id, ...(saved ? {} : { note: NUTRITION_SAVE_FAILED }) } : { error: refused };
+    },
+    undo: (id) => { changeNutrition((prev) => removeEntries(prev, [id])); },
+    edit: (proposal) => {
+      const { kcal, ...rest } = scaleMacros(proposal.macros, proposal.servings);
+      // Worked-out calories stay blank, so the form works them out again from what is saved.
+      setSheet({ kind: 'nutrition', prefill: { name: proposal.name, macros: proposal.kcalFromMacros ? rest : { ...rest, ...(kcal !== undefined ? { kcal } : {}) } } });
+    },
+  };
+
   // (Nutrition P1) Another tab logged, edited or erased nutrition: show its copy.
   useEffect(() => {
     const onNutritionStorage = (event: StorageEvent) => {
@@ -2642,7 +2683,11 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
                 ask={talkAsk}
                 onAskHandled={(id) => setTalkAsk((pendingAsk) => (pendingAsk?.id === id ? null : pendingAsk))}
                 onMicBlocked={() => setVoiceBlocked(true)}
-                reply={(message) => coachReply(message, {
+                nutritionLog={nutritionLog}
+                reply={(message) => {
+                  const food = readFoodLog(message);
+                  if (food) return { kind: 'nutrition-log', result: food };
+                  return coachReply(message, {
                   history: state.history,
                   now: new Date(),
                   unit: unitOf(profile),
@@ -2650,7 +2695,8 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
                   plannedName: program.name,
                   today: todayExercises.map((exercise) => ({ name: exercise.name, sets: exercise.planned.length, reps: exercise.planned[0]?.reps ?? 0 })),
                   todayMinutes: todayDay.minutes,
-                })}
+                  });
+                }}
               />
             ) : undefined}
             composing={composing}
@@ -2837,6 +2883,7 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           bodyLog={state.bodyLog}
           unit={unit}
           initial={sheet.view}
+          prefill={sheet.prefill}
           error={nutritionError}
           onChange={changeNutrition}
           onSaveWeight={saveNutritionWeight}
@@ -3227,7 +3274,15 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
           }}
           onFinish={() => setSheet({ kind: 'workoutMenu' })}
           onVoice={startVoiceAsk}
-          onText={(text) => askToday('text', text)}
+          onText={(text) => {
+            const food = readFoodLog(text);
+            askSeqRef.current += 1;
+            if (food) setSheet({ kind: 'ask', log: { id: askSeqRef.current, result: food } });
+            else askToday('text', text);
+          }}
+          log={sheet.log && (
+            <NutritionLogPill key={sheet.log.id} result={sheet.log.result} actions={nutritionLog} onClose={() => setSheet({ kind: 'ask' })} />
+          )}
           onClose={closeSheet}
         />
       )}

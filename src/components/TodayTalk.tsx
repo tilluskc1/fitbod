@@ -25,6 +25,11 @@ import { talkMapMuscles } from '../lib/bodyMap';
 import type { Shade } from '../lib/bodyMap';
 import { track } from '../lib/events';
 import type { CoachReply } from '../lib/coachAnswer';
+import type { NutritionParseResult } from '../lib/nutritionParse';
+import NutritionLogPill, { type NutritionLogActions } from './NutritionLogPill';
+
+/** (Nutrition P3) A coach answer, or a food log read from the same message (only when Nutrition is on). */
+export type TalkReply = CoachReply | { kind: 'nutrition-log'; result: NutritionParseResult };
 
 interface Props {
   profile: Profile;
@@ -65,7 +70,9 @@ interface Props {
    * (ship-fix, P0-1) The coach's reading of a typed or spoken message from the lifter's own data. A reply is
    * shown instead of building a day; null means a plan request, which builds as before.
    */
-  reply?: (text: string) => CoachReply | null;
+  reply?: (text: string) => TalkReply | null;
+  /** (Nutrition P3) Log, Undo and Edit for a `nutrition-log` reply. */
+  nutritionLog?: NutritionLogActions;
 }
 
 export interface TalkAsk {
@@ -91,7 +98,7 @@ const minutesLabel = (minutes: number) => `${minutes} min`;
  * of answering builds the same day. (#426) The mic is a second way to fill that same sentence —
  * `VoiceSheet` only transcribes; it never parses on its own.
  */
-export default function TodayTalk({ profile, plannedName, plannedAreas, plannedFocus, savedGear, savedMinutes, base, preview, onStart, onActive, openAsk = 0, shade = {}, ask = null, onAskHandled, onMicBlocked, reply }: Props) {
+export default function TodayTalk({ profile, plannedName, plannedAreas, plannedFocus, savedGear, savedMinutes, base, preview, onStart, onActive, openAsk = 0, shade = {}, ask = null, onAskHandled, onMicBlocked, reply, nutritionLog }: Props) {
   const [step, setStep] = useState<Question | 'summary' | null>(null);
   const [text, setText] = useState('');
   // Answers sit on top of the text, so typing more never undoes them (see `tapsAfterEdit`).
@@ -111,7 +118,8 @@ export default function TodayTalk({ profile, plannedName, plannedAreas, plannedF
   const standalone = typeof window === 'undefined' ? false : currentDevice().standalone;
   const voiceRecognitionRef = useRef<SpeechRecognitionLike | undefined>(undefined);
   // (ship-fix, P0-1) The coach's answer to the last message, shown in place of a built day.
-  const [answered, setAnswered] = useState<{ text: string; reply: CoachReply } | null>(null);
+  const [answered, setAnswered] = useState<{ text: string; reply: TalkReply; id: number } | null>(null);
+  const answerSeq = useRef(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const said = composeTalk(base, text, taps);
   const talk = { ...said, pain: painStops(pain, text, said.pain) };
@@ -161,7 +169,8 @@ export default function TodayTalk({ profile, plannedName, plannedAreas, plannedF
   const answerFor = (value: string): boolean => {
     const found = value.trim() ? reply?.(value) : null;
     if (!found) return false;
-    setAnswered({ text: value.trim(), reply: found });
+    answerSeq.current += 1;
+    setAnswered({ text: value.trim(), reply: found, id: answerSeq.current });
     setText('');
     setStep(null);
     setBuilt(null);
@@ -243,7 +252,20 @@ export default function TodayTalk({ profile, plannedName, plannedAreas, plannedF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask?.id]);
 
-  if (answered) {
+  if (answered?.reply.kind === 'nutrition-log' && nutritionLog) {
+    return (
+      <section className="t7-card tt" aria-label="Log food">
+        <span className="tt-badge">Nutrition</span>
+        <h2 ref={titleRef} tabIndex={-1}>Log food</h2>
+        <p className="tt-hint">You asked: “{answered.text}”</p>
+        {/* Edit also clears the proposal, so closing Custom entry never leaves a second "Log …?" behind (no double log). */}
+        <NutritionLogPill key={answered.id} result={answered.reply.result} onClose={() => setAnswered(null)}
+          actions={{ ...nutritionLog, edit: (proposal) => { nutritionLog.edit(proposal); setAnswered(null); } }} />
+      </section>
+    );
+  }
+
+  if (answered && answered.reply.kind !== 'nutrition-log') {
     const { reply: said, text: asked } = answered;
     return (
       <section className="t7-card tt" aria-label="Coach answer">

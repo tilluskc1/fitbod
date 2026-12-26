@@ -87,3 +87,15 @@
 @media (prefers-reduced-motion: reduce) {
   .nut-bar i { transition: none; }
 }
+
+/* (Nutrition P3) The Ask food-log confirmation: one line, then Log / Edit / Cancel. Tokens only, so dark mode follows. */
+.nlp { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--surface-container-high); min-width: 0; }
+.nlp__line { margin: 0; font-size: 15px; line-height: 1.4; color: var(--on-surface); overflow-wrap: anywhere; }
+.nlp__line b { font-weight: 600; }
+.nlp__part { white-space: nowrap; }
+.nlp__line--done { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nlp__undo { min-height: 44px; padding: 0 4px 0 12px; font-size: 15px; font-weight: 600; color: var(--on-surface); text-decoration: underline; text-underline-offset: 3px; flex: none; }
+.nlp__err { margin: 0; font-size: 13px; color: var(--danger); }
+.nlp__a { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; }
+.nlp__a--one { grid-template-columns: 1fr; }
+.nlp__a > button { min-height: 48px; padding: 0 10px; min-width: 0; }

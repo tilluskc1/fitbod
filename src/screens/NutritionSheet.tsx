@@ -33,6 +33,7 @@ import {
   updateEntry,
   type MacroDraft,
   type MacroKey,
+  type MacroSet,
   type NutritionGoal,
   type NutritionState,
   type Removed,
@@ -50,6 +51,8 @@ interface Props {
   bodyLog: BodyEntry[] | undefined;
   unit: Unit;
   initial?: NutritionView;
+  /** (Nutrition P3) Ask's Edit: opens on Custom entry with this name and these macros filled in. */
+  prefill?: { name: string; macros: MacroSet };
   error: string | null;
   /** Applied to the freshest stored copy and saved; runs synchronously. */
   onChange: (change: (state: NutritionState) => NutritionState) => void;
@@ -156,8 +159,8 @@ function MacroFields({ prefix, draft, onChange, error, disabled }: {
  * logs a serving), custom entry, edit and delete with undo, copy yesterday, saved-meal and recipe editing,
  * and targets. Numbers are only what the lifter typed or the estimate says it is.
  */
-export default function NutritionSheet({ nutrition, today, profile, bodyLog, unit, initial = 'day', error, onChange, onSaveWeight, onClose }: Props) {
-  const [screen, setScreen] = useState<Screen>(() => ({ kind: initial === 'quick' ? 'day' : initial }));
+export default function NutritionSheet({ nutrition, today, profile, bodyLog, unit, initial = 'day', prefill, error, onChange, onSaveWeight, onClose }: Props) {
+  const [screen, setScreen] = useState<Screen>(() => (prefill ? { kind: 'add' } : { kind: initial === 'quick' ? 'day' : initial }));
   const [day, setDay] = useState(today);
   // Across local midnight the sheet follows today if it was showing today, so a log at 00:00:10 lands on the new day.
   const [shownToday, setShownToday] = useState(today);
@@ -261,7 +264,7 @@ export default function NutritionSheet({ nutrition, today, profile, bodyLog, uni
 
   let body;
   if (screen.kind === 'add') {
-    body = <AddForm day={day} backRow={backRow} onDone={(message, fn) => { apply(fn, message); back(); }} />;
+    body = <AddForm day={day} backRow={backRow} prefill={prefill} onDone={(message, fn) => { apply(fn, message); back(); }} />;
   } else if (screen.kind === 'edit') {
     const entry = nutrition.entries.find((item) => item.id === screen.id);
     body = entry ? (
@@ -474,9 +477,14 @@ export default function NutritionSheet({ nutrition, today, profile, bodyLog, uni
 
 type Applied = (state: NutritionState) => { state: NutritionState; error?: string; note?: string };
 
-function AddForm({ day, backRow, onDone }: { day: string; backRow: ReactNode; onDone: (message: string, fn: Applied) => void }) {
-  const [name, setName] = useState('');
-  const [draft, setDraft] = useState<MacroDraft>(EMPTY_DRAFT);
+function AddForm({ day, backRow, prefill, onDone }: {
+  day: string;
+  backRow: ReactNode;
+  prefill?: { name: string; macros: MacroSet };
+  onDone: (message: string, fn: Applied) => void;
+}) {
+  const [name, setName] = useState(prefill?.name ?? '');
+  const [draft, setDraft] = useState<MacroDraft>(() => (prefill ? draftOf(prefill.macros) : EMPTY_DRAFT));
   const [save, setSave] = useState(false);
   const [error, setError] = useState<{ field: MacroKey; message: string } | null>(null);
   const submit = () => {

@@ -36,7 +36,7 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 const amount = (value: unknown, max: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max;
 const GOALS: NutritionGoal[] = ['cut', 'maintain', 'leanBulk'];
-const SOURCES = ['quick', 'favorite', 'custom', 'copy'] as const;
+const SOURCES = ['quick', 'favorite', 'custom', 'copy', 'voice'] as const;
 
 /** Only valid macros survive: a negative, NaN or huge value is dropped rather than shown. */
 function readMacros(value: Record<string, unknown>): MacroSet {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import type { WorkoutRecord } from '../types';
 import { pendingExerciseIndex, sessionProgress } from '../lib/session';
 import { menuStatus, rowKind, setsLabel } from '../lib/openWorkout';
@@ -266,6 +266,7 @@ export function WorkoutAskSheet({
   onVoice,
   onText,
   onClose,
+  log,
 }: {
   workout: WorkoutRecord;
   voice: boolean;
@@ -278,6 +279,8 @@ export function WorkoutAskSheet({
   onVoice: () => void;
   onText: (text: string) => void;
   onClose: () => void;
+  /** (Nutrition P3) A food log read from the typed text: confirmed here, so the workout behind is never left. */
+  log?: ReactNode;
 }) {
   const { done } = sessionProgress(workout);
   const index = pendingExerciseIndex(workout);
@@ -328,7 +331,9 @@ export function WorkoutAskSheet({
       </div>
       <p className="divider-label">Or ask about today's plan</p>
       <AskInput voice={voice} onVoice={onVoice} onText={onText} />
-      <p className="tt-hint ask-hint">Answers come from your own logs. There's no AI chat, and it can't log sets.</p>
+      {log ? <div className="ask-hint">{log}</div> : (
+        <p className="tt-hint ask-hint">Answers come from your own logs. There's no AI chat, and it can't log sets.</p>
+      )}
     </Sheet>
   );
 }
