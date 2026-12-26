@@ -23,7 +23,7 @@ test('Exercises counts the list and the ones with photos from the catalog itself
   } finally { await server.close(); }
 });
 
-test('the targets sheet says "5 sets of 6 reps" and "Not set yet" for a first time', async () => {
+test('the targets sheet leads with "5 sets of 6 reps" and says plainly there is no history for a first time', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom' });
   try {
     const { WhySheet } = await server.ssrLoadModule('/src/screens/Sheets.tsx');
@@ -31,7 +31,8 @@ test('the targets sheet says "5 sets of 6 reps" and "Not set yet" for a first ti
     const text = plain(renderToStaticMarkup(createElement(WhySheet, {
       exerciseId: 'push-up', exerciseName: 'Push-Up', planned, history: [], unit: 'lb', onClose: noop })));
     assert.match(text, /How your targets work/);
-    assert.match(text, /Weight Not set yet Today’s target 5 sets of 6 reps/);
+    assert.match(text, /How your targets work Today’s target 5 sets of 6 reps/);
+    assert.match(text, /Last time You have not logged Push-Up yet/);
     assert.doesNotMatch(text, /—|·|inventory|increment|model/);
   } finally { await server.close(); }
 });

@@ -3,6 +3,18 @@ import type { ReactNode } from 'react';
 import { CloseIcon } from './Icons';
 import { FOCUSABLE, trapTarget } from '../../lib/focusTrap';
 
+// The last input, page-wide. Close takes focus by script on open; after a tap that focus is quiet (no ring),
+// after a key press it shows, so keyboard users always see where they are. A bare modifier or a shortcut
+// (Shift, or Cmd+Shift+4 to take a screenshot) is not moving around the page: Chromium rings on those, we don't.
+let tapped = false;
+// Tab always counts, whatever is held: Safari moves focus with Option+Tab.
+const navigating = (event: KeyboardEvent) => event.key === 'Tab' ||
+  (!['Shift', 'Meta', 'Control', 'Alt', 'CapsLock'].includes(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey);
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => { tapped = true; }, true);
+  document.addEventListener('keydown', (event) => { if (navigating(event)) tapped = false; }, true);
+}
+
 interface Props {
   /** (#430) A node, so a two-line title ("Push is still open" / "3 sets logged") can break where it should. */
   title: ReactNode;
@@ -69,8 +81,10 @@ export default function Sheet({
 
   useEffect(() => {
     const first = initialFocus ? dialogRef.current?.querySelector<HTMLElement>(initialFocus) : null;
+    if (!first && tapped) dialogRef.current?.setAttribute('data-tapped', '');
     (first ?? closeRef.current)?.focus();
     const onKey = (event: KeyboardEvent) => {
+      if (navigating(event)) dialogRef.current?.removeAttribute('data-tapped');
       if (event.key === 'Escape') {
         onCloseRef.current();
         return;

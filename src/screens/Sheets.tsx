@@ -6,9 +6,9 @@ import MyGymSheet from '../components/MyGymSheet';
 import { gymSummary } from '../lib/myGym';
 import { calibrationInputValue, dumbbellLoadsPatch, formatWeight, loadLimitMessage, loadsInputText, overLoadLimit, parseLoads, toKg, unitLabel, unitOf } from '../lib/units';
 import { repsCap } from '../lib/validate';
-import type { Profile, Unit, WorkoutExercise } from '../types';
-import { lastPerformance } from '../lib/plan';
+import type { Profile, SetupChoice, Unit, WorkoutExercise } from '../types';
 import { plannedLoad } from '../lib/liveProgression';
+import { fmtDate, lastExercisePerformance, type Prescription, type ProgressionBasis } from '../lib/progression';
 import type { WorkoutRecord } from '../types';
 import {
   EQUIPMENT_OPTIONS as SETUPS,
@@ -247,6 +247,20 @@ function targetLine(
   return planned[0].weight > 0 ? `${reps} at ${format(planned[0].weight)} ${unitLabel(unit)}${mode === 'each' ? ' each' : mode === 'total' ? ' total' : ''}` : reps;
 }
 
+/** Bases that follow the usual rules; any other (step down, hold, rack top, mixed load, new range) is its own exception. */
+const USUAL_BASES = new Set<ProgressionBasis>(['first-time', 'load-increase', 'rep-increase', 'repeat', 'go-heavier']);
+
+/** The usual progression rules, only when today's target follows them, so the strip never contradicts the reason. */
+function whyRules(timed: boolean, bodyweight: boolean, basis?: ProgressionBasis | null): [string, string][] {
+  if (timed) return [['Timed holds', 'Same time every session']];
+  if (basis && !USUAL_BASES.has(basis)) return [];
+  return [
+    ['Finish every set', 'Reps go up next time'],
+    ['Top of the rep range', bodyweight ? 'Reps stop there' : 'Weight goes up one step'],
+    ['Stop early', bodyweight ? 'Target stays the same' : 'Weight stays the same'],
+  ];
+}
+
 export function WhySheet({
   exerciseId,
   exerciseName,
@@ -255,6 +269,8 @@ export function WhySheet({
   unit,
   loads = {},
   reason,
+  setup = 'home',
+  prescription,
   onClose,
 }: {
   exerciseId: string;
@@ -265,54 +281,79 @@ export function WhySheet({
   loads?: Profile['loads'];
   /** The precise sentence behind the target; Today shows only the coach line. */
   reason?: string;
+  /** Today's setup, for "Last time" when there is no prescription (a timed hold). */
+  setup?: SetupChoice;
+  /** The prescription behind `reason`: "Last time" is its own session, and its rule decides the rule strip. */
+  prescription?: Prescription | null;
   onClose: () => void;
 }) {
-  const last = lastPerformance(history, exerciseId);
+  // The target's own session (it may fall back to home on a today-only setup), so it never disagrees with the reason.
+  const last = prescription ? prescription.last : lastExercisePerformance(history, exerciseId, setup);
+  const timed = setUnit(exerciseId) === 'seconds';
+  const mode = loadModeOf(exerciseId);
+  const bodyweight = mode === 'none';
+  const when = last ? fmtDate(last.date) : '';
+  // The reason's date is the "Last time" date: it reads "Last time: …" so it never passes for today's numbers.
+  // Any other wording stays word for word. A number keeps its unit on the same line ("+5 lb" never splits).
+  const why = (reason?.startsWith(`${when}: `) ? `Last time: ${reason.slice(when.length + 2)}` : reason)?.replace(/(\d) (kg|lb)\b/g, '$1\u00a0$2');
+  // Same figure the reason calls "heaviest" when the sets differ.
+  const weights = last?.done.map((set) => set.weight) ?? [];
+  const heaviest = weights.length ? Math.max(...weights) : 0;
+  const mixed = weights.some((weight) => weight !== weights[0]);
+  // A today-only rack that lowered the load breaks "weight stays the same" too.
+  const rules = whyRules(timed, bodyweight, prescription?.uncapped !== undefined ? 'rack-top' : prescription?.basis);
   return (
     <Sheet title="How your targets work" onClose={onClose}>
-      <p className="sheet-copy">
+      <section className="why-target" aria-labelledby="why-target-label">
+        <h3 className="why-target__label" id="why-target-label">Today’s target</h3>
+        <p className="why-target__value">{targetLine(planned, unit, exerciseId, plannedLoad(loads, history, exerciseId, unit))}</p>
+        {/* A first time's prescription note repeats the line above, so it gets the plain next step instead. */}
+        {last
+          ? why && <p className="why-target__reason">{why}</p>
+          : <p className="why-target__reason">Start light and log what you actually lift. Next time, your target comes from that.</p>}
+      </section>
+
+      <section className="why-last" aria-labelledby="why-last-label">
+        <div className="why-last__head">
+          <h3 id="why-last-label">Last time</h3>
+          {last && <span>{when}</span>}
+        </div>
         {last ? (
           <>
-            Today’s target for <strong>{exerciseName}</strong> comes only from what you logged for it last
-            time, never from another exercise. Your last sets are below.
+            <div className="why-last__row">
+              <span>Sets</span>
+              {last.done.length ? (
+                <span className="why-sets">
+                  <span className="sr-only">{last.done.map((set) => set.reps).join(', ')} {timed ? 'seconds' : 'reps'}</span>
+                  <span className="why-sets__chips" aria-hidden="true">
+                    {last.done.map((set, index) => <b key={index}>{timed ? `${set.reps}s` : set.reps}</b>)}
+                    {!timed && <i>reps</i>}
+                  </span>
+                </span>
+              ) : <span>None logged</span>}
+            </div>
+            {last.done.length > 0 && (
+              <div className="why-last__row">
+                <span>{mixed ? 'Heaviest weight' : 'Weight'}</span>
+                <span>{loggedLoad(heaviest, unit, exerciseId, loads, history)}{heaviest > 0 && mode !== 'none' ? ` ${mode}` : ''}</span>
+              </div>
+            )}
+            {/* A timed hold keeps its catalog time, so the logged-sets line would not be true for it. */}
+            {!timed && <p className="why-last__note">Only what you logged for <strong>{exerciseName}</strong> sets today’s target, never another exercise.</p>}
           </>
         ) : (
-          <>
-            You have not logged <strong>{exerciseName}</strong> yet, so today starts from the plan’s default.
-          </>
+          <p className="why-last__note">You have not logged <strong>{exerciseName}</strong> yet, so today starts from the plan’s default.</p>
         )}
-      </p>
-      {/* A first time's prescription note repeats the line above, so it gets the plain next step instead. */}
-      {last
-        ? reason && <p className="sheet-copy" style={{ marginTop: 10 }}>{reason}</p>
-        : <p className="sheet-copy" style={{ marginTop: 10 }}>Start light and log what you actually lift. Next time, your target comes from that.</p>}
+      </section>
 
-      <div className="context-list" style={{ marginTop: 16 }}>
-        <div className="context-row">
-          <span>Last completed sets</span>
-          <span>{last ? setText(exerciseId, last.reps) : 'None yet'}</span>
-        </div>
-        <div className="context-row">
-          <span>Weight</span>
-          <span>{last ? loggedLoad(last.weight, unit, exerciseId, loads, history) : 'Not set yet'}</span>
-        </div>
-        <div className="context-row" style={{ borderBottom: 0 }}>
-          <span>Today’s target</span>
-          <span>{targetLine(planned, unit, exerciseId, plannedLoad(loads, history, exerciseId, unit))}</span>
-        </div>
-      </div>
-
-      <p className="data-note">
-        When you finish every set, your reps go up next time. Once you reach the top of the rep range,
-        the weight goes up one step. If you stop early, the weight stays the same. Bodyweight moves stop
-        at the top of the range.
-      </p>
-
-      <div className="sheet-actions">
-        <button className="secondary" onClick={onClose}>
-          Close
-        </button>
-      </div>
+      {rules.length > 0 && <dl className="why-rules">
+        {rules.map(([condition, outcome]) => (
+          <div key={condition}>
+            <dt>{condition}</dt>
+            <dd>{outcome}</dd>
+          </div>
+        ))}
+      </dl>}
     </Sheet>
   );
 }

@@ -748,7 +748,7 @@ function fmtLoad(weight: number, equipment: Equipment, unit: Unit, available: nu
   return `${loadValue(weight, unit, available, typed)} ${unitLabel(unit)}`;
 }
 
-function fmtDate(iso: string): string {
+export function fmtDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'last time';
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -765,7 +765,7 @@ export function describePrescription(prescription: Prescription, unit: Unit, exe
   const { basis, last, range, equipment, weight, available, typed } = prescription;
   const logged = (kg: number) => fmtLoad(kg, equipment, unit, available, typed);
   if (!last) {
-    return 'First time — no history. Start light and log what you actually lift.';
+    return 'First time, no history. Start light and log what you actually lift.';
   }
   const when = fmtDate(last.date);
   const count = last.done.length;
@@ -790,7 +790,7 @@ export function describePrescription(prescription: Prescription, unit: Unit, exe
       return `${when}: ${topped}, ${logged(workWeight)}. Ready to go heavier: use your next ${equipment.toLowerCase()} up; reps restart at ${range.min}.`;
     case 'mixed-load':
       // `weight` is the planned load: it reads exactly as the target line does.
-      return `${when}: ${setsLabel} at different loads (heaviest ${logged(workWeight)}). The load holds at ${logged(weight)} — use one working load for every set to earn the next step.`;
+      return `${when}: ${setsLabel} at different loads (heaviest ${logged(workWeight)}). The load holds at ${logged(weight)}. Use one working load for every set to earn the next step.`;
     case 'repeat':
       return last.done.length === 0
         ? `${when} was not logged. Repeating the same prescription.`
@@ -805,18 +805,18 @@ export function describePrescription(prescription: Prescription, unit: Unit, exe
       }
       // With no rack the only ceiling is the app's limit (#109).
       return available.length === 0
-        ? `Top of the app's load limit — ${loadLimitText(unit)} The load holds at ${logged(weight)}.`
-        : `Top of your available loads at ${range.max} reps — add heavier ${equipment.toLowerCase()} loads to progress further.`;
+        ? `Top of the app's load limit: ${loadLimitText(unit)} The load holds at ${logged(weight)}.`
+        : `Top of your available loads at ${range.max} reps. Add heavier ${equipment.toLowerCase()} loads to progress further.`;
     case 'deload':
       return `${when}: ${logged(workWeight)} marked "Too much". Stepping down to ${logged(weight)} for ${range.min} reps.`;
     case 'stalled':
       return `${when}: ${setsLabel} unfinished at ${logged(workWeight)}, same as the time before. Stepping down to ${logged(weight)} for ${range.min} reps.`;
     // Plain placeholder pending design copy (#465); not a designed line.
     case 'comeback':
-      return `${when}: ${logged(workWeight)}. That was a while ago — stepping down to ${logged(weight)} for ${range.min} reps.`;
+      return `${when}: ${logged(workWeight)}. That was a while ago, so stepping down to ${logged(weight)} for ${range.min} reps.`;
     case 'first-time':
     default:
-      return 'First time — no history yet.';
+      return 'First time, no history yet.';
   }
 }
 

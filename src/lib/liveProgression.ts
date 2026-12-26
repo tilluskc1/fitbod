@@ -1,7 +1,7 @@
 import { exerciseById } from '../data/exercises.ts';
 import { loadModeOf, programExercise, setText } from '../data/flagship.ts';
 import type { AdaptedExercise, AdaptedWorkout } from './adapt.ts';
-import { availableLoads, typedLoads, coachLine, describePrescription, lastExercisePerformance, leadCompoundId, leadSlotIds, prescribeExercise } from './progression.ts';
+import { availableLoads, typedLoads, coachLine, describePrescription, lastExercisePerformance, leadCompoundId, leadSlotIds, prescribeExercise, type Prescription } from './progression.ts';
 import { bestCompletedSet, exerciseInWorkout, hasWork } from './plan.ts';
 import { loadValue, unitLabel } from './units.ts';
 import type { Exercise, Profile, SetupChoice, Unit, WorkoutExercise, WorkoutRecord } from '../types.ts';
@@ -208,6 +208,17 @@ export function targetReason(
 ): string | null {
   const prescription = livePrescription(exerciseId, profile, history, lead, setup);
   return prescription && describePrescription(prescription, unit, exerciseId);
+}
+
+/** The prescription behind `targetReason` (its rule, its last session, any rack cap), or null where none applies. */
+export function targetPrescription(
+  exerciseId: string,
+  profile: Profile,
+  history: WorkoutRecord[],
+  lead = false,
+  setup: SetupChoice = 'home',
+): Prescription | null {
+  return livePrescription(exerciseId, profile, history, lead, setup);
 }
 
 /** Today's short coach line from the same prescription, or null where none applies. */

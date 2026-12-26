@@ -45,6 +45,7 @@ import {
   progressionLines,
   recapHighlight,
   targetReason,
+  targetPrescription,
   goHeavierFloor,
   plannedLoad,
   steppedDown,
@@ -3180,6 +3181,9 @@ function AppRun({ initial, onStartOver }: { initial: LoadedState; onStartOver: (
               unit={unit}
               loads={profile?.loads}
               reason={targetNotes[exercise.exerciseId]}
+              setup={liveProgram.setup}
+              prescription={profile && targetPrescription(exercise.exerciseId, profile, state.history,
+                exercise.exerciseId === leadCompoundId(liveProgram.exercises.map((item) => item.exerciseId)), liveProgram.setup)}
               onClose={closeSheet}
             />
           );

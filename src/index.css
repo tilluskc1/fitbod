@@ -1547,6 +1547,132 @@ textarea:focus-visible {
   flex: none;
 }
 
+/* Opened by a tap: Close holds focus without a ring. The first real key (Tab, an arrow, Enter) brings it back; a bare Shift or a screenshot shortcut does not. */
+.sheet[data-tapped] .sheet-close:focus-visible {
+  outline: none;
+}
+
+/* "How your targets work": today's target first, then last time, then the rule. */
+.why-target {
+  padding: 18px;
+  border-radius: var(--radius-card);
+  background: var(--surface-container);
+}
+.why-target__label,
+.why-last__head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--on-surface-muted);
+}
+.why-target__value {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.why-target__reason {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--outline-variant);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.why-last {
+  margin-top: 22px;
+}
+.why-last__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 4px;
+}
+.why-last__head span {
+  font-size: 13px;
+  color: var(--on-surface-muted);
+  font-variant-numeric: tabular-nums;
+}
+.why-last__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--outline-variant);
+  font-size: 14.5px;
+  color: var(--on-surface-muted);
+}
+.why-last__row > span:last-child {
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.why-sets__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.why-sets__chips b {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  font-size: 14px;
+  font-weight: 600;
+}
+.why-sets__chips i {
+  margin-left: 4px;
+  font-style: normal;
+  color: var(--on-surface-muted);
+}
+.why-last__note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--on-surface-variant);
+}
+.why-last__note strong {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+.why-rules {
+  margin: 20px 0 4px;
+  padding: 4px 16px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--outline-variant);
+}
+.why-rules div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.why-rules div + div {
+  border-top: 1px solid var(--outline-variant);
+}
+.why-rules dt {
+  color: var(--on-surface-muted);
+}
+.why-rules dd {
+  margin: 0;
+  color: var(--on-surface);
+  font-weight: 500;
+  text-align: right;
+}
+
 .sheet-copy {
   color: var(--secondary);
   font-size: 14.5px;
