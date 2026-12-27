@@ -219,3 +219,23 @@ test('a week that can no longer be kept says so kindly', () => {
   assert.equal(card.headline, 'A lighter week.');
   assert.match(card.body, /^Train when you can\./);
 });
+
+test('QA ISSUE-002: a cut-short session today keeps the slot, so the card agrees with Plan\'s strip', async () => {
+  const { sequenceLabels } = await import('../src/lib/sequenceLabels.ts');
+  const { doneTodayName } = await import('../src/lib/todayDone.ts');
+  const week = plan('2026-12-21', ['Rest', 'Rest', 'Rest', 'Rest', 'Upper', 'Upper', 'Upper']);
+  const saturday = noon('2026-12-26');
+  // One of three sets, on a plan slot: partial, so the plan did not advance and Push is still up next.
+  const partial = { ...session('2026-12-26', { time: '10:00', sets: 1, name: 'Push' }), slotSeq: 0 };
+  const stillPush = ['Push', 'Pull', 'Legs'];
+  const card = weekCard({ history: [partial], now: saturday, daysPerWeek: 3, week, nextNames: stillPush });
+  assert.equal(`${card.listLabel} ${card.list}`, 'Planned: Push Sat · Pull Sun');
+  const strip = sequenceLabels(stillPush, 5, [4, 5, 6], undefined, doneTodayName([partial], saturday) ?? undefined);
+  assert.deepEqual(strip.slice(5), ['Push', 'Pull'], 'Plan\'s strip reads the same days');
+  // A full session moved the plan on to Pull: still Push Sat · Pull Sun.
+  const full = { ...session('2026-12-26', { time: '10:00', name: 'Push' }), slotSeq: 0 };
+  const movedOn = weekCard({ history: [full], now: saturday, daysPerWeek: 3, week, nextNames: ['Pull', 'Legs', 'Push'] });
+  assert.equal(movedOn.list, 'Push Sat · Pull Sun');
+  // Before any session: unchanged.
+  assert.equal(weekCard({ history: [], now: saturday, daysPerWeek: 3, week, nextNames: stillPush }).list, 'Push Sat · Pull Sun');
+});

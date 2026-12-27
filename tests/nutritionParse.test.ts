@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FavoriteMeal } from '../src/lib/nutrition.ts';
+import { PRESETS, type FavoriteMeal } from '../src/lib/nutrition.ts';
 import { NOT_UNDERSTOOD, matchFavorite, parseNutritionLog, proposalParts, type NutritionLogProposal } from '../src/lib/nutritionParse.ts';
 
 const fav = (id: string, name: string, perServing: FavoriteMeal['perServing']): FavoriteMeal => ({
@@ -117,6 +117,21 @@ test('log 40g whey shake: no saved meal uses the +40 g shake preset scaled', () 
   // A saved meal with no protein is not protein-defined: the preset wins.
   const noProtein = [fav('x', 'Whey shake', { kcal: 100 })];
   assert.deepEqual(proposal('log 40g whey shake', noProtein).macros, { proteinG: 40, carbsG: 3, fatG: 1, kcal: 180 });
+});
+
+test('ISSUE-001: "log 40 g protein shake" logs the same macros as the +40 g protein shake chip', () => {
+  const chip = PRESETS.find((preset) => preset.id === 'shake40')!;
+  for (const text of ['log 40 g protein shake', 'log 40g protein shake', 'add 40 grams of protein shake', 'log 40p shake']) {
+    const p = proposal(text, []);
+    assert.equal(p.name, 'Shake', text);
+    assert.deepEqual(p.macros, chip.macros, text);
+    assert.deepEqual(proposalParts(p), ['40 g protein', '3 g carbs', '1 g fat', '180 kcal'], text);
+  }
+  assert.deepEqual(proposal('log 20 g protein shake', []).macros, { proteinG: 20, carbsG: 1.5, fatG: 0.5, kcal: 90 }, 'scaled to the protein said');
+  assert.deepEqual(proposal('log 40 g protein whey shake').macros, proposal('log 40g whey shake').macros, 'a saved whey shake wins, as without "protein"');
+  // Only protein alone takes the preset: given carbs or kcal are the lifter's own numbers.
+  assert.deepEqual(proposal('log 40g protein 200 kcal shake', []).macros, { proteinG: 40, kcal: 200 });
+  assert.deepEqual(proposal('log 40 g protein casein', []).macros, { proteinG: 40 }, 'no shake, no saved meal: protein only');
 });
 
 test('log 40g <protein food>: protein only, kcal never invented', () => {

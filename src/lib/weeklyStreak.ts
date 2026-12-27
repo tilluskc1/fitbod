@@ -1,6 +1,7 @@
 import type { WeekPlan, WorkoutRecord } from '../types.ts';
 import { dayKey, hasWork } from './plan.ts';
 import { doneSets } from './progressTotals.ts';
+import { isPartialSession } from './sequence.ts';
 
 /**
  * (#518, S11) The weekly commitment and the kept-weeks streak.
@@ -348,8 +349,13 @@ export function weekCard({ history, now, daysPerWeek, week, nextNames = [] }: We
   const notDone = days.filter((day) => day.planned && day.marker !== 'done');
   // (batch1-4, ISSUE-001) The same rule as Plan's strip (sequenceLabels): today is the slot up next (or
   // already done), later planned days follow it, and a missed day does not use a slot up.
+  // (QA ISSUE-002) A partial session today did not move the plan (todayDone.ts), so today still holds the slot
+  // up next and later days start after it, as Plan's strip (sequenceLabels, no doneName) reads it.
+  const todayLatest = history
+    .filter((workout) => countedSession(workout) && localDate(workout.date)?.toDateString() === now.toDateString())
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
   const plannedName = new Map<number, string>();
-  let order = 0;
+  let order = names.length > 0 && todayLatest && isPartialSession(todayLatest) ? 1 : 0;
   for (const day of notDone) {
     plannedName.set(day.index, names.length ? names[(day.index < todayIndex ? 0 : order++) % names.length] : '');
   }

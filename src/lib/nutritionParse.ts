@@ -111,6 +111,20 @@ function favoriteProposal(fav: FavoriteMeal, servings: number): NutritionParseRe
   return { kind: 'proposal', name: fav.name, macros: scaleMacros(fav.perServing, servings), servings: 1, favoriteId: fav.id, servingLabel: fav.servingLabel };
 }
 
+/** n g of protein from a protein-defined saved meal, else the +40 g shake preset for a shake, scaled to n; else null. */
+function proteinFood(n: number, name: string, favorites: FavoriteMeal[]): NutritionLogProposal | null {
+  const fav = matchFavorite(name, favorites);
+  const favProtein = fav?.perServing.proteinG ?? 0;
+  if (fav && favProtein > 0) {
+    return { kind: 'proposal', name: fav.name, macros: scaleMacros(fav.perServing, n / favProtein), servings: 1, favoriteId: fav.id, servingLabel: fav.servingLabel };
+  }
+  const shake = PRESETS.find((preset) => preset.id === 'shake40');
+  if (shake && /\bshakes?\b/.test(name) && shake.macros.proteinG) {
+    return { kind: 'proposal', name: titled(name), macros: scaleMacros(shake.macros, n / shake.macros.proteinG), servings: 1 };
+  }
+  return null;
+}
+
 /**
  * Read "log 40g whey shake", "add 25g protein", "log 1,500 kcal dinner", "log 45p 60c 20f chicken bowl",
  * "had 2 chicken bowls" or a saved meal's name ("half whey shake"). Workout, plan, body and question text is
@@ -165,6 +179,10 @@ export function parseNutritionLog(text: string, favorites: FavoriteMeal[]): Nutr
   if (Object.keys(macros).length > 0) {
     const name = cleanName(left);
     if (/\d/.test(name) || UNIT_WORD.test(name) || !withinLimits(macros)) return notUnderstood;
+    // "log 40 g protein shake" is the same food as "log 40g shake": full macros, not protein alone.
+    const onlyProtein = Object.keys(macros).length === 1 && macros.proteinG !== undefined;
+    const food = onlyProtein && /\b(?:whey|shakes?|casein|isolate)\b/.test(name) ? proteinFood(macros.proteinG!, name, favorites) : null;
+    if (food) return food;
     const fromMacros = macros.kcal === undefined && macros.proteinG !== undefined && macros.carbsG !== undefined && macros.fatG !== undefined;
     const label = name ? titled(name)
       : Object.keys(macros).length === 1 && macros.proteinG !== undefined ? 'Protein'
@@ -187,16 +205,7 @@ export function parseNutritionLog(text: string, favorites: FavoriteMeal[]): Nutr
     if (n === null || n <= 0 || n > LIMITS.macroG || !name || /\d/.test(name)) return notUnderstood;
     // A food's weight is not its protein: "200 g rice" or "5 g creatine" is never read as protein.
     if (!/\b(?:whey|protein|shakes?|casein|isolate)\b/.test(name)) return notUnderstood;
-    const fav = matchFavorite(name, favorites);
-    const favProtein = fav?.perServing.proteinG ?? 0;
-    if (fav && favProtein > 0) {
-      return { kind: 'proposal', name: fav.name, macros: scaleMacros(fav.perServing, n / favProtein), servings: 1, favoriteId: fav.id, servingLabel: fav.servingLabel };
-    }
-    const shake = PRESETS.find((preset) => preset.id === 'shake40');
-    if (shake && /\bshakes?\b/.test(name) && shake.macros.proteinG) {
-      return { kind: 'proposal', name: titled(name), macros: scaleMacros(shake.macros, n / shake.macros.proteinG), servings: 1 };
-    }
-    return { kind: 'proposal', name: titled(name), macros: { proteinG: Math.round(n * 10) / 10 }, servings: 1 };
+    return proteinFood(n, name, favorites) ?? { kind: 'proposal', name: titled(name), macros: { proteinG: Math.round(n * 10) / 10 }, servings: 1 };
   }
 
   // "2 chicken bowls", "half chicken bowl", "chicken bowl": a saved meal, so many servings.
